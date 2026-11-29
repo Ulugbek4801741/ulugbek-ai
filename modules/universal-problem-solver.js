@@ -1,20 +1,23 @@
 "use strict";
 
-const MAX_STEPS = 12;
 const MAX_ITERATIONS = 3;
+const REQUIRED_STEPS = ["diagnose", "research", "design", "execute", "test"];
 const HIGH_IMPACT_ACTIONS = new Set([
   "deploy_production", "restart_server", "change_secret", "change_permissions",
   "charge_payment", "delete_data", "migrate_data", "send_external_message"
 ]);
+
 
 function cleanText(value, name, max = 4000) {
   if (typeof value !== "string" || !value.trim()) throw new TypeError(name + " must be a non-empty string");
   return value.trim().slice(0, max);
 }
 
+
 function createUniversalProblemSolver(options = {}) {
   const handlers = options.handlers || {};
   const maxIterations = Math.min(Math.max(Number(options.maxIterations) || MAX_ITERATIONS, 1), MAX_ITERATIONS);
+
 
   function plan(task, context = {}) {
     const normalized = cleanText(task, "task");
@@ -36,6 +39,7 @@ function createUniversalProblemSolver(options = {}) {
     };
   }
 
+
   async function solve(task, context = {}) {
     const workflow = plan(task, context);
     const history = [];
@@ -53,20 +57,49 @@ function createUniversalProblemSolver(options = {}) {
         break;
       }
       const handler = handlers[step.id];
+      if (step.id === "iterate" && finalResult && finalResult.ok === true) {
+        step.status = "skipped";
+        step.reason = "Test muvaffaqiyatli; tuzatish va qayta test talab qilinmadi.";
+        continue;
+      }
       if (typeof handler !== "function") {
-        step.status = step.id === "execute" ? "skipped" : "completed";
-        if (step.id === "execute") notes.push("Bajaruvchi adapter sozlanmagan; tashqi amallar bajarilmadi.");
+        step.status = "skipped";
+        step.reason = "Adapter sozlanmagan; bu bosqich bajarilmadi.";
+        notes.push(step.id + ": adapter sozlanmagan, bosqich bajarilmadi.");
         continue;
       }
       try {
         const input = { task: workflow.task, context, workflow, history, notes, step };
         if (step.id === "iterate") {
-          let result = { ok: false, skipped: true, reason: "Test natijasi yoki tuzatish adapteri mavjud emas." };
+          let result = { ok: false, skipped: true, reason: "Tuzatish va qayta test yakunlanmadi." };
           for (let round = 1; round <= maxRounds; round++) {
-            const roundResult = await handler({ ...input, round, previous: finalResult });
-            history.push({ step: step.id, round, result: roundResult });
-            finalResult = roundResult;
-            if (roundResult && roundResult.ok === true) { result = roundResult; break; }
+            const correction = await handler({ ...input, round, previous: finalResult });
+            history.push({ step: "iterate", round, result: correction });
+            if (!correction || correction.ok !== true) {
+              result = correction || { ok: false, reason: "Tuzatish adapteri natija bermadi." };
+              continue;
+            }
+            const execution = await handlers.execute({ ...input, round, phase: "retest", correction });
+            history.push({ step: "execute", round, phase: "retest", result: execution });
+            const executionStep = workflow.steps.find(s => s.id === "execute");
+            executionStep.status = execution && execution.ok === true ? "completed" : "needs_review";
+            executionStep.result = execution;
+            if (!execution || execution.ok !== true) {
+              finalResult = execution;
+              result = { ok: false, round, correction, execution, reason: "Qayta bajarish tasdiqlanmadi." };
+              continue;
+            }
+            const retest = await handlers.test({ ...input, round, phase: "retest", correction, execution });
+            history.push({ step: "test", round, phase: "retest", result: retest });
+            finalResult = retest;
+            const testStep = workflow.steps.find(s => s.id === "test");
+            testStep.status = retest && retest.ok === true ? "completed" : "needs_review";
+            testStep.result = retest;
+            if (retest && retest.ok === true) {
+              result = { ok: true, round, correction, execution, retest };
+              break;
+            }
+            result = { ok: false, round, correction, execution, retest, reason: "Qayta test muvaffaqiyatsiz." };
           }
           step.status = result.ok === true ? "completed" : "needs_review";
           step.result = result;
@@ -76,7 +109,7 @@ function createUniversalProblemSolver(options = {}) {
         history.push({ step: step.id, result });
         if (result && typeof result === "object" && Array.isArray(result.notes)) notes.push(...result.notes);
         if (step.id === "test") finalResult = result;
-        step.status = result && result.ok === false ? "needs_review" : "completed";
+        step.status = result && typeof result === "object" && result.ok === true ? "completed" : "needs_review";
         step.result = result;
       } catch (error) {
         step.status = "failed";
@@ -85,19 +118,34 @@ function createUniversalProblemSolver(options = {}) {
         break;
       }
     }
+    const requiredCompleted = REQUIRED_STEPS.every(id => workflow.steps.some(s => s.id === id && s.status === "completed"));
+    const failedStep = workflow.steps.some(s => ["failed", "needs_review", "blocked"].includes(s.status));
+    const missingAdapters = workflow.steps.filter(s => s.status === "skipped").map(s => s.id);
     return {
-      ok: !halted && workflow.steps.every(s => ["completed", "skipped"].includes(s.status)),
+      ok: !halted && requiredCompleted && !failedStep,
       task: workflow.task,
       workflow,
       history,
       notes,
       finalResult,
+      missingAdapters,
       blocked: halted,
       limitations: ["Tashqi internet, fayl yozish, deploy va boshqa real amallar faqat tegishli adapter hamda ruxsat bo‘lsa ishlaydi."]
     };
   }
 
-  return { plan, solve, status: () => ({ ready: true, maxIterations, handlers: Object.keys(handlers) }) };
+  return {
+    plan,
+    solve,
+    status: () => ({
+      ready: true,
+      executionReady: REQUIRED_STEPS.every(id => typeof handlers[id] === "function"),
+      requiredHandlers: [...REQUIRED_STEPS],
+      maxIterations,
+      handlers: Object.keys(handlers)
+    })
+  };
 }
+
 
 module.exports = { createUniversalProblemSolver, HIGH_IMPACT_ACTIONS: [...HIGH_IMPACT_ACTIONS] };
