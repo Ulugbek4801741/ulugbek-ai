@@ -182,11 +182,11 @@ jobs:
           # Restore the tested application checkout before final reporting.
           git checkout -B main "$GITHUB_SHA"
 
-      - name: Keep production deployment owner-controlled
+      - name: Document Render deployment boundary
         if: always()
         run: |
-          echo "Automatic production deploy/restart is disabled in this workflow." >> "$GITHUB_STEP_SUMMARY"
-          echo "Production changes require separate owner approval." >> "$GITHUB_STEP_SUMMARY"
+          echo "This GitHub Actions workflow does not trigger Render deploy hooks." >> "$GITHUB_STEP_SUMMARY"
+          echo "Render autoDeploy remains enabled; merging or pushing to main may deploy. Owner review is required before main changes." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update maintenance issue on failure
         if: failure()
