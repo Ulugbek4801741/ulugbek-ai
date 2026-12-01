@@ -72,7 +72,7 @@ jobs:
           curl --fail --silent --show-error --location \
             --connect-timeout 10 --max-time 180 \
             --retry 8 --retry-delay 5 --retry-all-errors \
-            https://ulugbek-ai2.onrender.com/api/health \
+            https://ulugbek-ai1.onrender.com/api/health \
             --output reports/render-health.json
           node -e "JSON.parse(require('node:fs').readFileSync('reports/render-health.json','utf8')); console.log('Render health endpoint returned valid JSON')"
 
@@ -87,7 +87,7 @@ jobs:
             --connect-timeout 10 --max-time 150 \
             -H "Content-Type: application/json" \
             --data-binary @reports/chat-smoke-request.json \
-            https://ulugbek-ai2.onrender.com/api/chat \
+            https://ulugbek-ai1.onrender.com/api/chat \
             --output reports/chat-smoke.json
           node scripts/chat-smoke-check.js reports/chat-smoke.json
 
@@ -100,7 +100,7 @@ jobs:
           for attempt in $(seq 1 40); do
             if curl --fail --silent --show-error --location \
               --connect-timeout 10 --max-time 15 \
-              https://ulugbek-ai2.onrender.com/api/health \
+              https://ulugbek-ai1.onrender.com/api/health \
               --output reports/learning-health.json; then
               if node -e "const h=require('./reports/learning-health.json'); const s=h.publicResearchWorker?.githubResearchMemory?.savedSources||0; const c=h.languageTraining?.corpusSources||0; const trained=h.languageTraining?.modelTrained===true; if(s>=5 && c>=5 && trained) process.exit(0); process.exit(1)"; then
                 echo "GitHub research notes reached the local language-pattern corpus."
@@ -179,103 +179,14 @@ jobs:
           git add memory/latest.json memory/snapshots
           git commit -m "chore: refresh autonomous public research memory"
           git push origin HEAD:autonomous-research-memory
-          # Restore the tested application checkout: later deployment verification
-          # needs scripts/chat-smoke-check.js from the main commit.
+          # Restore the tested application checkout before final reporting.
           git checkout -B main "$GITHUB_SHA"
 
-      - name: Trigger Render deploy after all checks pass
-        id: deploy
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      - name: Keep production deployment owner-controlled
+        if: always()
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "deployed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::RENDER_DEPLOY_HOOK_URL secret is not configured; automatic Render deployment was skipped."
-            echo "Render deployment skipped: add the Render deploy hook URL as repository secret RENDER_DEPLOY_HOOK_URL." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          curl --fail --silent --show-error --location --max-time 30 \
-            --request POST "$RENDER_DEPLOY_HOOK_URL" \
-            --output /tmp/render-deploy-hook-response.json
-          echo "deployed=true" >> "$GITHUB_OUTPUT"
-          echo "Render deploy hook accepted the tested main commit." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify the new Render commit is live
-        id: post_deploy_health
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deploy.outcome == 'success'
-        continue-on-error: true
-        env:
-          EXPECTED_COMMIT: ${{ github.sha }}
-          DEPLOYED: ${{ steps.deploy.outputs.deployed }}
-        run: |
-          mkdir -p reports
-          for attempt in $(seq 1 40); do
-            if curl --fail --silent --show-error --location \
-              --connect-timeout 10 --max-time 15 \
-              https://ulugbek-ai2.onrender.com/api/health \
-              --output reports/post-deploy-health.json; then
-              if node -e "const h=require('./reports/post-deploy-health.json'); if(h.ok!==true) process.exit(1); if(process.env.DEPLOYED==='true' && h.buildCommit!==process.env.EXPECTED_COMMIT) process.exit(1)"; then
-                if [ "$DEPLOYED" = "true" ]; then
-                  echo "The tested commit is live on Render: $EXPECTED_COMMIT"
-                else
-                  echo "Render health endpoint is live; deploy hook is not configured, so the current deployed commit was checked."
-                fi
-                exit 0
-              fi
-            fi
-            sleep 15
-          done
-          echo "Render did not report the expected commit within 15 minutes."
-          exit 1
-
-      - name: Re-test chat after Render deployment
-        id: post_deploy_chat
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deploy.outcome == 'success'
-        continue-on-error: true
-        run: |
-          mkdir -p reports
-          node -e "process.stdout.write(JSON.stringify({message:'Hindiston aholisi soni hozir qancha?',sessionId:'postdeploy-smoke-' + process.env.GITHUB_RUN_ID,countryCode:'UZ'}))" > reports/post-deploy-chat-request.json
-          curl --fail --silent --show-error --location \
-            --connect-timeout 10 --max-time 150 \
-            -H "Content-Type: application/json" \
-            --data-binary @reports/post-deploy-chat-request.json \
-            https://ulugbek-ai2.onrender.com/api/chat \
-            --output reports/post-deploy-chat.json
-          node scripts/chat-smoke-check.js reports/post-deploy-chat.json
-
-      - name: Upload post-deploy verification report
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deploy.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ulugbek-ai-post-deploy-report
-          path: |
-            reports/post-deploy-health.json
-            reports/post-deploy-chat.json
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Enforce deployment verification
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          DEPLOYED: ${{ steps.deploy.outputs.deployed }}
-          DEPLOY_RESULT: ${{ steps.deploy.outcome }}
-          POST_HEALTH_RESULT: ${{ steps.post_deploy_health.outcome }}
-          POST_CHAT_RESULT: ${{ steps.post_deploy_chat.outcome }}
-        run: |
-          if [ "$DEPLOY_RESULT" != "success" ]; then
-            echo "Render deployment trigger failed."
-            exit 1
-          fi
-          if [ "$POST_HEALTH_RESULT" != "success" ] || [ "$POST_CHAT_RESULT" != "success" ]; then
-            echo "Live Render health or chat verification failed."
-            exit 1
-          fi
-          if [ "$DEPLOYED" = "true" ]; then
-            echo "Render deploy and post-deploy verification passed." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Live Render health and chat were verified, but automatic deployment is waiting for the RENDER_DEPLOY_HOOK_URL secret." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "Automatic production deploy/restart is disabled in this workflow." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production changes require separate owner approval." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update maintenance issue on failure
         if: failure()
@@ -294,11 +205,8 @@ jobs:
               "Open-source review: ${{ steps.research.outcome }}",
               "Render health: ${{ steps.live.outcome }}",
               "Chat topic smoke: ${{ steps.chat.outcome }}",
-              "Render deploy: ${{ steps.deploy.outcome }}",
-              "Post-deploy health: ${{ steps.post_deploy_health.outcome }}",
-              "Post-deploy chat: ${{ steps.post_deploy_chat.outcome }}",
               "",
-              "This automation is diagnostic-only. It does not change source code, merge branches, or deploy to production.",
+              "This workflow does not modify application source or deploy/restart production. It may persist public research snapshots to its isolated memory branch and create/update a maintenance issue.",
               "Inspect the workflow artifact and logs, then prepare a tested repair in an isolated branch."
             ].join("\n");
             const existing = await github.rest.issues.listForRepo({
