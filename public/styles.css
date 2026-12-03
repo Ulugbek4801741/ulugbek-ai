@@ -43,3 +43,17 @@
 .mini-menu button:hover,.mini-menu button:focus-visible{background:var(--hover);border-color:var(--line);transform:translateX(1px)}.mini-menu button:active{transform:scale(.985)}
 @keyframes mini-menu-in{from{opacity:0;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:480px){.mini-menu{right:8px;top:58px;width:min(340px,calc(100vw - 16px));max-height:74dvh;border-radius:16px;padding:7px}.mini-menu button{min-height:46px;padding:10px}}
+
+/* Searchable, grouped service navigation for the top-right menu. */
+.mini-menu-search{display:flex;align-items:center;gap:9px;margin:5px 4px 8px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--muted)}
+.mini-menu-search span{font-size:20px}
+.mini-menu-search input{width:100%;min-width:0;padding:11px 0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}
+.mini-menu-group{padding:3px 0 6px}
+.mini-menu-group[hidden]{display:none!important}
+.mini-menu-group h3{margin:7px 10px 4px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.mini-menu button.service-menu-item{gap:10px;min-height:52px}
+.service-menu-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:var(--hover);font-size:18px}
+.service-menu-copy{display:block;min-width:0}
+.service-menu-copy b,.service-menu-copy small{display:block}
+.service-menu-copy b{font-size:12px}
+.service-menu-copy small{margin-top:3px;color:var(--muted);font-size:10px;line-height:1.35}
