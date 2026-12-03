@@ -22,7 +22,8 @@ const serviceMap=[
 ];
 const makeService=item=>{const b=document.createElement("button");b.type="button";b.dataset.service=item.key;b.dataset.menuItem="true";b.innerHTML="<span class=\"service-menu-icon\">"+item.label.split(" ")[0]+"</span><span class=\"service-menu-copy\"><b>"+item.label.slice(item.label.indexOf(" ")+1)+"</b><small>"+item.detail+"</small></span>";return b};
 for(const item of serviceMap){
- let existing=original.find(node=>(node.textContent||"").toLocaleLowerCase("uz").includes(item.key==="store"?"onlayn do‘kon":item.key==="ads"?"reklama":item.key==="taxi"?"taksi":item.key==="courses"?"o‘quv kurslari":item.key==="social"?"ijtimoiy tarmoq":"logistika"));
+ const matchText={store:"onlayn do‘kon",logistics:"logistika",ads:"reklama",taxi:"taksi",courses:"o‘quv kurslari",social:"ijtimoiy tarmoq"}[item.key];
+ let existing=matchText?original.find(node=>(node.textContent||"").toLocaleLowerCase("uz").includes(matchText)):null;
  if(existing&&existing.tagName==="BUTTON"){existing.dataset.service=item.key;existing.dataset.menuItem="true";existing.classList.add("service-menu-item");}
  else if(!existing)original.push(makeService(item));
 }
