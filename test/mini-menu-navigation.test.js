@@ -8,7 +8,7 @@ const menuSource = fs.readFileSync(path.join(__dirname, "../public/mini-menu.js"
 const stylesSource = fs.readFileSync(path.join(__dirname, "../public/styles.css"), "utf8");
 
 test("top menu groups the business services and learning destinations", () => {
-  for (const service of ["store", "logistics", "ads", "taxi", "courses", "social"]) {
+  for (const service of ["store", "logistics", "ads", "taxi", "courses", "social", "business-create", "business-automation"]) {
     assert.match(menuSource, new RegExp('key:"' + service + '"'));
   }
   for (const group of ["Biznes xizmatlari", "Ta’lim va media", "AI yordamchi va vositalar"]) {
