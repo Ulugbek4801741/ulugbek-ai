@@ -17,6 +17,12 @@ let workerStarted = false;
 let workerReady = null;
 let workerBusy = false;
 let saveChain = Promise.resolve();
+let specialistFleet = null;
+
+function configureSpecialistFleet(fleet) {
+  specialistFleet = fleet && typeof fleet.runTask === "function" ? fleet : null;
+  return Boolean(specialistFleet);
+}
 
 function publicTask(task) {
   return {
@@ -72,10 +78,40 @@ async function runModel(task) {
     const engine = require("./native-reasoning-engine");
     const knowledgeBridge = require("./agent-knowledge-bridge");
     const sharedKnowledge = await knowledgeBridge.retrieve(task.prompt, 5);
-    const modelAnswer = await singleAgent.answer(task.prompt, sharedKnowledge);
-    const result = modelAnswer
-      ? { output: modelAnswer.reply, analysis: { engine: "self-hosted-single-agent", agentCount: 1, model: modelAnswer.modelUsed } }
-      : engine.runTask(task.prompt, "ulugbek-agent", sharedKnowledge);
+    let modelAnswer = null;
+    let result;
+    if (specialistFleet) {
+      addLog(task, "Koordinator vazifani mutaxassis rollarga ajratib, parallel agentlar jamoasiga uzatmoqda.");
+      const fleetResult = await specialistFleet.runTask(task.prompt, { evidence: sharedKnowledge, context: null });
+      if (fleetResult && fleetResult.ok && fleetResult.reply) {
+        modelAnswer = { reply: fleetResult.reply, modelUsed: fleetResult.modelUsed || null, provider: fleetResult.provider || null, externalProviderUsed: fleetResult.externalProviderUsed === true };
+        result = {
+          output: fleetResult.reply,
+          analysis: {
+            engine: "parallel-specialist-agent-fleet",
+            coordinator: "ULUGBEK Universal Agent",
+            requestedAgents: fleetResult.requestedAgents,
+            completedAgents: fleetResult.completedAgents,
+            failedAgents: fleetResult.failedAgents,
+            roles: fleetResult.roles,
+            durationMs: fleetResult.durationMs,
+            qualityGate: fleetResult.qualityGate,
+            model: fleetResult.modelUsed || null,
+            provider: fleetResult.provider || null,
+            agentThreads: fleetResult.agentThreads
+          }
+        };
+        addLog(task, "Parallel jamoa yakunlandi: " + fleetResult.completedAgents + "/" + fleetResult.requestedAgents + " agent muvaffaqiyatli; " + fleetResult.failedAgents + " agent xato.");
+      } else {
+        addLog(task, "Parallel jamoa ishonchli javob bermadi; mahalliy xavfsiz fallback ishga tushirilmoqda.");
+        result = engine.runTask(task.prompt, "ulugbek-agent", sharedKnowledge);
+      }
+    } else {
+      modelAnswer = await singleAgent.answer(task.prompt, sharedKnowledge);
+      result = modelAnswer
+        ? { output: modelAnswer.reply, analysis: { engine: "self-hosted-single-agent", agentCount: 1, model: modelAnswer.modelUsed } }
+        : engine.runTask(task.prompt, "ulugbek-agent", sharedKnowledge);
+    }
     task.role = "ulugbek-agent";
     task.roleLabel = "ULUGBEK Universal Agent";
     task.knowledgeUsed = sharedKnowledge.map(item => ({ title: item.title, source: item.source, language: item.language }));
@@ -87,9 +123,11 @@ async function runModel(task) {
     task.tests = { status: "not_run", note: "Mahalliy reja tayyorlandi; kod ishga tushirilmadi va avtomatik test bajarilmadi." };
     task.status = "completed";
     task.approvalStatus = "pending_review";
-    addLog(task, modelAnswer
-      ? "Bitta ULUGBEK Universal Agent mahalliy model orqali javob tayyorladi; tashqi AI API ishlatilmadi."
-      : "Bitta ULUGBEK Universal Agent mahalliy qoidalar va tasdiqlangan bilimlar asosida reja tayyorladi.");
+    addLog(task, specialistFleet
+      ? "ULUGBEK koordinatori va parallel mutaxassislar jamoasi natija tayyorladi; provayder va model holati natijada qayd etildi."
+      : modelAnswer
+        ? "Bitta ULUGBEK Universal Agent mahalliy model orqali javob tayyorladi; tashqi AI API ishlatilmadi."
+        : "Bitta ULUGBEK Universal Agent mahalliy qoidalar va tasdiqlangan bilimlar asosida reja tayyorladi.");
     addLog(task, "Fayllarni avtomatik o‘zgartirish, buyruq bajarish va deploy o‘chiq. Kod natijasi alohida muhitda test qilinishi kerak.");
   } catch (error) {
     task.status = "failed";
@@ -178,4 +216,4 @@ function reviewTask(id, decision) {
   return publicTask(task);
 }
 async function flush() { await saveChain; }
-module.exports = { startWorker, createTask, listTasks, getTask, cancelTask, reviewTask, modelConfig, flush };
+module.exports = { startWorker, createTask, listTasks, getTask, cancelTask, reviewTask, modelConfig, configureSpecialistFleet, flush };
