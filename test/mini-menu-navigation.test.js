@@ -28,6 +28,8 @@ test("top menu supports searching and accessible open state", () => {
 test("business services route to the existing service hub without claiming external integrations", () => {
   assert.ok(menuSource.includes('document.getElementById("business-menu")'));
   assert.ok(menuSource.includes("target.click()"));
+  assert.ok(menuSource.includes("const matchText={store:"));
+  assert.ok(menuSource.includes("business-create") && menuSource.includes("business-automation"));
   assert.ok(menuSource.includes('window.location.href="./courses.html"'));
   assert.ok(menuSource.includes('window.location.href="./social.html"'));
 });
