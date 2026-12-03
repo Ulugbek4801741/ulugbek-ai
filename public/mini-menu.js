@@ -16,7 +16,9 @@ const serviceMap=[
  {key:"ads",label:"📣 Reklama joylashtirish",detail:"E’lon va reklama kampaniyalari",group:"Biznes xizmatlari"},
  {key:"taxi",label:"🚕 Taksi xizmati",detail:"Haydovchi va yo‘nalish takliflari",group:"Biznes xizmatlari"},
  {key:"courses",label:"🎓 O‘quv kurslari",detail:"Kurslar, darslar, testlar va o‘qish jarayoni",group:"Ta’lim va media"},
- {key:"social",label:"👥 Ijtimoiy tarmoq",detail:"Postlar, guruhlar va xabarlar",group:"Ta’lim va media"}
+ {key:"social",label:"👥 Ijtimoiy tarmoq",detail:"Postlar, guruhlar va xabarlar",group:"Ta’lim va media"},
+ {key:"business-create",label:"🚀 Yangi biznes yaratish",detail:"G‘oyadan biznes rejasigacha",group:"Biznes xizmatlari"},
+ {key:"business-automation",label:"⚙️ Biznesni avtomatlashtirish",detail:"Takroriy ish jarayonlarini rejalash",group:"Biznes xizmatlari"}
 ];
 const makeService=item=>{const b=document.createElement("button");b.type="button";b.dataset.service=item.key;b.dataset.menuItem="true";b.innerHTML="<span class=\"service-menu-icon\">"+item.label.split(" ")[0]+"</span><span class=\"service-menu-copy\"><b>"+item.label.slice(item.label.indexOf(" ")+1)+"</b><small>"+item.detail+"</small></span>";return b};
 for(const item of serviceMap){
@@ -26,7 +28,7 @@ for(const item of serviceMap){
 }
 const classify=node=>{
  const t=(node.textContent||"").toLocaleLowerCase("uz");
- if(node.dataset.service==="store"||node.dataset.service==="logistics"||node.dataset.service==="ads"||node.dataset.service==="taxi")return "Biznes xizmatlari";
+ if(["store","logistics","ads","taxi","business-create","business-automation"].includes(node.dataset.service))return "Biznes xizmatlari";
  if(node.dataset.service==="courses"||node.dataset.service==="social"||t.includes("video studio")||t.includes("virtual kompyuter")||t.includes("yuklab olish"))return "Ta’lim va media";
  if(t.includes("cyber shield"))return "Xavfsizlik";
  return "AI yordamchi va vositalar";
