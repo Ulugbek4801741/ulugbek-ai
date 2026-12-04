@@ -14,7 +14,7 @@ let taxiMap = null;
 let driverMapAnchor = null;
 let pickupMarker = null;
 let driverWatchId = null, driverPreviewWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
-let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null;
+let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null, lastTripRenderKey = "";
 let taxiNavSteps=[],taxiNavAnnounced=new Set(),taxiCameraPoints=[],taxiCameraMarkers=null,taxiLastRadarFetch=0,taxiAlertedCameras=new Set(),taxiVoiceEnabled=false,driverRouteLayer=null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
@@ -376,14 +376,18 @@ function loadSavedRide(){
 }
 async function refreshTrip(){
  const saved=loadSavedRide();
- if(!saved){$("trip-content").innerHTML='<div class="empty-state">Hozircha faol safar yo‘q. Avval safar buyurtma qiling.</div>';return;}
+ if(!saved){lastTripRenderKey="";$("trip-content").innerHTML='<div class="empty-state">Hozircha faol safar yo‘q. Avval safar buyurtma qiling.</div>';return;}
  rideToken=saved.token;
  try{
   const data=await api("/rides/"+encodeURIComponent(saved.id),{token:rideToken});activeRide=data.ride;
   renderTrip(data.ride);
- }catch(err){$("trip-content").innerHTML='<div class="empty-state">'+esc(err.message)+'</div>';}
+ }catch(err){lastTripRenderKey="";$("trip-content").innerHTML='<div class="empty-state">'+esc(err.message)+'</div>';}
 }
 function renderTrip(ride){
+ const renderKey=JSON.stringify(ride);
+ // Polling must not destroy/recreate the passenger map when ride data is unchanged.
+ if(renderKey===lastTripRenderKey)return;
+ lastTripRenderKey=renderKey;
  const offers=ride.offers||[];
  if(passengerGpsTimer){clearInterval(passengerGpsTimer);passengerGpsTimer=null;}
  if(passengerGpsMap){passengerGpsMap.remove();passengerGpsMap=null;passengerGpsMarker=null;}
