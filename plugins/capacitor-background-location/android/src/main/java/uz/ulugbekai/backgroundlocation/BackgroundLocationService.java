@@ -15,6 +15,11 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import org.json.JSONArray;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import org.json.JSONObject;
@@ -32,16 +37,19 @@ public class BackgroundLocationService extends Service implements LocationListen
     private static final String CHANNEL = "ulugbek_live_location";
     private static volatile boolean running = false;
     private LocationManager locationManager;
-    private String endpointUrl = "", bearerToken = "";
+    private String endpointUrl = "", bearerToken = "", cameraApiUrl = "";
     private JSONObject bodyFields = new JSONObject();
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
-    private long lastSentAt = 0L;
+    private long lastSentAt = 0L, lastCameraFetchAt = 0L, lastSpeedWarningAt = 0L;
+    private TextToSpeech speech;
+    private final Set<String> alertedCameras = new HashSet<>();
 
     public static boolean isRunning() { return running; }
 
     @Override public void onCreate() {
         super.onCreate();
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        speech = new TextToSpeech(this, status -> { if (status == TextToSpeech.SUCCESS && speech != null) speech.setLanguage(new Locale("uz", "UZ")); });
         createChannel();
     }
 
@@ -50,6 +58,7 @@ public class BackgroundLocationService extends Service implements LocationListen
         if (ACTION_START.equals(intent.getAction())) {
             endpointUrl = intent.getStringExtra("endpointUrl");
             bearerToken = intent.getStringExtra("bearerToken");
+            cameraApiUrl = intent.getStringExtra("cameraApiUrl");
             try { bodyFields = new JSONObject(intent.getStringExtra("bodyFields") == null ? "{}" : intent.getStringExtra("bodyFields")); }
             catch (JSONException ignored) { bodyFields = new JSONObject(); }
             startForeground(901, notification("Haydovchi joylashuvi xavfsiz uzatilmoqda"));
@@ -96,6 +105,7 @@ public class BackgroundLocationService extends Service implements LocationListen
         if (now - lastSentAt < 4500L) return;
         lastSentAt = now;
         sender.execute(() -> sendLocation(location));
+        if (cameraApiUrl != null && !cameraApiUrl.isEmpty() && now - lastCameraFetchAt > 30000L) { lastCameraFetchAt = now; sender.execute(() -> checkNearbyCameras(location)); }
     }
 
     private void sendLocation(Location location) {
@@ -127,6 +137,54 @@ public class BackgroundLocationService extends Service implements LocationListen
         finally { if (connection != null) connection.disconnect(); }
     }
 
+    private static double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371000.0, p1 = Math.toRadians(lat1), p2 = Math.toRadians(lat2);
+        double dp = Math.toRadians(lat2-lat1), dl = Math.toRadians(lon2-lon1);
+        double a = Math.sin(dp/2)*Math.sin(dp/2) + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
+        return 2*r*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    private void checkNearbyCameras(Location current) {
+        HttpURLConnection connection = null;
+        try {
+            String url = cameraApiUrl + "?lat=" + current.getLatitude() + "&lng=" + current.getLongitude() + "&radius=5000";
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setRequestMethod("GET"); connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
+            connection.setRequestProperty("Accept", "application/json");
+            if (connection.getResponseCode() != 200) return;
+            StringBuilder text = new StringBuilder();
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line; while ((line = reader.readLine()) != null) text.append(line);
+            }
+            JSONObject result = new JSONObject(text.toString());
+            JSONArray cameras = result.optJSONArray("cameras");
+            if (cameras == null) return;
+            for (int i=0; i<cameras.length(); i++) {
+                JSONObject camera = cameras.optJSONObject(i); if (camera == null) continue;
+                String id = camera.optString("id", "");
+                double lat = camera.optDouble("lat", Double.NaN), lng = camera.optDouble("lng", Double.NaN);
+                if (id.isEmpty() || Double.isNaN(lat) || Double.isNaN(lng)) continue;
+                double meters = distanceMeters(current.getLatitude(), current.getLongitude(), lat, lng);
+                if (meters > 1000) alertedCameras.remove(id);
+                if (meters <= 500 && !alertedCameras.contains(id)) {
+                    alertedCameras.add(id);
+                    String limit = camera.optString("maxspeed", "");
+                    String message = "Oldinda xaritada belgilangan tezlik nazorati nuqtasi bor. Tezlik chekloviga rioya qiling.";
+                    try {
+                        int limitValue = Integer.parseInt(limit.replaceAll("[^0-9]", ""));
+                        if (current.hasSpeed() && current.getSpeed()*3.6 > limitValue + 3 && System.currentTimeMillis()-lastSpeedWarningAt > 15000L) {
+                            lastSpeedWarningAt = System.currentTimeMillis();
+                            message = "Diqqat. Tezlik cheklovidan oshdingiz. Sekinlashing.";
+                        }
+                    } catch (Exception ignored) {}
+                    if (speech != null) speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "camera-" + id);
+                    break;
+                }
+            }
+        } catch (Exception error) { Log.w("ULUGBEK_GPS", "Camera feed unavailable", error); }
+        finally { if (connection != null) connection.disconnect(); }
+    }
+
     private void stopTracking() {
         try { if (locationManager != null) locationManager.removeUpdates(this); } catch (SecurityException ignored) {}
         running = false;
@@ -137,6 +195,7 @@ public class BackgroundLocationService extends Service implements LocationListen
     @Override public void onDestroy() {
         stopTracking();
         sender.shutdownNow();
+        if (speech != null) { speech.stop(); speech.shutdown(); speech = null; }
         super.onDestroy();
     }
 
