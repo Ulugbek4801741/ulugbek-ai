@@ -318,6 +318,7 @@ router.post("/rides/:id/status", async (req, res) => {
       if (!rules.canTransition(ride.status, next)) { error = "Safar holatini bu tartibda o‘zgartirib bo‘lmaydi."; return; }
       ride.status = next;
       ride.updatedAt = new Date().toISOString();
+      if (next === "completed" || next === "cancelled") delete ride.lastLocation;
       updated = ride;
     });
     if (error) return fail(res, 409, error);
@@ -330,7 +331,7 @@ router.post("/rides/:id/cancel", async (req, res) => {
   if (!access || access.role !== "passenger") return fail(res, 404, "Safar yoki yo‘lovchi kaliti topilmadi.");
   if (!["searching", "accepted"].includes(access.ride.status)) return fail(res, 409, "Boshlangan safarni bu oynadan bekor qilib bo‘lmaydi.");
   try {
-    await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride) { ride.status = "cancelled"; ride.updatedAt = new Date().toISOString(); } });
+    await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride) { ride.status = "cancelled"; ride.updatedAt = new Date().toISOString(); delete ride.lastLocation; } });
     if (access.ride.driverId) await mutate("drivers", rows => { const d = rows.find(item => item.id === access.ride.driverId); if (d) d.available = false; });
     res.json({ ok: true });
   } catch (_) { fail(res, 503, "Safarni bekor qilib bo‘lmadi."); }
