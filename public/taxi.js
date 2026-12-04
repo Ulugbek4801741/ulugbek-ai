@@ -10,6 +10,8 @@ let driverToken = localStorage.getItem(DRIVER_KEY) || "";
 let activeRide = null;
 let rideToken = "";
 let pollHandle = null;
+let taxiMap = null;
+let pickupMarker = null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
 function toast(message){const node=$("taxi-toast");node.textContent=message;node.classList.add("show");clearTimeout(node._timer);node._timer=setTimeout(()=>node.classList.remove("show"),2800);}
@@ -21,6 +23,24 @@ async function api(path, options={}) {
  const data=await response.json().catch(()=>({ok:false,error:"Server javobi JSON emas."}));
  if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
  return data;
+}
+function initializeTaxiMap(){
+ if(taxiMap || !window.L || !$("taxi-map")) return;
+ taxiMap=L.map("taxi-map",{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(taxiMap);
+ taxiMap.on("click",event=>setPickupMarker(event.latlng.lat,event.latlng.lng,true));
+}
+function setPickupMarker(lat,lng,fromMap=false){
+ $("ride-form").elements.pickupLat.value=Number(lat).toFixed(6);
+ $("ride-form").elements.pickupLng.value=Number(lng).toFixed(6);
+ if(!taxiMap) initializeTaxiMap();
+ if(taxiMap){
+  if(pickupMarker) pickupMarker.setLatLng([lat,lng]);
+  else pickupMarker=L.marker([lat,lng]).addTo(taxiMap);
+  pickupMarker.bindPopup("Safar boshlanish nuqtasi").openPopup();
+  taxiMap.setView([lat,lng],16);
+ }
+ if(fromMap) toast("Xaritada olish nuqtasi belgilandi. Manzil nomini ham kiriting.");
 }
 function showTab(tab){
  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
