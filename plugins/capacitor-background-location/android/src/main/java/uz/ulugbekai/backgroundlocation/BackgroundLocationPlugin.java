@@ -12,7 +12,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 @CapacitorPlugin(name = "BackgroundLocation", permissions = {
-    @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION })
+    @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
+    @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
 })
 public class BackgroundLocationPlugin extends Plugin {
     @PluginMethod
@@ -21,13 +22,19 @@ public class BackgroundLocationPlugin extends Plugin {
             requestPermissionForAlias("location", call, "locationPermissionResult");
             return;
         }
-        startService(call);
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != com.getcapacitor.PermissionState.GRANTED) requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+        else startService(call);
     }
 
     @PermissionCallback
+    private void notificationPermissionResult(PluginCall call) { startService(call); }
+
+    @PermissionCallback
     private void locationPermissionResult(PluginCall call) {
-        if (getPermissionState("location") == com.getcapacitor.PermissionState.GRANTED) startService(call);
-        else call.reject("Fon GPS uchun joylashuv ruxsati berilmadi.");
+        if (getPermissionState("location") == com.getcapacitor.PermissionState.GRANTED) {
+            if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != com.getcapacitor.PermissionState.GRANTED) requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+            else startService(call);
+        } else call.reject("Fon GPS uchun joylashuv ruxsati berilmadi.");
     }
 
     private void startService(PluginCall call) {
