@@ -202,9 +202,9 @@ router.post("/drivers/:id/documents", async (req, res) => {
     const mime = String(item?.mimeType || "").toLowerCase();
     const fileName = rules.clean(item?.fileName, 120).replace(/[^a-zA-Z0-9._-]/g, "_") || (type + ".bin");
     const encoded = String(item?.dataBase64 || "").replace(/^data:[^;]+;base64,/, "");
-    if (!REQUIRED_DRIVER_DOCUMENTS.includes(type) || !documentMime.has(mime) || !encoded || encoded.length > 5_600_000) return fail(res, 400, "Hujjat turi yoki fayl hajmi noto‘g‘ri. JPG, PNG yoki PDF (4 MB gacha) yuboring.");
+    if (!REQUIRED_DRIVER_DOCUMENTS.includes(type) || !documentMime.has(mime) || !encoded || encoded.length > 2_800_000) return fail(res, 400, "Hujjat turi yoki fayl hajmi noto‘g‘ri. JPG, PNG yoki PDF (2 MB gacha) yuboring.");
     const bytes = Buffer.from(encoded, "base64");
-    if (bytes.length > 4 * 1024 * 1024 || !validDocumentBytes(mime, bytes)) return fail(res, 400, "Fayl turi mazmuniga mos emas yoki 4 MB dan katta.");
+    if (bytes.length > 2 * 1024 * 1024 || !validDocumentBytes(mime, bytes)) return fail(res, 400, "Fayl turi mazmuniga mos emas yoki 4 MB dan katta.");
     prepared.push({ type, mime, fileName, bytes });
   }
   if (new Set(prepared.map(item => item.type)).size !== prepared.length) return fail(res, 400, "Bir hujjat turini ikki marta yubormang.");
