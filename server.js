@@ -11,7 +11,12 @@ const universalToolHub = require("./modules/universal-tool-hub");
 const singleAgent = require("./modules/single-agent").createSingleAgent();
 const { createAgentFleet } = require("./modules/agent-fleet");
 const chatAgentAnswer = require("./modules/chat-agent-answer").createChatAgentAnswer({ singleAgent });
-const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, concurrency: 8 });
+const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, concurrency: 2 });
+const universalChatOrchestrator = require("./modules/universal-chat-orchestrator").createUniversalChatOrchestrator({
+  fleet: agentFleet,
+  isModelConfigured: () => singleAgent.status().configured,
+  enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false"
+});
 agentRuntime.configureSpecialistFleet(agentFleet);
 const answerSelection = require("./modules/answer-selection");
 const languageModule = require("./modules/language-module");
@@ -732,7 +737,7 @@ app.post("/api/independent/answer", independentAnswerRateLimit, async (req, res)
 
 app.get("/api/ai/status", (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ ok: true, agentCount: 1, agentName: "ULUGBEK Universal Agent", coordinatorArchitecture: "single-coordinator-dynamic-specialists", specialistFleet: agentFleet.status(), model: singleAgent.status(), language: languageModule.status(), emotion: emotionalIntelligence.status(), ethics: ethicalReasoning.status(), conversationPipeline: conversationOrchestrator.status(), independentLanguage: languageLearningWorker.status(), mathEngine: "native-safe-arithmetic", research: "public-read-only-with-source-checks" });
+  res.json({ ok: true, agentCount: 1, agentName: "ULUGBEK Universal Agent", coordinatorArchitecture: "single-coordinator-dynamic-specialists", parallelChat: universalChatOrchestrator.status(), specialistFleet: agentFleet.status(), model: singleAgent.status(), language: languageModule.status(), emotion: emotionalIntelligence.status(), ethics: ethicalReasoning.status(), conversationPipeline: conversationOrchestrator.status(), independentLanguage: languageLearningWorker.status(), mathEngine: "native-safe-arithmetic", research: "public-read-only-with-source-checks" });
 });
 
 app.get("/api/health", (_req, res) => {
@@ -761,6 +766,7 @@ app.get("/api/health", (_req, res) => {
     modelProvider: singleAgent.status().provider,
     modelName: singleAgent.status().model || null,
     agentCount: 1,
+    parallelChat: universalChatOrchestrator.status(),
     agentFleet: agentFleet.status(),
     agentSdk: singleAgent.status().agentSdk || { configured: false },
     mode: !singleAgent.status().configured ? "native-single-agent-fallback-no-model" :
@@ -1658,9 +1664,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     : taskRouting.roles;
   // A configured model is shared by the selected specialist, coordinator synthesis,
   // and independent critic. Keep the specialist count bounded in hosted-model mode.
-  const effectiveTaskRoles = singleAgent.status().configured
-    ? [taskRoles[0] || "generalist"]
-    : taskRoles;
+  const effectiveTaskRoles = taskRoles.slice(0, 2);
   if (shouldResearch) {
     if (legalAssessment.isLegalQuestion) {
       const webSearch = require("./modules/chat-web-research");
@@ -1773,11 +1777,29 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         }))
       ])
     ].slice(0, 12);
-    // Render Free: chat always uses one universal agent. Specialist fleet is not
-    // started because its parallel prompts can exhaust the 256 MB heap.
+    // Keep the public chat bounded on Render Free: two specialist calls at most,
+    // only when a real model provider is configured. Otherwise use the native fallback.
     let result = null;
-    try { result = await singleAgent.answer(conversationMessage, evidence.slice(0, 5), conversationContext); }
-    catch (_) {}
+    let parallelFleetResult = null;
+    if (universalChatOrchestrator.status().ready && effectiveTaskRoles.length > 1) {
+      const parallel = await universalChatOrchestrator.run({
+        task: conversationMessage, roles: effectiveTaskRoles,
+        evidence: evidence.slice(0, 8), context: conversationContext
+      });
+      if (parallel.used) {
+        parallelFleetResult = parallel.result;
+        result = {
+          reply: parallel.result.reply,
+          modelUsed: parallel.result.modelUsed || null,
+          provider: parallel.result.provider || null,
+          reasoning: parallel.result.reasoning || { method: "parallel-specialist-agent-fleet", answerable: true, facts: [] }
+        };
+      }
+    }
+    if (!result) {
+      try { result = await singleAgent.answer(conversationMessage, evidence.slice(0, 5), conversationContext); }
+      catch (_) {}
+    }
     if (!result) {
       try { result = await singleAgent.answer(conversationMessage, evidence, conversationContext); } catch (_) {}
     }
@@ -1821,7 +1843,18 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     return res.json({
       reply,
       mode: result?.modelUsed ? "self-hosted-universal-research-agent" : "native-universal-research-single-agent-no-external-ai",
-      agents: ["ULUGBEK Universal Agent"],
+      agents: parallelFleetResult
+        ? ["ULUGBEK Universal Agent", ...parallelFleetResult.roles]
+        : ["ULUGBEK Universal Agent"],
+      agentFleet: parallelFleetResult ? {
+        requestedAgents: parallelFleetResult.requestedAgents,
+        completedAgents: parallelFleetResult.completedAgents,
+        failedAgents: parallelFleetResult.failedAgents,
+        roles: parallelFleetResult.roles,
+        durationMs: parallelFleetResult.durationMs,
+        qualityGate: parallelFleetResult.qualityGate
+      } : null,
+      parallelChat: universalChatOrchestrator.status(),
       reasoning: reasoning ? { method: reasoning.method, answerable: reasoning.answerable, inference: reasoning.inference, outputPolicy: "single-professional-answer" } : null,
       webSearchUsed: found.ok,
       webSearchSucceeded: found.ok && found.results.length > 0,
@@ -1850,12 +1883,32 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 5), conversationContext);
     };
     let learned = [...localKnowledge, ...cachedKnowledge].slice(0, 8);
-    let result = await answerWithOneAgent(learned);
+    const parallel = await universalChatOrchestrator.run({
+      task: conversationMessage,
+      roles: taskRouting.roles.slice(0, 2),
+      evidence: learned,
+      context: conversationContext
+    });
+    const parallelFleetResult = parallel.used ? parallel.result : null;
+    let result = parallelFleetResult
+      ? { reply: parallelFleetResult.reply, modelUsed: parallelFleetResult.modelUsed || null, reasoning: parallelFleetResult.reasoning || null }
+      : await answerWithOneAgent(learned);
     const webResearchUsed = false;
     return res.json({
       reply: result.reply,
       mode: result.modelUsed ? (result.provider === "openai-compatible" ? "self-hosted-single-agent-no-external-ai" : "external-ai-single-agent") : webResearchUsed ? "native-public-research-single-agent-fallback-no-model" : "native-single-agent-fallback-no-external-ai",
-      agents: ["ULUGBEK Universal Agent"],
+      agents: parallelFleetResult
+        ? ["ULUGBEK Universal Agent", ...parallelFleetResult.roles]
+        : ["ULUGBEK Universal Agent"],
+      agentFleet: parallelFleetResult ? {
+        requestedAgents: parallelFleetResult.requestedAgents,
+        completedAgents: parallelFleetResult.completedAgents,
+        failedAgents: parallelFleetResult.failedAgents,
+        roles: parallelFleetResult.roles,
+        durationMs: parallelFleetResult.durationMs,
+        qualityGate: parallelFleetResult.qualityGate
+      } : null,
+      parallelChat: universalChatOrchestrator.status(),
       reasoning: result.reasoning,
       knowledgeUsed: learned.length,
       webResearchUsed,
