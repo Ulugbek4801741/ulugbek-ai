@@ -11,6 +11,7 @@ let activeRide = null;
 let rideToken = "";
 let pollHandle = null;
 let taxiMap = null;
+let driverMapAnchor = null;
 let pickupMarker = null;
 let driverWatchId = null, driverPreviewWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
 let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null;
@@ -41,9 +42,13 @@ function initializeTaxiMap(){
  if(!node)return;
  if(!window.L){
   node.dataset.mapState="library-loading";
-  if(!node.dataset.mapRetry){
-   node.dataset.mapRetry="1";
-   window.addEventListener("load",()=>setTimeout(()=>{node.dataset.mapRetry="";initializeTaxiMap();},700),{once:true});
+  if(!window.__taxiLeafletFallbackLoading){
+   window.__taxiLeafletFallbackLoading=true;
+   const fallback=document.createElement("script");
+   fallback.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+   fallback.onload=()=>{window.__taxiLeafletFallbackLoading=false;initializeTaxiMap();if(driverGpsMap)driverGpsMap.invalidateSize(true);};
+   fallback.onerror=()=>{window.__taxiLeafletFallbackLoading=false;node.dataset.mapState="library-error";console.error("Leaflet CDN load failed");};
+   document.head.appendChild(fallback);
   }
   return;
  }
@@ -131,7 +136,38 @@ async function updatePassengerGps(rideId,token){
   if($("gps-passenger-status"))$("gps-passenger-status").textContent="Haydovchi joylashuvi yangilandi · ±"+loc.accuracy+" m · "+new Date(loc.updatedAt).toLocaleTimeString("uz-UZ");
  }catch(err){if($("gps-passenger-status"))$("gps-passenger-status").textContent="GPS ma’lumotini olishda xatolik: "+err.message;}
 }
+function mountDriverMap(fullscreen){
+  const node=$("driver-live-map");
+  if(!node)return;
+  if(!driverMapAnchor){
+   driverMapAnchor=document.createComment("driver-map-original-position");
+   node.parentNode.insertBefore(driverMapAnchor,node);
+  }
+  if(fullscreen){
+   if(node.parentNode!==document.body)document.body.appendChild(node);
+   node.classList.add("driver-map-fullscreen");
+   document.body.classList.add("driver-map-mode");
+  }else{
+   document.body.classList.remove("driver-map-mode");
+   node.classList.remove("driver-map-fullscreen");
+   if(driverMapAnchor.parentNode)driverMapAnchor.parentNode.insertBefore(node,driverMapAnchor.nextSibling);
+  }
+  if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),180));
+}
 function showTab(tab){
+  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
+  if(tab==="driver"){
+   mountDriverMap(true);
+   if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
+   if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),220));
+   loadDriver();
+  }else{
+   mountDriverMap(false);
+  }
+  if(tab==="trip") refreshTrip();
+  if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
+}
  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
  if(tab==="driver"){if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),120));loadDriver();}
