@@ -359,4 +359,6 @@ router.post("/rides/:id/cancel", async (req, res) => {
     res.json({ ok: true });
   } catch (_) { fail(res, 503, "Safarni bekor qilib bo‘lmadi."); }
 });
+router.initializeStorage = async () => { if (pool) await ensureSchema(); };
+
 module.exports = router;
