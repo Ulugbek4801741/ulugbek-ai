@@ -2,10 +2,26 @@
 const $=id=>document.getElementById(id),apiBase=(typeof window.ULUGBEK_API_BASE_URL==="string"&&window.ULUGBEK_API_BASE_URL.trim())||window.location.origin;
 const api=p=>apiBase.replace(/\/$/,"")+"/"+p.replace(/^\//,"");
 const state={status:null,project:null,scene:null,chatBusy:false,videoUrl:null};
+/* UI diagnostics: surface JavaScript failures instead of leaving buttons silent. */
+window.addEventListener("error",event=>{
+  const pill=$("server-state");
+  if(pill) pill.textContent="Interfeys xatosi: "+String(event.message||"JavaScript").slice(0,100);
+});
+window.addEventListener("unhandledrejection",event=>{
+  const pill=$("server-state");
+  if(pill) pill.textContent="So‘rov xatosi: "+String(event.reason?.message||event.reason||"noma’lum").slice(0,100);
+});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function request(path,options={}){const r=await fetch(api(path),{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||("HTTP "+r.status));return d}
 function tab(name){document.querySelectorAll(".tab").forEach(b=>{const active=b.dataset.tab===name;b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active))});document.querySelectorAll(".tab-panel").forEach(p=>{const active=p.id==="tab-"+name;p.hidden=!active;p.classList.toggle("active",active)})}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+// Capture-phase fallback keeps mode switching responsive on mobile WebViews.
+document.addEventListener("click",event=>{
+  const button=event.target.closest?.(".tab[data-tab]");
+  if(!button)return;
+  event.preventDefault();
+  tab(button.dataset.tab);
+},true);
 $("new-project").onclick=()=>{tab("manual");$("project-form").reset();$("project-form").elements.visualStyle.value="Kinematografik realizm";$("project-form").elements.story.focus()};
 function setStatus(s){state.status=s;const gpu=s?.videoProvider?.enabled===true;const pill=$("server-state");pill.className="status-pill "+(gpu?"ready":"offline");pill.innerHTML="<i></i>"+(gpu?"GPU generator ulangan":"Reja faol · GPU ulanmagan");$("gpu-status").textContent=gpu?"ComfyUI workflow tayyor":"Haqiqiy video uchun GPU worker kerak";$("gpu-indicator").textContent=gpu?"CONNECTED":"OFFLINE";$("gpu-indicator").className="engine-state "+(gpu?"connected":"");$("generate-scene").disabled=!gpu||!state.scene}
 async function loadStatus(){try{setStatus(await request("api/video-studio/status"))}catch(e){$("server-state").textContent="Serverga ulanmagan";$("gpu-status").textContent=e.message;$("gpu-indicator").textContent="ERROR"}}
