@@ -46,6 +46,7 @@ for(const node of original){const group=classify(node);node.dataset.menuItem="tr
 const search=menu.querySelector("[data-menu-search]");
 search.addEventListener("input",()=>{const q=search.value.trim().toLocaleLowerCase("uz");for(const section of buckets.values()){let visible=0;for(const item of section.querySelectorAll("[data-menu-item]")){const match=!q||(item.textContent||"").toLocaleLowerCase("uz").includes(q);item.hidden=!match;if(match)visible++}section.hidden=visible===0}});
 const serviceAction=key=>{
+ if(key==="taxi"){window.location.href="./taxi.html";return true}
  if(key==="courses"){window.location.href="./courses.html";return true}
  if(key==="social"){window.location.href="./social.html";return true}
  const hub=document.getElementById("business-menu");
