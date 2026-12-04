@@ -178,7 +178,6 @@ body.driver-map-mode .ride-card .offer-btn,body.driver-map-mode .ride-actions .o
 .driver-gps-tools{margin-top:13px;padding-top:10px;border-top:1px solid #edf0f2}
 .driver-gps-tools .location-btn{margin:5px 5px 5px 0;background:#f5f6f7;border-color:#e6e9ec;color:#39414a}
 body.driver-map-mode .gps-status{margin:7px 0;padding:9px 10px;font-size:10px}
-body.driver-map-mode #driver-live-map{display:none!important}
 body.driver-map-mode .taxi-tabs{background:#202124}
 body.driver-map-mode .taxi-tabs button{color:#d7d9dc}
 body.driver-map-mode .taxi-tabs button.active{background:#ffd400;color:#202124;box-shadow:none}
