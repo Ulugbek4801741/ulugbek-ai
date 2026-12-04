@@ -7,7 +7,8 @@ const token=req=>String(req.get("authorization")||"").replace(/^Bearer\s+/i,"").
 const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-8",legacyHeaders:false});
 let queue=Promise.resolve();
 async function read(){try{const v=JSON.parse(await fs.readFile(file,"utf8"));return Array.isArray(v)?v:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
-async function readDrivers(){try{const v=JSON.parse(await fs.readFile(driversFile,"utf8"));return Array.isArray(v)?v:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}\nasync function saveDrivers(rows){await fs.mkdir(root,{recursive:true});const tmp=driversFile+"."+crypto.randomUUID()+".tmp";await fs.writeFile(tmp,JSON.stringify(rows),{mode:0o600});await fs.rename(tmp,driversFile)}
+async function readDrivers(){try{const v=JSON.parse(await fs.readFile(driversFile,"utf8"));return Array.isArray(v)?v:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
+async function saveDrivers(rows){await fs.mkdir(root,{recursive:true});const tmp=driversFile+"."+crypto.randomUUID()+".tmp";await fs.writeFile(tmp,JSON.stringify(rows),{mode:0o600});await fs.rename(tmp,driversFile)}
 function mutate(fn){const p=queue.then(async()=>{await fs.mkdir(root,{recursive:true});const rows=await read(),result=await fn(rows);const tmp=file+"."+crypto.randomUUID()+".tmp";await fs.writeFile(tmp,JSON.stringify(rows),{mode:0o600});await fs.rename(tmp,file);return result});queue=p.catch(()=>{});return p}
 function publicOrder(o){return {id:o.id,city:o.city,pickup:o.pickup,destination:o.destination,cargo:o.cargo,weightKg:o.weightKg,offeredPrice:o.offeredPrice,status:o.status,createdAt:o.createdAt,driver:o.driver?{name:o.driver.name,vehicle:o.driver.vehicle,plate:o.driver.plate}:null,location:o.location||null}}
 async function orderAccess(id,t){const rows=await read(),o=rows.find(x=>x.id===id);if(!o||!t||hash(t)!==o.accessHash&&hash(t)!==o.driverHash)return null;return o}
