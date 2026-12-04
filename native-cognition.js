@@ -178,7 +178,7 @@ function quickReply(query) {
   if (/\bbloop\b/iu.test(q) && /(necha|qancha).{0,18}(kilogram|kg|og'ir|vazn)|(?:kilogram|kg|og'irligi|vazni)/iu.test(q)) {
     return "Bloopning kilogrammdagi vazni ma’lum emas. Chunki Bloop tasdiqlangan hayvon emas: bu 1997-yilda Tinch okeanida qayd etilgan kuchli tovush bo‘lib, NOAA uni ehtimoliy muzlik seysmik hodisasi bilan izohlagan. Uni ulkan dengiz jonzoti deb tasdiqlovchi ilmiy dalil yo‘q.";
   }
-  if (/(?:onlayn\\s+(?:magazin|do.kon|bozor)|internet\\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu.test(q) &&
+  if (/(?:onlayn\s+(?:magazin|do.kon|bozor)|internet\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu.test(q) &&
       /(?:ishga tushir|och|ishlat|foydalan|yordam|mahsulot|narx|savat|buyurtma|sotuvchi|do.kon|magazin)/iu.test(q)) {
     return [
       "ULUGBEK AI’da server bilan ishlaydigan Onlayn magazin moduli mavjud. Uni ochish uchun yuqori o‘ngdagi uch nuqtali menyuni bosing va “Onlayn magazin”ni tanlang.",
