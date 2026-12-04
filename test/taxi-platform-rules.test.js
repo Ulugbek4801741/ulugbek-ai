@@ -43,10 +43,67 @@ test("public driver view does not expose phone, token hash or license card", () 
   assert.equal(view.verificationStatus, "self-declared-unverified");
 });
 
-test("taxi API module loads and browser script parses", () => {
-  const fs = require("node:fs");
+
+test("taxi passenger-to-driver booking flow works end to end", async () => {
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const express = require("express");
   const vm = require("node:vm");
-  const router = require("../modules/taxi-platform-api");
-  assert.equal(typeof router.handle, "function");
-  assert.doesNotThrow(() => new vm.Script(fs.readFileSync(require.resolve("../public/taxi.js"), "utf8")));
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-taxi-test-"));
+  const previousDir = process.env.ULUGBEK_DATA_DIR;
+  const previousDb = process.env.DATABASE_URL;
+  process.env.ULUGBEK_DATA_DIR = temp;
+  process.env.DATABASE_URL = "";
+  try {
+    const router = require("../modules/taxi-platform-api");
+    assert.equal(typeof router.handle, "function");
+    assert.doesNotThrow(() => new vm.Script(await fs.readFile(require.resolve("../public/taxi.js"), "utf8")));
+    const app = express();
+    app.use(express.json());
+    app.use("/api/taxi", router);
+    const server = app.listen(0);
+    await new Promise(resolve => server.once("listening", resolve));
+    const base = "http://127.0.0.1:" + server.address().port + "/api/taxi";
+    const request = async (url, method="GET", body=null, token="") => {
+      const response = await fetch(base + url, {
+        method, headers: { "Content-Type":"application/json", ...(token ? { Authorization:"Bearer "+token } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const data = await response.json();
+      assert.equal(response.ok, true, JSON.stringify(data));
+      return data;
+    };
+    try {
+      const registration = await request("/drivers/register", "POST", {
+        name:"Ali Valiyev", phone:"+998901234567", city:"Buxoro",
+        car:"Chevrolet Cobalt", plate:"80A123BC", licenseCard:"LIC-12345",
+        carClass:"economy", selfEmployed:true, confirmLegal:true
+      });
+      await request("/driver/availability", "POST", { available:true }, registration.token);
+      const created = await request("/rides", "POST", {
+        passengerName:"Vali", passengerPhone:"+998911234567", city:"Buxoro",
+        pickup:"Buxoro markazi", destination:"Kogon vokzali",
+        carClass:"economy", offeredFare:25000
+      });
+      const jobs = await request("/driver/rides", "GET", null, registration.token);
+      assert.equal(jobs.rides.length, 1);
+      await request("/rides/"+created.ride.id+"/offers", "POST", { amount:28000 }, registration.token);
+      const passengerView = await request("/rides/"+created.ride.id, "GET", null, created.token);
+      assert.equal(passengerView.ride.offers.length, 1);
+      await request("/rides/"+created.ride.id+"/offers/"+passengerView.ride.offers[0].id+"/accept", "POST", {}, created.token);
+      await request("/rides/"+created.ride.id+"/status", "POST", { status:"arrived" }, registration.token);
+      await request("/rides/"+created.ride.id+"/status", "POST", { status:"in_progress" }, registration.token);
+      const completed = await request("/rides/"+created.ride.id+"/status", "POST", { status:"completed" }, registration.token);
+      assert.equal(completed.ride.status, "completed");
+      const publicDrivers = await request("/drivers");
+      assert.equal(publicDrivers.drivers.length, 0);
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+    }
+  } finally {
+    if (previousDir === undefined) delete process.env.ULUGBEK_DATA_DIR; else process.env.ULUGBEK_DATA_DIR = previousDir;
+    if (previousDb === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previousDb;
+    await fs.rm(temp, { recursive:true, force:true });
+  }
 });
