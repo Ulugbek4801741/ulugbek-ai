@@ -245,6 +245,8 @@ const logisticsPlatformRouter = require("./modules/logistics-platform-api");
 app.use("/api/logistics", logisticsPlatformRouter);
 const transportSafetyRouter = require("./modules/transport-safety-api");
 app.use("/api/transport", transportSafetyRouter);
+const transportPaymentsRouter = require("./modules/transport-payments-api");
+app.use("/api/transport/payments", transportPaymentsRouter);
 const memoryGuard = require("./modules/memory-guard").createMemoryGuard({ maxConcurrent: 2, heapLimitBytes: 210 * 1024 * 1024 });
 const chatRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false,
