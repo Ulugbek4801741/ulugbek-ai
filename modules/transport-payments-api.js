@@ -10,7 +10,7 @@ const md5=v=>crypto.createHash("md5").update(String(v)).digest("hex");
 const equal=(a,b)=>{const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const clean=(v,n=100)=>String(v??"").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,n);
 let schemaReady=null;
-async function schema(){if(!pool)throw new Error("Transport PostgreSQL is not configured");if(!schemaReady)schemaReady=pool.query("CREATE TABLE IF NOT EXISTS ulugbek_transport_payments (id TEXT PRIMARY KEY, provider TEXT NOT NULL, service TEXT NOT NULL, reference_id TEXT NOT NULL, provider_tx_id TEXT NOT NULL, amount_tiyin BIGINT NOT NULL, status TEXT NOT NULL, create_time BIGINT NOT NULL, perform_time BIGINT, cancel_time BIGINT, reason INTEGER, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(provider,provider_tx_id)); CREATE INDEX IF NOT EXISTS ulugbek_transport_payments_order_idx ON ulugbek_transport_payments(service,reference_id,created_at)").catch(e=>{schemaReady=null;throw e});await schemaReady}
+async function schema(){if(!pool)throw new Error("Transport PostgreSQL is not configured");if(!schemaReady)schemaReady=pool.query("CREATE TABLE IF NOT EXISTS ulugbek_transport_payments (id TEXT PRIMARY KEY, provider TEXT NOT NULL, service TEXT NOT NULL, reference_id TEXT NOT NULL, provider_tx_id TEXT NOT NULL, amount_tiyin BIGINT NOT NULL, status TEXT NOT NULL, create_time BIGINT NOT NULL, perform_time BIGINT, cancel_time BIGINT, reason INTEGER, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(provider,provider_tx_id)); CREATE INDEX IF NOT EXISTS ulugbek_transport_payments_order_idx ON ulugbek_transport_payments(service,reference_id,created_at); CREATE UNIQUE INDEX IF NOT EXISTS ulugbek_transport_payments_pending_idx ON ulugbek_transport_payments(provider,service,reference_id) WHERE status='created'").catch(e=>{schemaReady=null;throw e});await schemaReady}
 async function getOrder(service,id){
  if(!["taxi","logistics"].includes(service))return null;
  const table=service==="taxi"?"ulugbek_taxi_records":"ulugbek_logistics_records";
@@ -24,9 +24,9 @@ async function getOrder(service,id){
  return {order,amountUZS:amount};
 }
 function parseReference(v){const s=String(v||"");const m=s.match(/^(taxi|logistics)[:_](.+)$/);return m?{service:m[1],id:m[2]}:null}
-async function updateOrderPayment(service,id,status,provider){
+async function updateOrderPayment(service,id,status,provider,client=pool){
  const table=service==="taxi"?"ulugbek_taxi_records":"ulugbek_logistics_records",kind=service==="taxi"?"rides":"orders";
- await pool.query("UPDATE "+table+" SET payload=payload||jsonb_build_object('paymentStatus',$3::text,'paymentProvider',$4::text,'paymentUpdatedAt',NOW()::text),updated_at=NOW() WHERE kind=$1 AND record_id=$2",[kind,id,status,provider]);
+ await client.query("UPDATE "+table+" SET payload=payload||jsonb_build_object('paymentStatus',$3::text,'paymentProvider',$4::text,'paymentUpdatedAt',NOW()::text),updated_at=NOW() WHERE kind=$1 AND record_id=$2",[kind,id,status,provider]);
 }
 async function findPayment(provider,txId){const r=await pool.query("SELECT * FROM ulugbek_transport_payments WHERE provider=$1 AND provider_tx_id=$2",[provider,String(txId)]);return r.rows[0]||null}
 async function insertPayment(provider,service,referenceId,txId,amountTiyin,metadata={}){
@@ -36,9 +36,8 @@ async function insertPayment(provider,service,referenceId,txId,amountTiyin,metad
  return r.rows[0]||await findPayment(provider,txId);
 }
 async function markPayment(payment,status,reason=null){
- const now=Date.now(),perform=status==="paid"?now:null,cancel=["cancelled","reversed"].includes(status)?now:null;
- await pool.query("UPDATE ulugbek_transport_payments SET status=$2,perform_time=COALESCE(perform_time,$3),cancel_time=COALESCE(cancel_time,$4),reason=COALESCE($5,reason),updated_at=NOW() WHERE id=$1",[payment.id,status,perform,cancel,reason]);
- await updateOrderPayment(payment.service,payment.reference_id,status,payment.provider);
+ const now=Date.now(),perform=status==="paid"?now:null,cancel=["cancelled","reversed"].includes(status)?now:null,client=await pool.connect();
+ try{await client.query("BEGIN");await client.query("UPDATE ulugbek_transport_payments SET status=$2,perform_time=COALESCE(perform_time,$3),cancel_time=COALESCE(cancel_time,$4),reason=COALESCE($5,reason),updated_at=NOW() WHERE id=$1",[payment.id,status,perform,cancel,reason]);await updateOrderPayment(payment.service,payment.reference_id,status,payment.provider,client);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK").catch(()=>{});throw e}finally{client.release()}
  return findPayment(payment.provider,payment.provider_tx_id);
 }
 function basicAuth(req,login,password){const header=String(req.get("authorization")||"");if(!header.startsWith("Basic "))return false;try{const value=Buffer.from(header.slice(6),"base64").toString("utf8"),i=value.indexOf(":");return i>=0&&equal(value.slice(0,i),login)&&equal(value.slice(i+1),password)}catch(_){return false}}
