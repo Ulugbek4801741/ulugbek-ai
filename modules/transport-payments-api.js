@@ -10,7 +10,7 @@ const md5=v=>crypto.createHash("md5").update(String(v)).digest("hex");
 const equal=(a,b)=>{const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const clean=(v,n=100)=>String(v??"").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,n);
 let schemaReady=null;
-async function schema(){if(!pool)throw new Error("Transport PostgreSQL is not configured");if(!schemaReady)schemaReady=pool.query("CREATE TABLE IF NOT EXISTS ulugbek_transport_payments (id TEXT PRIMARY KEY, provider TEXT NOT NULL, service TEXT NOT NULL, reference_id TEXT NOT NULL, provider_tx_id TEXT NOT NULL, amount_tiyin BIGINT NOT NULL, status TEXT NOT NULL, create_time BIGINT NOT NULL, perform_time BIGINT, cancel_time BIGINT, reason INTEGER, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(provider,provider_tx_id)); CREATE INDEX IF NOT EXISTS ulugbek_transport_payments_order_idx ON ulugbek_transport_payments(service,reference_id,created_at)").catch(e=>{schemaReady=null;throw e});await schemaReady}
+async function schema(){if(!pool)throw new Error("Transport PostgreSQL is not configured");if(!schemaReady)schemaReady=pool.query("CREATE TABLE IF NOT EXISTS ulugbek_transport_payments (id TEXT PRIMARY KEY, provider TEXT NOT NULL, service TEXT NOT NULL, reference_id TEXT NOT NULL, provider_tx_id TEXT NOT NULL, amount_tiyin BIGINT NOT NULL, status TEXT NOT NULL, create_time BIGINT NOT NULL, perform_time BIGINT, cancel_time BIGINT, reason INTEGER, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(provider,provider_tx_id)); CREATE INDEX IF NOT EXISTS ulugbek_transport_payments_order_idx ON ulugbek_transport_payments(service,reference_id,created_at)").catch(e=>{schemaReady=null;throw e});await schemaReady}
 async function getOrder(service,id){
  if(!["taxi","logistics"].includes(service))return null;
  const table=service==="taxi"?"ulugbek_taxi_records":"ulugbek_logistics_records";
@@ -19,7 +19,7 @@ async function getOrder(service,id){
  const amount=Number(service==="taxi"?(order.agreedFare||order.offeredFare):(order.offeredPrice));
  if(!Number.isSafeInteger(amount)||amount<1000)return null;
  const status=String(order.status||"");
- if(service==="taxi"&&!["accepted","arrived","in_progress","searching"].includes(status))return null;
+ if(service==="taxi"&&!["accepted","arrived","in_progress"].includes(status))return null;
  if(service==="logistics"&&!["searching","assigned","in_progress"].includes(status))return null;
  return {order,amountUZS:amount};
 }
@@ -103,11 +103,12 @@ router.post("/click",express.urlencoded({extended:false}),async(req,res)=>{
   if(!order)return response(-5,"Order not found");if(!Number.isSafeInteger(amount)||amount!==order.amountUZS*100)return response(-2,"Incorrect amount");
   if(action==="0"){
    const existing=await findPayment("click",b.click_trans_id);
-   if(existing)return response(0,"Success",{merchant_prepare_id:String(existing.metadata?.prepareId||existing.create_time)});
+   if(existing){if(existing.service!==ref.service||existing.reference_id!==ref.id||Number(existing.amount_tiyin)!==amount)return response(-5,"Duplicate transaction does not match order");return response(0,"Success",{merchant_prepare_id:String(existing.metadata?.prepareId||existing.create_time)})}
    const prepareId=String(Date.now());const payment=await insertPayment("click",ref.service,ref.id,b.click_trans_id,amount,{prepareId,clickTime:b.sign_time});
    return response(0,"Success",{merchant_prepare_id:prepareId});
   }
   if(action==="1"){
+   if(Number(b.error||0)!==0)return response(-9,"CLICK payment failed");
    const payment=await findPayment("click",b.click_trans_id);
    if(!payment)return response(-6,"Transaction not found");
    if(payment.status==="paid")return response(0,"Success",{merchant_confirm_id:String(payment.id)});
@@ -118,8 +119,8 @@ router.post("/click",express.urlencoded({extended:false}),async(req,res)=>{
  }catch(e){console.error("CLICK callback failed:",e.message);return response(-9,"System error")}
 });
 function uzumResponse(body,status,data={}){return {serviceId:body.serviceId,transId:body.transId,status,timestamp:Date.now(),...data}}
-function uzumAuth(req){return basicAuth(req,process.env.UZUM_API_USERNAME||"",process.env.UZUM_API_PASSWORD||"")}
-async function uzumOrder(body){const a=body.params||{},ref=String(a.order_id||"").split(":");return {service:ref[0],id:ref.slice(1).join(":"),order:await getOrder(ref[0],ref.slice(1).join(":"))}}
+function uzumAuth(req){return Boolean(process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)&&basicAuth(req,process.env.UZUM_API_USERNAME,process.env.UZUM_API_PASSWORD)}
+async function uzumOrder(body){const a=body.params||{},account=a.account||a,ref=String(account.order_id||"").split(":");return {service:ref[0],id:ref.slice(1).join(":"),order:await getOrder(ref[0],ref.slice(1).join(":"))}}
 for(const method of ["check","create","confirm","reverse","status"]){
  router.post("/uzum/"+method,async(req,res)=>{
   const b=req.body||{};
