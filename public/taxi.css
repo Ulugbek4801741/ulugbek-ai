@@ -89,3 +89,35 @@ button{cursor:pointer}
 .sos-button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#b42318;color:#fff;font-weight:850;font-size:15px}
 
 .payment-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px;border:1px solid #e1e6ed;border-radius:12px;margin-top:14px}.payment-controls label{display:grid;gap:5px;font-size:12px}.payment-controls select{min-height:42px}.payment-controls small{grid-column:1/-1;color:#64748b}
+
+/* Full-screen map-first mobile interface */
+body{min-height:100dvh;background:#eef1f4}
+.taxi-shell{width:100%;max-width:none;padding:0;position:relative;min-height:100dvh}
+.taxi-top{position:fixed;z-index:1200;top:10px;left:12px;right:12px;height:auto;min-height:58px;padding:8px 12px;border:0;border-radius:28px;background:#fff;box-shadow:0 3px 18px #18243522}
+.taxi-brand{font-size:13px}.brand-mark{width:34px;height:34px;border-radius:50%}
+.taxi-shortcuts{gap:8px}.taxi-shortcuts a{font-size:10px}
+.taxi-hero,.taxi-stats{display:none}
+.map-search-overlay{position:fixed;z-index:1100;top:82px;left:12px;right:12px;pointer-events:none}
+.map-search{height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:28px;background:#fff;box-shadow:0 3px 18px #18243520;pointer-events:auto}
+.map-pin-logo{font-size:25px;color:#1ba77a;text-shadow:0 0 0 #1ba77a}
+.map-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;font-size:17px;color:#222}
+.map-search button{border:0;background:transparent;font-size:20px}
+.map-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#68a33b;color:white;font-weight:800}
+.map-category-row{display:flex;gap:8px;overflow:auto;padding:10px 0;pointer-events:auto}
+.map-category-row>*{border:0;white-space:nowrap;padding:12px 17px;border-radius:24px;background:white;box-shadow:0 2px 12px #18243520;color:#222;text-decoration:none;font-size:14px;font-weight:700}
+#taxi-map{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:0;border:0!important;border-radius:0!important;margin:0!important}
+.taxi-shell>main{position:relative;z-index:2;pointer-events:none;padding-top:140px}
+.taxi-tabs{position:fixed;z-index:1300;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:#fff;border:0;border-radius:26px;padding:7px;box-shadow:0 3px 20px #1723342b;pointer-events:auto}
+.taxi-tabs button{border-radius:22px;padding:13px 7px;font-size:11px;color:#505761}
+.taxi-tabs button.active{background:#d9f4f3;color:#075b60}
+.taxi-panel{position:fixed;z-index:1250;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 76px);max-height:min(49dvh,440px);overflow:auto;margin:0;padding:18px 18px 22px;border-radius:24px 24px 0 0;border:0;background:#fff;box-shadow:0 -5px 24px #1b2a3b1c;pointer-events:auto}
+.taxi-panel:before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:#c7cbd0;margin:-7px auto 15px}
+.taxi-panel[hidden]{display:none}
+.panel-heading{padding:0 0 10px}.panel-heading h2{font-size:21px}
+.ride-form{gap:10px}.ride-form label{font-size:11px}
+.ride-form input,.ride-form select{min-height:43px;border-radius:12px}
+.map-heading{margin-top:4px}
+#taxi-map .leaflet-control-zoom{margin-top:210px}
+.taxi-footer{display:none}
+#taxi-toast{z-index:3000}
+@media(min-width:760px){.taxi-panel{left:auto;right:18px;bottom:18px;width:min(440px,43vw);max-height:70dvh;border-radius:22px}.taxi-tabs{left:18px;right:auto;bottom:18px;width:min(420px,48vw)}.map-search-overlay{max-width:650px;left:22px}.taxi-top{left:22px;right:22px}.taxi-shell>main{padding-top:0}}
