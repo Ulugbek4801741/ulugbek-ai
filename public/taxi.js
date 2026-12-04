@@ -21,11 +21,15 @@ async function api(path, options={}) {
  const headers={"Content-Type":"application/json",...(options.headers||{})};
  const token=options.token===undefined?driverToken:options.token;
  if(token) headers.Authorization="Bearer "+token;
+ const phone=options.body?.passengerPhone||options.body?.phone||"";const phoneKey=String(phone).replace(/[^0-9]/g,"");const phoneProof=phoneKey?localStorage.getItem("ulugbek-phone-verification:"+phoneKey):"";if(phoneProof)headers["X-Phone-Verification"]=phoneProof;
  const response=await fetch(API+path,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"});
  const data=await response.json().catch(()=>({ok:false,error:"Server javobi JSON emas."}));
  if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
  return data;
 }
+async function requestSmsCode(form,field){const phone=form.elements[field]?.value||"";const status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok)throw Error(d.error||"SMS yuborilmadi");if(status)status.textContent=d.message||"SMS yuborildi.";}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
+async function verifySmsCode(form,field){const phone=form.elements[field]?.value||"",code=document.querySelector('[data-sms-code="'+field+'"]')?.value||"",status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,code})});const d=await r.json();if(!r.ok)throw Error(d.error||"Kod tasdiqlanmadi");const key=String(phone).replace(/[^0-9]/g,"");localStorage.setItem("ulugbek-phone-verification:"+key,d.token);if(status)status.textContent="Telefon raqami tasdiqlandi (24 soat).";toast("Telefon tasdiqlandi.");}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
+document.querySelectorAll("[data-sms-request]").forEach(b=>b.addEventListener("click",()=>requestSmsCode(b.closest("form"),b.dataset.smsRequest)));document.querySelectorAll("[data-sms-verify]").forEach(b=>b.addEventListener("click",()=>verifySmsCode(b.closest("form"),b.dataset.smsVerify)));
 function initializeTaxiMap(){
  if(taxiMap || !window.L || !$("taxi-map")) return;
  taxiMap=L.map("taxi-map",{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
