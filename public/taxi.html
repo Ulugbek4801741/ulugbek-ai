@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f3f5f7">
 <meta name="description" content="ULUGBEK AI Taksi — safar buyurtma qilish va haydovchi bo‘lib ulanish.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
-<link rel="stylesheet" href="taxi.css?v=driver-map-controls9">
+<link rel="stylesheet" href="taxi.css?v=driver-return-login1">
 <title>ULUGBEK AI — Taksi</title>
 </head>
 <body>
@@ -60,6 +60,11 @@
 <div class="panel-heading"><div><p class="eyebrow">HAYDOVCHI KABINETI</p><h2>Buyurtmalarni qabul qiling</h2></div><span class="step-pill">02 / 03</span></div>
 <div id="driver-register-wrap">
 <p class="panel-copy">Haydovchi profilini yarating. Hujjatlar hozircha avtomatik tekshirilmaydi — ma’lumotlar o‘zingiz bildirgan ma’lumot sifatida ko‘rsatiladi.</p>
+<div class="driver-returning-login">
+<p class="panel-copy"><b>Avval ro‘yxatdan o‘tgan haydovchimisiz?</b> Hujjatlarni qayta yubormang. Yuqorida tasdiqlangan telefon raqamingiz orqali profilingizga kiring.</p>
+<button id="driver-login-button" class="primary-btn" type="button">Mavjud haydovchi profiliga kirish →</button>
+<p class="panel-copy">Yangi haydovchi bo‘lsangiz, quyidagi anketani faqat bir marta to‘ldiring.</p>
+</div>
 <form id="driver-form" class="ride-form">
 <label>Ism familiya<input name="name" required maxlength="80"></label>
 <label>Taksi tasdiqlangan telefon<input name="phone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
@@ -120,6 +125,6 @@
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=driver-controls-visible8" defer></script>
+<script src="taxi.js?v=driver-return-login1" defer></script>
 </body>
 </html>
