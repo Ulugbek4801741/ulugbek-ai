@@ -158,10 +158,14 @@ function showTab(tab){
   document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
   ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
   if(tab==="driver"){
-   mountDriverMap(true);
-   if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
-   if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),220));
    loadDriver();
+   if(driverToken && !$("driver-dashboard").hidden){
+    mountDriverMap(true);
+    if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
+    if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),220));
+   }else{
+    mountDriverMap(false);
+   }
   }else{
    mountDriverMap(false);
   }
@@ -205,6 +209,7 @@ async function loadDriver(){
  try{
   const data=await api("/driver/me");
   $("driver-register-wrap").hidden=true;$("driver-dashboard").hidden=false;
+  if(!$("driver-panel").hidden)mountDriverMap(true);
   $("driver-name").textContent=data.driver.name+" · "+data.driver.city;
   $("driver-car").textContent=data.driver.car+" · "+data.driver.plate;
   $("driver-online").checked=data.driver.available;
