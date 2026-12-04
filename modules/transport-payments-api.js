@@ -115,6 +115,12 @@ router.post("/payme",async(req,res)=>{
    const state=payment.status==="paid"?2:payment.status==="reversed"?-2:payment.status==="cancelled"?-1:1;
    return res.json(paymeOk(id,{create_time:Number(payment.create_time),perform_time:Number(payment.perform_time||0),cancel_time:Number(payment.cancel_time||0),transaction:payment.id,state,reason:payment.reason??null}));
   }
+  if(method==="GetStatement"){
+   const from=Number(params.from)||0,to=Number(params.to)||Date.now();
+   const q=await pool.query("SELECT * FROM ulugbek_transport_payments WHERE provider=$1 AND create_time >= $2 AND create_time <= $3 ORDER BY create_time",["payme",from,to]);
+   const transactions=q.rows.map(p=>({id:p.provider_tx_id,time:Number(p.metadata?.paymeTime||p.create_time),amount:Number(p.amount_tiyin),account:{service:p.service,order_id:p.reference_id},create_time:Number(p.create_time),perform_time:Number(p.perform_time||0),cancel_time:Number(p.cancel_time||0),transaction:p.id,state:p.status==="paid"?2:p.status==="reversed"?-2:p.status==="cancelled"?-1:1,reason:p.reason??null}));
+   return res.json(paymeOk(id,{transactions}));
+  }
   return res.status(200).json(paymeError(id,-32601,"Method not found"));
  }catch(e){console.error("Payme callback failed:",e.message);return res.status(200).json(paymeError(id,-32400,"System error"))}
 });
