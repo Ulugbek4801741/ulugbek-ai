@@ -21,6 +21,17 @@ let schemaReady = null;
 let legacyMigration = null;
 const legacyPool = process.env.DATABASE_URL && process.env.DATABASE_URL !== transportDatabaseUrl ? new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:1,connectionTimeoutMillis:4000}) : null;
 let writeQueue = Promise.resolve();
+let adminGuard = null;
+router.setAdminGuard = guard => { adminGuard = typeof guard === "function" ? guard : null; };
+const REQUIRED_DRIVER_DOCUMENTS = ["driver_license", "vehicle_registration", "transport_license"];
+const documentMime = new Set(["image/jpeg", "image/png", "application/pdf"]);
+function validDocumentBytes(mime, bytes) {
+  if (!Buffer.isBuffer(bytes) || !bytes.length) return false;
+  if (mime === "application/pdf") return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+  if (mime === "image/jpeg") return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/png") return bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  return false;
+}
 const createLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-8", legacyHeaders: false });
 const gpsLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
 const tokenFrom = req => {
@@ -38,7 +49,8 @@ async function ensureSchema() {
   if (!pool) return;
   if (!schemaReady) schemaReady = pool.query([
     "CREATE TABLE IF NOT EXISTS ulugbek_taxi_records (kind TEXT NOT NULL, record_id TEXT NOT NULL, position BIGINT NOT NULL DEFAULT 0, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(kind, record_id))",
-    "CREATE INDEX IF NOT EXISTS ulugbek_taxi_records_order_idx ON ulugbek_taxi_records(kind, position)"
+    "CREATE INDEX IF NOT EXISTS ulugbek_taxi_records_order_idx ON ulugbek_taxi_records(kind, position)",
+    "CREATE TABLE IF NOT EXISTS ulugbek_taxi_driver_documents (driver_id TEXT NOT NULL, document_type TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, file_data BYTEA NOT NULL, review_status TEXT NOT NULL DEFAULT 'pending', review_note TEXT NOT NULL DEFAULT '', uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), reviewed_at TIMESTAMPTZ, PRIMARY KEY(driver_id, document_type))"
   ].join(";")).catch(error => { schemaReady = null; throw error; });
   await schemaReady;
   if (legacyPool && !legacyMigration) legacyMigration = (async () => { try { const oldRows = await legacyPool.query("SELECT kind,record_id,position,payload FROM ulugbek_taxi_records ORDER BY kind,position"); if (oldRows.rowCount) { const client = await pool.connect(); try { await client.query("BEGIN"); for (const row of oldRows.rows) await client.query("INSERT INTO ulugbek_taxi_records(kind,record_id,position,payload) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(kind,record_id) DO NOTHING",[row.kind,row.record_id,row.position,JSON.stringify(row.payload)]); await client.query("COMMIT"); } catch(e) { await client.query("ROLLBACK").catch(()=>{}); throw e; } finally { client.release(); } } } catch(e) { console.warn("Taxi legacy DB migration deferred:",e.message); } })();
@@ -154,7 +166,7 @@ router.post("/drivers/register", createLimit, async (req, res) => {
   if (body.selfEmployed !== true || body.confirmLegal !== true) {
     return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
   }
-  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(phone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
+  if (!await phoneVerification.isVerified(phone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini ULUGBEK AI SMS orqali tasdiqlang.");
   try {
     const existing = await list("drivers");
     if (existing.some(item => item.phone === phone || item.plate.toUpperCase() === plate)) {
@@ -164,22 +176,63 @@ router.post("/drivers/register", createLimit, async (req, res) => {
     const driver = {
       id: crypto.randomUUID(), name, phone, city, car, plate, licenseCard, carClass,
       selfEmployed: true, confirmLegal: true, available: false,
-      verificationStatus: "self-declared-unverified", tokenHash: hash(token),
+      verificationStatus: "documents-required", documentsSubmittedAt: null, tokenHash: hash(token),
       rating: 5, completedRides: 0, createdAt: new Date().toISOString()
     };
     await mutate("drivers", rows => { rows.unshift(driver); });
-    res.status(201).json({ ok: true, driver: rules.publicDriver(driver), token, warning: "Hujjatlar avtomatik tekshirilmagan. Haydovchi ma’lumotlari hozircha o‘zi bildirgan ma’lumotlardir." });
+    res.status(201).json({ ok: true, driver: rules.publicDriver(driver), token, warning: "Profil yaratildi. Haydovchi hujjatlarini yuklang; administrator tekshirib tasdiqlamaguncha onlayn bo‘la olmaysiz." });
   } catch (_) { fail(res, 503, "Haydovchi profilini saqlab bo‘lmadi."); }
 });
 router.get("/driver/me", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
   if (!driver) return fail(res, 401, "Haydovchi kaliti topilmadi. Qayta ro‘yxatdan o‘ting.");
-  res.json({ ok: true, driver: rules.publicDriver(driver) });
+  let documents = [];
+  if (pool) { try { await ensureSchema(); const q = await pool.query("SELECT document_type, review_status, review_note, uploaded_at, reviewed_at FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 ORDER BY document_type", [driver.id]); documents = q.rows; } catch (_) {} }
+  res.set("Cache-Control", "no-store").json({ ok: true, driver: rules.publicDriver(driver), documents, requiredDocuments: REQUIRED_DRIVER_DOCUMENTS, canGoOnline: driver.verificationStatus === "approved" && REQUIRED_DRIVER_DOCUMENTS.every(type => documents.some(doc => doc.document_type === type && doc.review_status === "approved")) });
+});
+router.post("/drivers/:id/documents", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver || driver.id !== req.params.id) return fail(res, 403, "Hujjat yuklash uchun o‘z haydovchi profilingizga kiring.");
+  if (!pool) return fail(res, 503, "Hujjatlarni xavfsiz saqlash uchun PostgreSQL ulanmagan.");
+  const documents = Array.isArray(req.body?.documents) ? req.body.documents : [];
+  if (!documents.length || documents.length > REQUIRED_DRIVER_DOCUMENTS.length) return fail(res, 400, "Uch turdagi haydovchi hujjatini yuboring.");
+  const prepared = [];
+  for (const item of documents) {
+    const type = String(item?.type || "");
+    const mime = String(item?.mimeType || "").toLowerCase();
+    const fileName = rules.clean(item?.fileName, 120).replace(/[^a-zA-Z0-9._-]/g, "_") || (type + ".bin");
+    const encoded = String(item?.dataBase64 || "").replace(/^data:[^;]+;base64,/, "");
+    if (!REQUIRED_DRIVER_DOCUMENTS.includes(type) || !documentMime.has(mime) || !encoded || encoded.length > 5_600_000) return fail(res, 400, "Hujjat turi yoki fayl hajmi noto‘g‘ri. JPG, PNG yoki PDF (4 MB gacha) yuboring.");
+    const bytes = Buffer.from(encoded, "base64");
+    if (bytes.length > 4 * 1024 * 1024 || !validDocumentBytes(mime, bytes)) return fail(res, 400, "Fayl turi mazmuniga mos emas yoki 4 MB dan katta.");
+    prepared.push({ type, mime, fileName, bytes });
+  }
+  if (new Set(prepared.map(item => item.type)).size !== prepared.length) return fail(res, 400, "Bir hujjat turini ikki marta yubormang.");
+  try {
+    await ensureSchema();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const item of prepared) await client.query("INSERT INTO ulugbek_taxi_driver_documents(driver_id,document_type,mime_type,file_name,file_data,review_status,review_note,uploaded_at,reviewed_at) VALUES($1,$2,$3,$4,$5,'pending','',NOW(),NULL) ON CONFLICT(driver_id,document_type) DO UPDATE SET mime_type=EXCLUDED.mime_type,file_name=EXCLUDED.file_name,file_data=EXCLUDED.file_data,review_status='pending',review_note='',uploaded_at=NOW(),reviewed_at=NULL", [driver.id, item.type, item.mime, item.fileName, item.bytes]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+    await mutate("drivers", rows => { const current = rows.find(item => item.id === driver.id); if (current) { current.verificationStatus = "documents-pending-review"; current.documentsSubmittedAt = new Date().toISOString(); current.available = false; } });
+    res.status(201).json({ ok: true, submitted: prepared.map(item => item.type), verificationStatus: "documents-pending-review", message: "Hujjatlar maxfiy saqlandi. Administrator tekshiruvini kuting." });
+  } catch (error) { console.error("Taxi driver document upload failed:", error.message); fail(res, 503, "Hujjatlarni xavfsiz saqlab bo‘lmadi."); }
 });
 router.post("/driver/availability", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
   if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
   const available = req.body?.available === true;
+  if (available) {
+    if (!pool) return fail(res, 503, "Haydovchi hujjatlarini tekshirish uchun doimiy ma’lumotlar bazasi talab qilinadi.");
+    try {
+      await ensureSchema();
+      const q = await pool.query("SELECT document_type FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 AND review_status='approved'", [driver.id]);
+      if (driver.verificationStatus !== "approved" || !REQUIRED_DRIVER_DOCUMENTS.every(type => q.rows.some(row => row.document_type === type))) return fail(res, 403, "Haydovchi hali tasdiqlanmagan. Uchta hujjat administrator tomonidan tasdiqlanishi kerak.");
+    } catch (_) { return fail(res, 503, "Hujjatlar tekshiruv holatini aniqlab bo‘lmadi."); }
+  }
   try {
     await mutate("drivers", rows => {
       const current = rows.find(item => item.id === driver.id);
@@ -204,7 +257,7 @@ router.get("/driver/rides", async (req, res) => {
 router.post("/rides", createLimit, async (req, res) => {
   const checked = rules.validateRide(req.body);
   if (checked.errors.length) return fail(res, 400, checked.errors.join(" "));
-  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(checked.ride.passengerPhone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
+  if (!await phoneVerification.isVerified(checked.ride.passengerPhone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini ULUGBEK AI SMS orqali tasdiqlang.");
   try {
     const token = crypto.randomBytes(32).toString("base64url");
     const ride = {
@@ -359,6 +412,51 @@ router.post("/rides/:id/cancel", async (req, res) => {
     res.json({ ok: true });
   } catch (_) { fail(res, 503, "Safarni bekor qilib bo‘lmadi."); }
 });
+
+router.get("/admin/drivers/pending", (req, res, next) => adminGuard ? adminGuard(req, res, next) : fail(res, 503, "Administrator tekshiruv xizmati sozlanmagan."), async (_req, res) => {
+  if (!pool) return fail(res, 503, "PostgreSQL ulanmagan.");
+  try {
+    await ensureSchema();
+    const drivers = (await list("drivers")).filter(driver => driver.verificationStatus !== "approved");
+    const result = [];
+    for (const driver of drivers) {
+      const docs = await pool.query("SELECT document_type, mime_type, file_name, review_status, review_note, uploaded_at, reviewed_at FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 ORDER BY document_type", [driver.id]);
+      result.push({ driver: rules.publicDriver(driver), documents: docs.rows, missingDocuments: REQUIRED_DRIVER_DOCUMENTS.filter(type => !docs.rows.some(doc => doc.document_type === type)) });
+    }
+    res.set("Cache-Control", "no-store").json({ ok: true, drivers: result });
+  } catch (_) { fail(res, 503, "Tekshiruv ro‘yxatini yuklab bo‘lmadi."); }
+});
+router.get("/admin/drivers/:id/documents/:type", (req, res, next) => adminGuard ? adminGuard(req, res, next) : fail(res, 503, "Administrator tekshiruv xizmati sozlanmagan."), async (req, res) => {
+  if (!pool || !REQUIRED_DRIVER_DOCUMENTS.includes(req.params.type)) return fail(res, 404, "Hujjat topilmadi.");
+  try {
+    await ensureSchema();
+    const q = await pool.query("SELECT mime_type, file_name, file_data FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 AND document_type=$2", [req.params.id, req.params.type]);
+    if (!q.rowCount) return fail(res, 404, "Hujjat topilmadi.");
+    res.set("Cache-Control", "no-store");
+    res.set("Content-Type", q.rows[0].mime_type);
+    res.set("Content-Disposition", "inline; filename*=UTF-8''" + encodeURIComponent(q.rows[0].file_name));
+    res.set("X-Content-Type-Options", "nosniff");
+    res.send(q.rows[0].file_data);
+  } catch (_) { fail(res, 503, "Hujjatni ochib bo‘lmadi."); }
+});
+router.post("/admin/drivers/:id/documents/:type/review", (req, res, next) => adminGuard ? adminGuard(req, res, next) : fail(res, 503, "Administrator tekshiruv xizmati sozlanmagan."), async (req, res) => {
+  if (!pool || !REQUIRED_DRIVER_DOCUMENTS.includes(req.params.type)) return fail(res, 404, "Hujjat turi topilmadi.");
+  const decision = String(req.body?.decision || "");
+  if (!["approved", "rejected"].includes(decision)) return fail(res, 400, "Qaror approved yoki rejected bo‘lishi kerak.");
+  try {
+    await ensureSchema();
+    const note = rules.clean(req.body?.note, 300);
+    const updated = await pool.query("UPDATE ulugbek_taxi_driver_documents SET review_status=$3,review_note=$4,reviewed_at=NOW() WHERE driver_id=$1 AND document_type=$2 RETURNING driver_id", [req.params.id, req.params.type, decision, note]);
+    if (!updated.rowCount) return fail(res, 404, "Hujjat topilmadi.");
+    const docs = await pool.query("SELECT document_type,review_status FROM ulugbek_taxi_driver_documents WHERE driver_id=$1", [req.params.id]);
+    const rejected = docs.rows.some(doc => doc.review_status === "rejected");
+    const allApproved = REQUIRED_DRIVER_DOCUMENTS.every(type => docs.rows.some(doc => doc.document_type === type && doc.review_status === "approved"));
+    const verificationStatus = rejected ? "documents-rejected" : allApproved ? "approved" : "documents-pending-review";
+    await mutate("drivers", rows => { const driver = rows.find(item => item.id === req.params.id); if (driver) { driver.verificationStatus = verificationStatus; if (verificationStatus !== "approved") driver.available = false; driver.reviewedAt = new Date().toISOString(); } });
+    res.set("Cache-Control", "no-store").json({ ok: true, verificationStatus, canGoOnline: allApproved && !rejected });
+  } catch (_) { fail(res, 503, "Hujjat tekshiruv qarorini saqlab bo‘lmadi."); }
+});
+
 router.initializeStorage = async () => { if (pool) await ensureSchema(); };
 
 module.exports = router;
