@@ -109,6 +109,13 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
       await request("/rides/"+created.ride.id+"/status", "POST", { status:"in_progress" }, registration.token);
       const completed = await request("/rides/"+created.ride.id+"/status", "POST", { status:"completed" }, registration.token);
       assert.equal(completed.ride.status, "completed");
+      const gpsAfterFinish = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
+      assert.equal(gpsAfterFinish.tracking, false);
+      const lateGps = await fetch(base+"/driver/location", {
+        method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+registration.token},
+        body:JSON.stringify({rideId:created.ride.id,lat:39.77,lng:64.42,accuracy:10})
+      });
+      assert.equal(lateGps.status, 409);
       const publicDrivers = await request("/drivers");
       assert.equal(publicDrivers.drivers.length, 0);
     } finally {
