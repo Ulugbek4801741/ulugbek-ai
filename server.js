@@ -1907,12 +1907,14 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 5), conversationContext);
     };
     let learned = [...localKnowledge, ...cachedKnowledge].slice(0, 8);
-    const parallel = await universalChatOrchestrator.run({
-      task: conversationMessage,
-      roles: taskRouting.roles.slice(0, 2),
-      evidence: learned,
-      context: conversationContext
-    });
+    const parallel = taskRouting.category === "conversation"
+      ? { used: false, reason: "trivial-conversation" }
+      : await universalChatOrchestrator.run({
+        task: conversationMessage,
+        roles: taskRouting.roles.slice(0, 2),
+        evidence: learned,
+        context: conversationContext
+      });
     const parallelFleetResult = parallel.used ? parallel.result : null;
     let result = parallelFleetResult
       ? { reply: parallelFleetResult.reply, modelUsed: parallelFleetResult.modelUsed || null, reasoning: parallelFleetResult.reasoning || null }
