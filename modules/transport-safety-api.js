@@ -4,7 +4,7 @@ const crypto=require("node:crypto");
 const rateLimit=require("express-rate-limit");
 const {Pool}=require("pg");
 const router=express.Router();
-const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:3,connectionTimeoutMillis:5000}):null;
+const pool=(process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL)?new Pool({connectionString:process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL,ssl:process.env.TRANSPORT_DATABASE_SSL==="require"||process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:3,connectionTimeoutMillis:5000}):null;
 const hash=v=>crypto.createHash("sha256").update(String(v)).digest("hex");
 const timingSafe=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const clean=(v,n=180)=>String(v??"").replace(/[<>\u0000-\u001f]/g," ").trim().slice(0,n);
