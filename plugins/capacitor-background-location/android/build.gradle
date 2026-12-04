@@ -1,0 +1,9 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'uz.ulugbekai.backgroundlocation'
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig { minSdkVersion rootProject.ext.minSdkVersion }
+}
+
+dependencies { implementation project(':capacitor-android') }
