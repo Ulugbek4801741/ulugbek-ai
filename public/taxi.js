@@ -257,5 +257,17 @@ async function init(){
  pollHandle=setInterval(()=>{if(!$("trip-panel").hidden)refreshTrip();if(!$("driver-panel").hidden&&driverToken)refreshDriverRides();},10000);
 }
 initializeTaxiMap();
+const mapSearch=$("map-search-text");
+if(mapSearch){
+ mapSearch.addEventListener("change",async()=>{
+  const q=mapSearch.value.trim();if(!q)return;
+  const destination=document.querySelector('#ride-form [name="destination"]');
+  if(destination)destination.value=q;
+  try{const response=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(q),{headers:{"Accept":"application/json"}});const found=await response.json();if(found?.[0]&&taxiMap){const lat=Number(found[0].lat),lng=Number(found[0].lon);taxiMap.setView([lat,lng],16);if(window.L){if(window.taxiDestinationMarker)window.taxiDestinationMarker.setLatLng([lat,lng]);else window.taxiDestinationMarker=L.marker([lat,lng]).addTo(taxiMap);window.taxiDestinationMarker.bindPopup("Borish manzili").openPopup();}}}
+  catch(_){toast("Manzil qidirilmadi. Manzilni buyurtma oynasida kiriting.")}
+ });
+}
+const mapMic=$("map-search-mic");
+if(mapMic&&("webkitSpeechRecognition" in window||"SpeechRecognition" in window)){mapMic.addEventListener("click",()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition,recognition=new Speech();recognition.lang="uz-UZ";recognition.onresult=e=>{mapSearch.value=e.results[0][0].transcript;mapSearch.dispatchEvent(new Event("change"))};recognition.onerror=()=>toast("Ovozli qidiruv ishlamadi.");recognition.start()})}else if(mapMic){mapMic.addEventListener("click",()=>toast("Ovozli qidiruv bu brauzerda mavjud emas."))}
 init();
 })();
