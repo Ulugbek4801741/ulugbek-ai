@@ -17,7 +17,7 @@ async function getOrder(service,id){
  const r=await pool.query("SELECT payload FROM "+table+" WHERE kind=$1 AND record_id=$2",[service==="taxi"?"rides":"orders",id]);
  if(!r.rowCount)return null;const order=r.rows[0].payload;
  const amount=Number(service==="taxi"?(order.agreedFare||order.offeredFare):(order.offeredPrice));
- if(!Number.isSafeInteger(amount)||amount<1000)return null;
+ if(!Number.isSafeInteger(amount)||amount<1000||order.paymentStatus==="paid")return null;
  const status=String(order.status||"");
  if(service==="taxi"&&!["accepted","arrived","in_progress"].includes(status))return null;
  if(service==="logistics"&&!["searching","assigned","in_progress"].includes(status))return null;
@@ -111,6 +111,8 @@ router.post("/click",express.urlencoded({extended:false}),async(req,res)=>{
    if(Number(b.error||0)!==0)return response(-9,"CLICK payment failed");
    const payment=await findPayment("click",b.click_trans_id);
    if(!payment)return response(-6,"Transaction not found");
+   if(payment.service!==ref.service||payment.reference_id!==ref.id||Number(payment.amount_tiyin)!==amount)return response(-2,"Transaction details mismatch");
+   if(String(payment.metadata?.prepareId||"")!==String(b.merchant_prepare_id||""))return response(-6,"Prepare transaction mismatch");
    if(payment.status==="paid")return response(0,"Success",{merchant_confirm_id:String(payment.id)});
    if(payment.status!=="created")return response(-9,"Transaction cannot be completed");
    const done=await markPayment(payment,"paid");return response(0,"Success",{merchant_confirm_id:String(done.id)});
@@ -129,7 +131,7 @@ for(const method of ["check","create","confirm","reverse","status"]){
   try{
    await schema();
    if(method==="check"){const x=await uzumOrder(b);if(!x.order)return res.status(400).json({errorCode:"10007"});return res.json(uzumResponse(b,"OK",{data:{order_id:{value:x.id}}}))}
-   if(method==="create"){const x=await uzumOrder(b),amount=Number(b.amount);if(!x.order)return res.status(400).json({errorCode:"10007"});if(amount!==x.order.amountUZS*100)return res.status(400).json({errorCode:"10011"});const p=await insertPayment("uzum",x.service,x.id,b.transId,amount,{phone:b.phone||null});return res.json(uzumResponse(b,"CREATED",{amount,transTime:Number(p.create_time),data:{order_id:{value:x.id}}}))}
+   if(method==="create"){const x=await uzumOrder(b),amount=Number(b.amount);if(!x.order)return res.status(400).json({errorCode:"10007"});if(amount!==x.order.amountUZS*100)return res.status(400).json({errorCode:"10011"});const prior=await findPayment("uzum",b.transId);if(prior&&(prior.service!==x.service||prior.reference_id!==x.id||Number(prior.amount_tiyin)!==amount))return res.status(400).json({errorCode:"10011"});const p=prior||await insertPayment("uzum",x.service,x.id,b.transId,amount,{phone:b.phone||null});return res.json(uzumResponse(b,"CREATED",{amount,transTime:Number(p.create_time),data:{order_id:{value:x.id}}}))}
    const p=await findPayment("uzum",b.transId);if(!p)return res.status(400).json({errorCode:"10014"});
    if(method==="confirm"){if(p.status==="paid")return res.json(uzumResponse(b,"CONFIRMED",{amount:Number(p.amount_tiyin),confirmTime:Number(p.perform_time)}));if(p.status!=="created")return res.status(400).json({errorCode:"10015"});const done=await markPayment(p,"paid");return res.json(uzumResponse(b,"CONFIRMED",{amount:Number(done.amount_tiyin),confirmTime:Number(done.perform_time)}))}
    if(method==="reverse"){if(p.status==="reversed")return res.json(uzumResponse(b,"REVERSED",{amount:Number(p.amount_tiyin),reverseTime:Number(p.cancel_time)}));const done=await markPayment(p,"reversed");return res.json(uzumResponse(b,"REVERSED",{amount:Number(done.amount_tiyin),reverseTime:Number(done.cancel_time)}))}
