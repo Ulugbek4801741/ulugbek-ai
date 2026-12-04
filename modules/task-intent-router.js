@@ -12,8 +12,8 @@ const RULES = [
 ];
 const ROLE_MAP = Object.freeze({
  legal:["legal-agent","research-agent","security-agent","qa-agent"],
- research:["research-agent","analyst","verifier","qa-agent"],
- coding:["software-builder-agent","backend-agent","qa-agent","security-agent"],
+ research:["research-agent","verifier","analyst","qa-agent"],
+ coding:["software-builder-agent","qa-agent","backend-agent","security-agent"],
  translation:["translator-agent","qa-agent"],
  document:["document-agent","qa-agent"],
  business:["product-growth-agent","research-agent","analyst","data-analyst-agent"],
@@ -21,7 +21,7 @@ const ROLE_MAP = Object.freeze({
  creative:["product-growth-agent","chat-coordinator"],
  math:["data-analyst-agent","qa-agent"],
  conversation:["generalist","chat-coordinator"],
- general:["generalist","chat-coordinator","core-architect"]
+ general:["generalist","core-architect","verifier"]
 });
 function cleanTask(value){return String(value||"").replace(/\s+/g," ").trim().slice(0,4000);}
 function route(value){
@@ -35,9 +35,9 @@ function route(value){
   (category==="business"&&/(?:bozor|raqobatchi|narx|trend|mijozlar|market|competitor)/iu.test(text))||
   (category==="general"&&/[?？]/u.test(text)));
  let roles=[...(ROLE_MAP[category]||ROLE_MAP.general)];
- if(category==="coding" && /(?:frontend|interfeys|dizayn|css|html)/iu.test(text)) roles=["software-builder-agent","frontend-agent","qa-agent","security-agent"];
- if(category==="coding" && /(?:backend|api|server|database|ma.lumotlar bazasi)/iu.test(text)) roles=["software-builder-agent","backend-agent","qa-agent","security-agent"];
- if(category==="coding" && /(?:deploy|render|hosting|serverga joyla)/iu.test(text)) roles=["software-builder-agent","backend-agent","devops-agent","qa-agent"];
+ if(category==="coding" && /(?:frontend|interfeys|dizayn|css|html)/iu.test(text)) roles=["frontend-agent","qa-agent","software-builder-agent","security-agent"];
+ if(category==="coding" && /(?:backend|api|server|database|ma.lumotlar bazasi)/iu.test(text)) roles=["backend-agent","qa-agent","software-builder-agent","security-agent"];
+ if(category==="coding" && /(?:deploy|render|hosting|serverga joyla)/iu.test(text)) roles=["devops-agent","qa-agent","backend-agent","software-builder-agent"];
  if(/(?:xavfsiz|himoya|parol|maxfiy|security|hujum|ruxsat)/iu.test(text) && !roles.includes("security-agent")) roles.splice(Math.max(0,roles.length-1),0,"security-agent");
  if(needsWebResearch&&!roles.includes("research-agent"))roles.unshift("research-agent");
  if(needsWebResearch&&!roles.includes("verifier"))roles.push("verifier");

@@ -1,0 +1,68 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createUniversalChatOrchestrator, MAX_SPECIALISTS_PER_TASK } = require("../modules/universal-chat-orchestrator");
+
+test("parallel chat fans out to a bounded set of specialists when a model is configured", async () => {
+  let calls = 0;
+  let received;
+  const orchestrator = createUniversalChatOrchestrator({
+    enabled: true,
+    isModelConfigured: () => true,
+    fleet: {
+      runTask: async (task, options) => {
+        calls += 1;
+        received = { task, options };
+        return { ok: true, reply: "Tekshirilgan umumiy javob.", completedAgents: 2, requestedAgents: 2, roles: options.roles };
+      }
+    }
+  });
+  const result = await orchestrator.run({
+    task: "Murakkab dastur muammosini tahlil qil",
+    roles: ["software-builder-agent", "qa-agent", "security-agent", "research-agent"],
+    evidence: Array.from({ length: 12 }, (_, i) => ({ title: "source-" + i })),
+    context: { language: "uz" }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.used, true);
+  assert.equal(received.task, "Murakkab dastur muammosini tahlil qil");
+  assert.equal(received.options.roles.length, MAX_SPECIALISTS_PER_TASK);
+  assert.equal(received.options.evidence.length, 8);
+  assert.deepEqual(received.options.roles, ["software-builder-agent", "qa-agent"]);
+});
+
+test("parallel chat does not pretend to run specialists when no model is configured", async () => {
+  let calls = 0;
+  const orchestrator = createUniversalChatOrchestrator({
+    isModelConfigured: () => false,
+    fleet: { runTask: async () => { calls += 1; return {}; } }
+  });
+  const result = await orchestrator.run({ task: "Vazifani bajar", roles: ["researcher", "verifier"] });
+  assert.equal(result.used, false);
+  assert.equal(result.reason, "model-not-configured");
+  assert.equal(calls, 0);
+  assert.equal(orchestrator.status().ready, false);
+});
+
+test("parallel chat falls back unless at least two specialists complete", async () => {
+  const orchestrator = createUniversalChatOrchestrator({
+    isModelConfigured: () => true,
+    fleet: { runTask: async () => ({ ok: true, reply: "Bitta javob", completedAgents: 1, requestedAgents: 2 }) }
+  });
+  const result = await orchestrator.run({ task: "Tahlil", roles: ["researcher", "verifier"] });
+  assert.equal(result.used, false);
+  assert.equal(result.reason, "parallel-quorum-not-reached");
+});
+
+test("parallel chat can be disabled without calling the fleet", async () => {
+  let calls = 0;
+  const orchestrator = createUniversalChatOrchestrator({
+    enabled: false,
+    isModelConfigured: () => true,
+    fleet: { runTask: async () => { calls += 1; return {}; } }
+  });
+  const result = await orchestrator.run({ task: "Tahlil", roles: ["researcher", "verifier"] });
+  assert.equal(result.reason, "parallel-chat-disabled");
+  assert.equal(calls, 0);
+});

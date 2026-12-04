@@ -2,7 +2,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {route}=require("../modules/task-intent-router");
-test("coding tasks route to software builder, QA and backend specialist",()=>{const r=route("Python API backend kodini yozib ber");assert.equal(r.category,"coding");assert.ok(r.roles.includes("software-builder-agent"));assert.ok(r.roles.includes("backend-agent"));assert.ok(r.roles.includes("qa-agent"));});
+test("coding tasks prioritize a builder and QA pair for parallel execution",()=>{const r=route("Python API backend kodini yozib ber");assert.equal(r.category,"coding");assert.ok(r.roles.includes("software-builder-agent"));assert.ok(r.roles.includes("backend-agent"));assert.ok(r.roles.includes("qa-agent"));assert.deepEqual(r.roles.slice(0,2),["backend-agent","qa-agent"]);});
 test("frontend and deploy requests select dedicated agents",()=>{const a=route("Frontend HTML CSS interfeysini tuz"),b=route("Render serverga deploy qilish");assert.ok(a.roles.includes("frontend-agent"));assert.ok(b.roles.includes("devops-agent"));});
 test("translation and documents select dedicated professional agents",()=>{const t=route("Ushbu matnni inglizchaga tarjima qil"),d=route("Menga rezyume va PDF hisobot tayyorlab ber");assert.ok(t.roles.includes("translator-agent"));assert.ok(d.roles.includes("document-agent"));});
 test("research and legal tasks use source and legal specialists",()=>{const r=route("Rasmiy manbalarni qidirib topib ber"),l=route("Mehnat qonuni bo'yicha huquqiy maslahat");assert.ok(r.roles.includes("research-agent"));assert.ok(l.roles.includes("legal-agent"));assert.ok(l.roles.includes("security-agent"));});
