@@ -1,7 +1,8 @@
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-const API = "/api/taxi";
+const API_BASE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim().replace(/\\/$/, "") : window.location.origin;
+const API = API_BASE + "/api/taxi";
 const DRIVER_KEY = "ulugbek-taxi-driver-token";
 const RIDE_KEY = "ulugbek-taxi-passenger-ride";
 let driverToken = localStorage.getItem(DRIVER_KEY) || "";
