@@ -249,6 +249,12 @@ function applyScenePatch(project, sceneId, patch = {}) {
     const error = new Error("Sahna holati noto‘g‘ri."); error.status = 400; throw error;
   }
   if (patch.status) scene.status = patch.status;
+  if (patch.prompt !== undefined) {
+    if (typeof patch.prompt !== "string" || !patch.prompt.trim() || patch.prompt.length > 3000) {
+      const error = new Error("Sahna prompti bo‘sh bo‘lmasin va 3000 belgidan oshmasin."); error.status = 400; throw error;
+    }
+    scene.prompt = patch.prompt.trim();
+  }
   if (patch.error !== undefined) scene.error = String(patch.error).slice(0, 500);
   if (patch.qualityScore !== undefined) {
     const score = Number(patch.qualityScore);
