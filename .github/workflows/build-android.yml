@@ -23,6 +23,7 @@ on:
     paths:
       - "public/**"
       - "modules/**"
+      - "plugins/**"
       - "package.json"
       - "server.js"
       - "test/**"
