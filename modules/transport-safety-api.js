@@ -25,7 +25,7 @@ async function schema(){
  ].join(";")).catch(e=>{schemaPromise=null;throw e});
  await schemaPromise;
 }
-const smsConfigured=()=>Boolean(process.env.PLAYMOBILE_API_BASE_URL&&process.env.PLAYMOBILE_USERNAME&&process.env.PLAYMOBILE_PASSWORD&&process.env.PLAYMOBILE_SENDER);
+const smsConfigured=()=>{try{return Boolean(process.env.PLAYMOBILE_API_BASE_URL&&new URL(process.env.PLAYMOBILE_API_BASE_URL).protocol==="https:"&&process.env.PLAYMOBILE_USERNAME&&process.env.PLAYMOBILE_PASSWORD&&process.env.PLAYMOBILE_SENDER)}catch(_){return false}};
 router.get("/status",async(_req,res)=>{
  let db=false;if(pool){try{await schema();await pool.query("SELECT 1");db=true}catch(_){}}
  res.set("Cache-Control","no-store").json({ok:true,databaseConnected:db,sms:{provider:"PlayMobile",configured:smsConfigured(),required:process.env.REQUIRE_SMS_VERIFICATION==="true"},payments:{click:{credentialsPresent:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_MERCHANT_ID&&process.env.CLICK_MERCHANT_USER_ID&&process.env.CLICK_SECRET_KEY),integrationReady:Boolean(pool&&process.env.CLICK_SERVICE_ID&&process.env.CLICK_SECRET_KEY)},payme:{credentialsPresent:Boolean(process.env.PAYME_KEY),integrationReady:Boolean(pool&&process.env.PAYME_KEY)},uzum:{credentialsPresent:Boolean(process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD),integrationReady:Boolean(pool&&process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)}},driverDocuments:{automaticGovernmentVerification:false,workflow:"manual-review-required-until-official-provider-contract"},sos:{stored:db,emergencyNumber:"112",dispatchIntegration:false},radar:{source:"OpenStreetMap community data",authoritative:false}});
