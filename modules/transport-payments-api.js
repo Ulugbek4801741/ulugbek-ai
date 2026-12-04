@@ -175,5 +175,5 @@ for(const method of ["check","create","confirm","reverse","status"]){
   }catch(e){console.error("Uzum callback failed:",e.message);return res.status(400).json({errorCode:"99999"})}
  });
 }
-router.initializeStorage=async()=>{if(pool)await ensureSchema()};
+router.initializeStorage=async()=>{if(pool)await schema()};
 module.exports=router;
