@@ -18,6 +18,12 @@
 <nav class="taxi-shortcuts"><a href="./">← Chatga qaytish</a><a href="/logistics.html">🚚 Logistika</a></nav>
 </header>
 <main>
+<section id="taxi-account-panel" class="taxi-account-panel" aria-labelledby="taxi-account-title">
+<div><p class="eyebrow">ULUGBEK AI HISOBI</p><h2 id="taxi-account-title">Telefon raqamingizni bir marta tasdiqlang</h2><p>Yo‘lovchi va haydovchi bo‘limlarida shu tasdiqlangan raqam ishlatiladi.</p></div>
+<div class="account-phone-row"><label for="taxi-account-phone">Telefon raqami</label><input id="taxi-account-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+998 90 123 45 67"><button id="taxi-account-send" type="button" class="location-btn">SMS kod yuborish</button></div>
+<div class="account-phone-row"><label for="taxi-account-code">SMS kodi</label><input id="taxi-account-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 xonali kod"><button id="taxi-account-verify" type="button" class="primary-btn">Tasdiqlash</button></div>
+<p id="taxi-account-status" class="account-status" role="status" aria-live="polite">Telefon tasdiqlanmagan.</p>
+</section>
 <section class="taxi-hero">
 <div><p class="eyebrow">SHAHAR ICHIDA VA SHAHARLARARO</p><h1>Yo‘lingizni <span>oson boshlang.</span></h1><p class="hero-copy">Manzilingizni belgilang, haydovchini xaritada kuzating va safarni boshqaring.</p></div>
 <div class="hero-mark" aria-hidden="true">🚕</div>
@@ -32,7 +38,7 @@
 <div class="panel-heading"><div><p class="eyebrow">YO‘LOVCHI</p><h2>Qayerga boramiz?</h2></div><span class="step-pill">01 / 03</span></div>
 <form id="ride-form" class="ride-form">
 <label>Ismingiz<input name="passengerName" maxlength="80" required placeholder="Ismingiz"></label>
-<label>Telefon raqamingiz<input name="passengerPhone" type="tel" required placeholder="+998 90 123 45 67"></label><div class="phone-otp"><button type="button" class="location-btn" data-sms-request="passengerPhone">SMS kod yuborish</button><input type="text" inputmode="numeric" maxlength="6" placeholder="6 xonali SMS kod" data-sms-code="passengerPhone"><button type="button" class="location-btn" data-sms-verify="passengerPhone">Telefonni tasdiqlash</button><small data-sms-status="passengerPhone">SMS tasdiqlash provayder ulanishidan keyin ishlaydi.</small></div>
+<label>ULUGBEK AI tasdiqlangan telefon<input name="passengerPhone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
 <label>Shahar<input name="city" required value="Buxoro" placeholder="Buxoro, Kogon..."></label>
 <label class="route-field"><span class="pin start"></span> Qayerdan<input name="pickup" required maxlength="220" placeholder="Boshlanish manzili"></label>
 <label class="route-field"><span class="pin end"></span> Qayerga<input name="destination" required maxlength="220" placeholder="Boradigan manzil"></label>
@@ -55,11 +61,14 @@
 <p class="panel-copy">Haydovchi profilini yarating. Hujjatlar hozircha avtomatik tekshirilmaydi — ma’lumotlar o‘zingiz bildirgan ma’lumot sifatida ko‘rsatiladi.</p>
 <form id="driver-form" class="ride-form">
 <label>Ism familiya<input name="name" required maxlength="80"></label>
-<label>Telefon<input name="phone" type="tel" required placeholder="+998..."></label><div class="phone-otp"><button type="button" class="location-btn" data-sms-request="phone">SMS kod yuborish</button><input type="text" inputmode="numeric" maxlength="6" placeholder="6 xonali SMS kod" data-sms-code="phone"><button type="button" class="location-btn" data-sms-verify="phone">Telefonni tasdiqlash</button><small data-sms-status="phone">SMS tasdiqlash provayder ulanishidan keyin ishlaydi.</small></div>
+<label>ULUGBEK AI tasdiqlangan telefon<input name="phone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
 <label>Shahar<input name="city" required value="Buxoro"></label>
 <label>Avtomobil (marka/model)<input name="car" required placeholder="Chevrolet Cobalt"></label>
 <label>Davlat raqami<input name="plate" required placeholder="80 A 123 BC"></label>
 <label>Litsenziya kartasi raqami<input name="licenseCard" required placeholder="Litsenziya kartasi raqami"></label>
+<label>Haydovchilik guvohnomasi (JPG, PNG yoki PDF · 4 MB gacha)<input name="driverLicenseFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>Avtomobil ro‘yxatdan o‘tganligi hujjati (JPG, PNG yoki PDF · 4 MB gacha)<input name="vehicleRegistrationFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>Yo‘lovchi tashish litsenziya kartasi (JPG, PNG yoki PDF · 4 MB gacha)<input name="transportLicenseFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
 <label>Avtomobil toifasi<select name="carClass"><option value="economy">Ekonom</option><option value="comfort">Komfort</option><option value="business">Biznes</option><option value="minivan">Miniven</option></select></label>
 <label class="check-row"><input name="selfEmployed" type="checkbox" required> O‘zini o‘zi band qilganman va faoliyatim qonuniy.</label>
 <label class="check-row"><input name="confirmLegal" type="checkbox" required> Amaldagi haydovchilik hujjatlari va yo‘lovchi tashish litsenziya kartam bor.</label>
@@ -73,7 +82,7 @@
 <label class="driver-online-action"><input id="driver-online" type="checkbox"><span class="driver-online-copy"><b id="driver-online-title">ONLAYN BO‘LISH</b><small id="driver-online-subtitle">Buyurtmalarni qabul qilishni boshlang</small></span><span class="driver-power">⏻</span></label>
 <div class="driver-stat-grid"><div><b id="driver-completed-rides">0</b><small>Yakunlangan safar</small></div><div><b id="driver-rating">—</b><small>Reyting</small></div><div><b id="driver-city-label">—</b><small>Shahar</small></div></div>
 </div>
-<p class="verification-note">⚠️ Hujjatlar mustaqil tekshirilmagan. Tijoriy qatnovdan oldin litsenziya va haydovchi ma’lumotlari operator tomonidan tekshirilishi shart.</p>
+<p id="driver-approval-status" class="verification-note" aria-live="polite">Hujjatlar yuborilgach administrator tekshiradi. Tasdiqlanmaguncha onlayn bo‘lish yopiq.</p>
 <div class="list-heading"><h3>Yangi buyurtmalar</h3><button id="refresh-rides" type="button">↻ Yangilash</button></div>
 <div id="driver-rides" class="ride-list"><p class="empty-state">Buyurtmalar yuklanmoqda...</p></div>
 <div class="list-heading"><h3>Faol safar</h3></div>
@@ -97,6 +106,6 @@
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=yandex-driver2" defer></script>
+<script src="taxi.js?v=verified-driver-docs1" defer></script>
 </body>
 </html>
