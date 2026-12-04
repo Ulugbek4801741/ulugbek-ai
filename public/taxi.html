@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111827">
 <meta name="description" content="ULUGBEK AI Taksi — safar buyurtma qilish va haydovchi bo‘lib ulanish.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="taxi.css">
 <title>ULUGBEK AI — Taksi</title>
 </head>
@@ -39,6 +40,8 @@
 </div>
 <label>Safar vaqti (ixtiyoriy)<input name="scheduledAt" type="datetime-local"></label>
 <button class="location-btn" id="use-location" type="button">◎ Joriy joylashuvimni olish</button>
+<div class="map-heading"><div><b>Safar xaritasi</b><small>Xaritani bosing — olish nuqtasi belgilanadi</small></div><span>OPENSTREETMAP</span></div>
+<div id="taxi-map" role="application" aria-label="Safar olish manzilini tanlash xaritasi"></div>
 <input type="hidden" name="pickupLat"><input type="hidden" name="pickupLng">
 <button class="primary-btn" type="submit">Haydovchilarni chaqirish <span>→</span></button>
 <p class="form-note">Buyurtma yuborish bepul. Narx haydovchi takliflari bilan kelishiladi; to‘lov hozircha haydovchiga naqd.</p>
@@ -78,6 +81,7 @@
 <footer class="taxi-footer"><span>ULUGBEK AI · TAKSI</span><span>Sinov versiyasi · To‘lov naqd</span><a href="https://www.openstreetmap.org" target="_blank" rel="noopener">Xarita: OpenStreetMap</a></footer>
 </div>
 <div id="taxi-toast" role="status" aria-live="polite"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="config.js" defer></script>
 <script src="taxi.js" defer></script>
 </body>
