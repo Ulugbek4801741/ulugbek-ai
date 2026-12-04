@@ -213,22 +213,35 @@ async function loadDriver(){
   $("driver-name").textContent=data.driver.name+" · "+data.driver.city;
   $("driver-car").textContent=data.driver.car+" · "+data.driver.plate;
   $("driver-online").checked=data.driver.available;
+  $("driver-completed-rides").textContent=String(Number(data.driver.completedRides||0));
+  $("driver-rating").textContent=Number(data.driver.rating||0).toFixed(1);
+  $("driver-city-label").textContent=data.driver.city||"—";
+  syncDriverOnlineUI(data.driver.available);
   await refreshDriverRides();
   if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
   if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
   if($("driver-preview-gps"))$("driver-preview-gps").disabled=!data.driver.available;
  }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
 }
+function syncDriverOnlineUI(available){
+ const title=$("driver-online-title"),subtitle=$("driver-online-subtitle");
+ if(title)title.textContent=available?"ONLAYN HOLATDA":"ONLAYN BO‘LISH";
+ if(subtitle)subtitle.textContent=available?"Yangi buyurtmalarni qabul qilyapsiz":"Buyurtmalarni qabul qilishni boshlang";
+}
 $("driver-online").addEventListener("change",async e=>{
+ const requested=e.target.checked;
+ e.target.disabled=true;
  try{
   if(!e.target.checked&&driverGpsRideId)await api("/driver/location/stop",{method:"POST",body:{rideId:driverGpsRideId}});
   await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});
   if(!e.target.checked){stopDriverPreviewGps();stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");}
   if($("driver-preview-gps"))$("driver-preview-gps").disabled=!e.target.checked;
   if(e.target.checked){if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),120));startDriverPreviewGps();}
+  syncDriverOnlineUI(e.target.checked);
   toast(e.target.checked?"Siz onlayn holatdasiz. Telefon GPS ruxsatini tasdiqlang.":"Siz oflayn holatdasiz.");
   await refreshDriverRides();
- }catch(err){e.target.checked=!e.target.checked;toast(err.message);}
+ }catch(err){e.target.checked=!requested;syncDriverOnlineUI(e.target.checked);toast(err.message);}
+ finally{e.target.disabled=false;}
 });
 $("driver-preview-gps")?.addEventListener("click",startDriverPreviewGps);
 function stopDriverPreviewGps(){
