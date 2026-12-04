@@ -178,6 +178,21 @@ function quickReply(query) {
   if (/\bbloop\b/iu.test(q) && /(necha|qancha).{0,18}(kilogram|kg|og'ir|vazn)|(?:kilogram|kg|og'irligi|vazni)/iu.test(q)) {
     return "Bloopning kilogrammdagi vazni ma’lum emas. Chunki Bloop tasdiqlangan hayvon emas: bu 1997-yilda Tinch okeanida qayd etilgan kuchli tovush bo‘lib, NOAA uni ehtimoliy muzlik seysmik hodisasi bilan izohlagan. Uni ulkan dengiz jonzoti deb tasdiqlovchi ilmiy dalil yo‘q.";
   }
+  if (/(?:onlayn\\s+(?:magazin|do.kon|bozor)|internet\\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu.test(q) &&
+      /(?:ishga tushir|och|ishlat|foydalan|yordam|mahsulot|narx|savat|buyurtma|sotuvchi|do.kon|magazin)/iu.test(q)) {
+    return [
+      "ULUGBEK AI’da server bilan ishlaydigan Onlayn magazin moduli mavjud. Uni ochish uchun yuqori o‘ngdagi uch nuqtali menyuni bosing va “Onlayn magazin”ni tanlang.",
+      "",
+      "1. Mahsulotlar: Asosiy bo‘limda mahsulotlarni ko‘ring va qidiring.",
+      "2. Sotuvchi: “Sotish” bo‘limida mahsulot nomi, narxi, toifasi, hududi, telefon raqami va rasmini kiriting. Sotuvchi kabinet kaliti shu qurilmada maxfiy saqlanadi.",
+      "3. Savat: Mahsulot kartasidagi “Savatga” tugmasi orqali qo‘shing. Savat hozircha shu brauzerda saqlanadi.",
+      "4. Buyurtma: Savatdan yoki mahsulot oynasidan buyurtma yuboring; ism, telefon, email va yetkazish manzili talab qilinadi.",
+      "5. Sotuvchi: “Sahifam” bo‘limida kabinet orqali buyurtmalarni ko‘rib, tasdiqlash yoki rad etish mumkin.",
+      "",
+      "Muhim cheklovlar: Click/Payme/Uzum orqali avtomatik to‘lov hali ulanmagan; to‘lov sotuvchi bilan kelishiladi. Sotuvchi shaxsi SMS orqali tasdiqlanmaydi. Ma’lumotlar doimiy saqlanishi uchun serverda DATABASE_URL/PostgreSQL sozlangan bo‘lishi kerak; aks holda Render fayl tizimi qayta deployda tozalanishi mumkin.",
+      "Modulni ochib ko‘ring. Agar ochilmasa, menga ekranda chiqqan xatoni yuboring — aniq joyini tuzatamiz."
+    ].join(String.fromCharCode(10));
+  }
   if (/(biznes|tadbirkorlik|savdo).{0,45}(boshlamoqchi|qilmoqchi|boshlash|maslahat|g'oya)|(?:boshlamoqchi|qilmoqchi).{0,45}(biznes|tadbirkorlik|savdo)/iu.test(q)) {
     return "Biznesni katta xarajat bilan emas, avval mijoz muammosini tekshirishdan boshlang. 1) Bitta aniq mahsulot yoki xizmat tanlang. 2) Kogon va Buxorodagi kamida 10 potensial mijoz bilan gaplashing. 3) Raqobatchilar narxi va taklifini solishtiring. 4) Oldindan buyurtma yoki kichik sinov savdosi orqali talabni tekshiring. 5) Xarajat, sotuv narxi va sof foydani yozib boring; talab isbotlanmaguncha qarz yoki katta ijara olmang. Sizga mos aniq reja tuzishim uchun boshlang‘ich budjetingiz qancha?";
   }
