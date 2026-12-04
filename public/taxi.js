@@ -12,6 +12,8 @@ let rideToken = "";
 let pollHandle = null;
 let taxiMap = null;
 let pickupMarker = null;
+let driverWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
+let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
 function toast(message){const node=$("taxi-toast");node.textContent=message;node.classList.add("show");clearTimeout(node._timer);node._timer=setTimeout(()=>node.classList.remove("show"),2800);}
@@ -42,10 +44,64 @@ function setPickupMarker(lat,lng,fromMap=false){
  }
  if(fromMap) toast("Xaritada olish nuqtasi belgilandi. Manzil nomini ham kiriting.");
 }
+function makeLiveMap(id, center=[39.7747,64.4286], zoom=14){
+ const node=$(id);if(!node||!window.L)return null;
+ const map=L.map(node,{zoomControl:true,scrollWheelZoom:false}).setView(center,zoom);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+ return map;
+}
+function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
+ if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);
+ driverWatchId=null;driverGpsRideId="";driverGpsLastSent=0;
+ if($("gps-driver-status"))$("gps-driver-status").textContent=message;
+}
+function startDriverGps(rideId){
+ if(!navigator.geolocation){toast("Bu qurilmada GPS mavjud emas.");return;}
+ if(!window.isSecureContext){toast("GPS uchun HTTPS ulanishi kerak.");return;}
+ stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;
+ if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
+ if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
+ if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda…";
+ driverWatchId=navigator.geolocation.watchPosition(async pos=>{
+  if(!driverGpsRideId||driverGpsRideId!==rideId)return;
+  const now=Date.now();if(now-driverGpsLastSent<4500)return;driverGpsLastSent=now;
+  const lat=pos.coords.latitude,lng=pos.coords.longitude;
+  if(driverGpsMap){
+   if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
+   else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap).bindPopup("Sizning joylashuvingiz");
+   driverGpsMap.setView([lat,lng],16);
+  }
+  try{
+   await api("/driver/location",{method:"POST",body:{rideId,lat,lng,accuracy:pos.coords.accuracy,heading:pos.coords.heading,speed:pos.coords.speed}});
+   if($("gps-driver-status"))$("gps-driver-status").textContent="GPS faol · aniqlik ±"+Math.round(pos.coords.accuracy)+" m · "+new Date().toLocaleTimeString("uz-UZ");
+  }catch(err){
+   if($("gps-driver-status"))$("gps-driver-status").textContent="GPS yuborilmadi: "+err.message;
+   if(err.message.includes("faol safar"))stopDriverGps("Safar faol emas — GPS to‘xtatildi.");
+  }
+ },err=>{
+  const msg=err.code===1?"Joylashuv ruxsati rad etildi.":err.code===2?"GPS signali topilmadi.":"GPS javobi kechikdi.";
+  if($("gps-driver-status"))$("gps-driver-status").textContent=msg;
+ },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+}
+async function updatePassengerGps(rideId,token){
+ if(!passengerGpsMap)passengerGpsMap=makeLiveMap("passenger-live-map");
+ if(passengerGpsMap)requestAnimationFrame(()=>passengerGpsMap.invalidateSize());
+ try{
+  const data=await api("/rides/"+encodeURIComponent(rideId)+"/location",{token});
+  const loc=data.location;
+  if(!loc){if($("gps-passenger-status"))$("gps-passenger-status").textContent=data.stale?"Haydovchining GPS signali eskirgan.":"Haydovchi GPS yuborishi kutilmoqda.";return;}
+  if(passengerGpsMap){
+   if(passengerGpsMarker)passengerGpsMarker.setLatLng([loc.lat,loc.lng]);
+   else passengerGpsMarker=L.marker([loc.lat,loc.lng]).addTo(passengerGpsMap).bindPopup("Haydovchi joylashuvi");
+   passengerGpsMap.setView([loc.lat,loc.lng],16);
+  }
+  if($("gps-passenger-status"))$("gps-passenger-status").textContent="Haydovchi joylashuvi yangilandi · ±"+loc.accuracy+" m · "+new Date(loc.updatedAt).toLocaleTimeString("uz-UZ");
+ }catch(err){if($("gps-passenger-status"))$("gps-passenger-status").textContent="GPS ma’lumotini olishda xatolik: "+err.message;}
+}
 function showTab(tab){
  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
- if(tab==="driver") loadDriver();
+ if(tab==="driver"){loadDriver();if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());}
  if(tab==="trip") refreshTrip();
  if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
@@ -90,10 +146,12 @@ async function loadDriver(){
   $("driver-car").textContent=data.driver.car+" · "+data.driver.plate;
   $("driver-online").checked=data.driver.available;
   await refreshDriverRides();
+  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
+  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
  }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
 }
 $("driver-online").addEventListener("change",async e=>{
- try{await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
+ try{await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});if(!e.target.checked)stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
  catch(err){e.target.checked=!e.target.checked;toast(err.message);}
 });
 $("refresh-rides").addEventListener("click",refreshDriverRides);
@@ -112,7 +170,7 @@ function renderDriverRide(ride){
 }
 function renderAssignedRide(ride){
  const next={accepted:["arrived","Yo‘lovchiga yetib keldim"],arrived:["in_progress","Safar boshlandi"],in_progress:["completed","Safar tugadi"]}[ride.status];
- return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'</div></article>';
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
 }
 $("driver-rides").addEventListener("click",async e=>{
  const button=e.target.closest("[data-offer]");if(!button)return;
@@ -121,9 +179,15 @@ $("driver-rides").addEventListener("click",async e=>{
  catch(err){toast(err.message);}
 });
 $("assigned-ride").addEventListener("click",async e=>{
+ const gpsButton=e.target.closest("[data-gps-start]");
+ if(gpsButton){startDriverGps(gpsButton.dataset.gpsStart);return;}
  const button=e.target.closest("[data-next]");if(!button)return;
- try{await api("/rides/"+encodeURIComponent(button.dataset.next)+"/status",{method:"POST",body:{status:button.dataset.status}});toast("Safar holati yangilandi.");await refreshDriverRides();}
- catch(err){toast(err.message);}
+ try{
+  await api("/rides/"+encodeURIComponent(button.dataset.next)+"/status",{method:"POST",body:{status:button.dataset.status}});
+  toast("Safar holati yangilandi.");
+  if(button.dataset.status==="completed"||button.dataset.status==="cancelled")stopDriverGps("Safar yakunlandi — GPS to‘xtatildi.");
+  await refreshDriverRides();
+ }catch(err){toast(err.message);}
 });
 function statusText(status){return ({searching:"Haydovchi qidirilmoqda",accepted:"Haydovchi tanlandi",arrived:"Haydovchi yetib keldi",in_progress:"Safar davom etmoqda",completed:"Safar yakunlandi",cancelled:"Bekor qilindi"})[status]||status;}
 function loadSavedRide(){
@@ -140,7 +204,13 @@ async function refreshTrip(){
 }
 function renderTrip(ride){
  const offers=ride.offers||[];
- $("trip-content").innerHTML='<div class="trip-summary"><div class="ride-card-head"><b>Buyurtma #'+esc(ride.id.slice(0,8))+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><div class="trip-route"><div><span>●</span>'+esc(ride.pickup)+'</div><div><span>◆</span>'+esc(ride.destination)+'</div></div><div class="ride-card-foot"><small>'+esc(ride.city)+' · '+esc(ride.carClass)+'</small><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b></div>'+(ride.driver?'<div class="ride-card"><b>Haydovchi: '+esc(ride.driver.name)+'</b><p>'+esc(ride.driver.car)+' · '+esc(ride.driver.plate)+'<br>Reyting: '+Number(ride.driver.rating||5).toFixed(1)+'/5</p></div>':'')+(ride.status==="searching"?'<div><div class="list-heading"><h3>Haydovchi takliflari ('+offers.length+')</h3></div>'+(offers.length?offers.map(o=>'<div class="offer-card"><div><b>'+esc(o.driver?.name||"Haydovchi")+' · '+money(o.amount)+'</b><small>'+esc(o.driver?.car||"")+' · '+esc(o.driver?.plate||"")+'</small></div><button type="button" data-accept="'+esc(o.id)+'">Tanlash</button></div>').join(""):'<div class="empty-state">Haydovchilar narx taklifini yuborishi kutilmoqda.</div>')+'</div>':'')+(ride.status==="searching"||ride.status==="accepted"?'<button type="button" id="cancel-ride" class="location-btn">Buyurtmani bekor qilish</button>':'')+'<a class="location-btn" href="'+mapUrl(ride)+'" target="_blank" rel="noopener">Manzillarni xaritada ochish ↗</a></div>';
+ if(passengerGpsTimer){clearInterval(passengerGpsTimer);passengerGpsTimer=null;}
+ if(passengerGpsMap){passengerGpsMap.remove();passengerGpsMap=null;passengerGpsMarker=null;}
+ $("trip-content").innerHTML='<div class="trip-summary"><div class="ride-card-head"><b>Buyurtma #'+esc(ride.id.slice(0,8))+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><div class="trip-route"><div><span>●</span>'+esc(ride.pickup)+'</div><div><span>◆</span>'+esc(ride.destination)+'</div></div><div class="ride-card-foot"><small>'+esc(ride.city)+' · '+esc(ride.carClass)+'</small><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b></div>'+(ride.driver?'<div class="ride-card"><b>Haydovchi: '+esc(ride.driver.name)+'</b><p>'+esc(ride.driver.car)+' · '+esc(ride.driver.plate)+'<br>Reyting: '+Number(ride.driver.rating||5).toFixed(1)+'/5</p></div>':'')+(ride.status==="searching"?'<div><div class="list-heading"><h3>Haydovchi takliflari ('+offers.length+')</h3></div>'+(offers.length?offers.map(o=>'<div class="offer-card"><div><b>'+esc(o.driver?.name||"Haydovchi")+' · '+money(o.amount)+'</b><small>'+esc(o.driver?.car||"")+' · '+esc(o.driver?.plate||"")+'</small></div><button type="button" data-accept="'+esc(o.id)+'">Tanlash</button></div>').join(""):'<div class="empty-state">Haydovchilar narx taklifini yuborishi kutilmoqda.</div>')+'</div>':'')+(ride.status==="searching"||ride.status==="accepted"?'<button type="button" id="cancel-ride" class="location-btn">Buyurtmani bekor qilish</button>':'')+(["accepted","arrived","in_progress"].includes(ride.status)?'<div class="map-heading"><div><b>Haydovchining jonli joylashuvi</b><small>Xarita taxminan har 5 soniyada yangilanadi</small></div><span>LIVE GPS</span></div><div id="passenger-live-map" class="live-map" role="application" aria-label="Haydovchining jonli GPS xaritasi"></div><div id="gps-passenger-status" class="gps-status">Haydovchi GPS yuborishi kutilmoqda.</div>':'')+'<a class="location-btn" href="'+mapUrl(ride)+'" target="_blank" rel="noopener">Manzillarni xaritada ochish ↗</a></div>';
+ if(["accepted","arrived","in_progress"].includes(ride.status)){
+  const saved=loadSavedRide();
+  if(saved){updatePassengerGps(ride.id,saved.token);passengerGpsTimer=setInterval(()=>updatePassengerGps(ride.id,saved.token),5000);}
+ }
 }
 function mapUrl(ride){
  const q=encodeURIComponent(ride.pickup+" to "+ride.destination+" "+ride.city);
