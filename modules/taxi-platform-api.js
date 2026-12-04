@@ -105,7 +105,8 @@ function mutate(kind, fn) {
 }
 async function driverByToken(token) {
   if (!token || token.length < 32) return null;
-  return (await list("drivers")).find(item => sameHash(item.tokenHash, hash(token))) || null;
+  const tokenHash = hash(token);
+  return (await list("drivers")).find(item => sameHash(item.tokenHash, tokenHash) || (Array.isArray(item.tokenHashes) && item.tokenHashes.some(value => sameHash(value, tokenHash)))) || null;
 }
 async function rideAccess(rideId, token) {
   if (!token || token.length < 32) return null;
@@ -151,6 +152,25 @@ router.get("/drivers", async (req, res) => {
     res.set("Cache-Control", "no-store").json({ ok: true, drivers: drivers.map(rules.publicDriver) });
   } catch (_) { fail(res, 503, "Haydovchilar ro‘yxatini yuklab bo‘lmadi."); }
 });
+router.post("/drivers/login", createLimit, async (req, res) => {
+  const phone = rules.normalizePhone(req.body?.phone);
+  const proof = req.get("x-phone-verification");
+  if (!rules.validPhone(phone)) return fail(res, 400, "Telefon raqamini to‘g‘ri kiriting.");
+  if (!await phoneVerification.isVerified(phone, proof)) return fail(res, 403, "Avval shu telefon raqamini SMS orqali tasdiqlang.");
+  try {
+    let driver = (await list("drivers")).find(item => item.phone === phone);
+    if (!driver) return fail(res, 404, "Bu raqam bilan haydovchi profili topilmadi. Birinchi marta ro‘yxatdan o‘ting.");
+    const token = crypto.randomBytes(32).toString("base64url");
+    await mutate("drivers", rows => {
+      const current = rows.find(item => item.id === driver.id);
+      if (!current) throw new Error("DRIVER_NOT_FOUND");
+      current.tokenHashes = [...new Set([...(Array.isArray(current.tokenHashes) ? current.tokenHashes : []), current.tokenHash, hash(token)].filter(Boolean))].slice(-5);
+      current.updatedAt = new Date().toISOString();
+      driver = current;
+    });
+    res.set("Cache-Control", "no-store").json({ ok: true, driver: rules.publicDriver(driver), token, message: "Mavjud haydovchi profilingizga muvaffaqiyatli kirdingiz." });
+  } catch (_) { fail(res, 503, "Haydovchi profiliga kirib bo‘lmadi. Qayta urinib ko‘ring."); }
+});
 router.post("/drivers/register", createLimit, async (req, res) => {
   const body = req.body || {};
   const name = rules.clean(body.name, 80);
@@ -176,7 +196,7 @@ router.post("/drivers/register", createLimit, async (req, res) => {
     const driver = {
       id: crypto.randomUUID(), name, phone, city, car, plate, licenseCard, carClass,
       selfEmployed: true, confirmLegal: true, available: false,
-      verificationStatus: "documents-required", documentsSubmittedAt: null, tokenHash: hash(token),
+      verificationStatus: "documents-required", documentsSubmittedAt: null, tokenHash: hash(token), tokenHashes: [hash(token)],
       rating: 5, completedRides: 0, createdAt: new Date().toISOString()
     };
     await mutate("drivers", rows => { rows.unshift(driver); });
