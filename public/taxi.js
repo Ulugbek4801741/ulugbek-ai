@@ -183,7 +183,7 @@ function renderDriverRide(ride){
 }
 function renderAssignedRide(ride){
  const next={accepted:["arrived","Yo‘lovchiga yetib keldim"],arrived:["in_progress","Safar boshlandi"],in_progress:["completed","Safar tugadi"]}[ride.status];
- return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-route-start="'+esc(ride.id)+'">Navigatorni boshlash</button><button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
 }
 $("driver-rides").addEventListener("click",async e=>{
  const button=e.target.closest("[data-offer]");if(!button)return;
@@ -201,6 +201,8 @@ $("stop-driver-gps").addEventListener("click",async()=>{
  }catch(err){toast(err.message);}
 });
 $("assigned-ride").addEventListener("click",async e=>{
+ const routeButton=e.target.closest("[data-route-start]");
+ if(routeButton){startTaxiNavigation(routeButton.dataset.routeStart);return;}
  const gpsButton=e.target.closest("[data-gps-start]");
  if(gpsButton){startDriverGps(gpsButton.dataset.gpsStart);return;}
  const button=e.target.closest("[data-next]");if(!button)return;
