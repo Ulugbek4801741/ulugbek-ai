@@ -101,7 +101,7 @@ function safeRide(ride) {
   return {
     id: ride.id, city: ride.city, pickup: ride.pickup, destination: ride.destination,
     carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
-    scheduledAt: ride.scheduledAt || null, status: ride.status, createdAt: ride.createdAt,
+    scheduledAt: ride.scheduledAt || null, pickupLocation: ride.pickupLocation || null, status: ride.status, createdAt: ride.createdAt,
     passengerName: ride.passengerName,
     driver: ride.driver ? rules.publicDriver(ride.driver) : null,
     offers: (ride.offers || []).map(item => ({
@@ -186,7 +186,7 @@ router.get("/driver/rides", async (req, res) => {
   if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
   try {
     const rides = (await list("rides")).filter(ride =>
-      (ride.status === "searching" && ride.city.toLocaleLowerCase("uz") === driver.city.toLocaleLowerCase("uz")) ||
+      (ride.status === "searching" && driver.available && ride.city.toLocaleLowerCase("uz") === driver.city.toLocaleLowerCase("uz")) ||
       (ride.driverId === driver.id && !["completed", "cancelled"].includes(ride.status))
     );
     res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(safeRide) });
