@@ -1,7 +1,7 @@
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : window.location.origin;
+const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : (window.Capacitor?.isNativePlatform?.() ? "https://ulugbek-ai1.onrender.com" : window.location.origin);
 const API_BASE = API_BASE_VALUE.endsWith("/") ? API_BASE_VALUE.slice(0, -1) : API_BASE_VALUE;
 const API = API_BASE + "/api/taxi";
 const DRIVER_KEY = "ulugbek-taxi-driver-token";
@@ -50,8 +50,9 @@ function makeLiveMap(id, center=[39.7747,64.4286], zoom=14){
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
  return map;
 }
+function nativeGps(method,options={}){const C=window.Capacitor;if(C?.Plugins?.BackgroundLocation?.[method])return C.Plugins.BackgroundLocation[method](options);if(typeof C?.nativePromise==="function")return C.nativePromise("BackgroundLocation",method,options);return null;}
 function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
- if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);
+ if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);const nativeStop=nativeGps("stop");if(nativeStop)nativeStop.catch(()=>{});
  driverWatchId=null;driverGpsRideId="";driverGpsLastSent=0;
  if($("gps-driver-status"))$("gps-driver-status").textContent=message;
 }
@@ -61,7 +62,7 @@ function startDriverGps(rideId){
  stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;
  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
- if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda…";
+ if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda… (brauzer rejimi; ekran o‘chsa uzilishi mumkin)";
  driverWatchId=navigator.geolocation.watchPosition(async pos=>{
   if(!driverGpsRideId||driverGpsRideId!==rideId)return;
   const now=Date.now();if(now-driverGpsLastSent<4500)return;driverGpsLastSent=now;
