@@ -42,7 +42,8 @@ public class BackgroundLocationPlugin extends Plugin {
         String token = call.getString("bearerToken");
         if (endpoint == null) endpoint = "";
         if (token == null) token = "";
-        String cameraApiUrl = call.getString("cameraApiUrl", "");
+        String cameraApiUrl = call.getString("cameraApiUrl");
+        if (cameraApiUrl == null) cameraApiUrl = "";
         JSObject fields = call.getObject("bodyFields");
         if (fields == null) fields = new JSObject();
         if (!endpoint.startsWith("https://") || token.length() < 32) {
