@@ -151,7 +151,7 @@ async function loadDriver(){
  }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
 }
 $("driver-online").addEventListener("change",async e=>{
- try{await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});if(!e.target.checked)stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
+ try{if(!e.target.checked&&driverGpsRideId)await api("/driver/location/stop",{method:"POST",body:{rideId:driverGpsRideId}});await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});if(!e.target.checked)stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
  catch(err){e.target.checked=!e.target.checked;toast(err.message);}
 });
 $("refresh-rides").addEventListener("click",refreshDriverRides);
@@ -177,6 +177,15 @@ $("driver-rides").addEventListener("click",async e=>{
  const amount=prompt("Yo‘lovchiga taklif qiladigan narxingiz (so‘m):");if(amount===null)return;
  try{await api("/rides/"+encodeURIComponent(button.dataset.offer)+"/offers",{method:"POST",body:{amount:Number(amount)}});toast("Narx taklifi yo‘lovchiga yuborildi.");await refreshDriverRides();}
  catch(err){toast(err.message);}
+});
+$("stop-driver-gps").addEventListener("click",async()=>{
+ const rideId=driverGpsRideId;
+ if(!rideId){stopDriverGps("GPS ulashish faol emas.");return;}
+ try{
+  await api("/driver/location/stop",{method:"POST",body:{rideId}});
+  stopDriverGps("GPS ulashish to‘xtatildi.");
+  toast("GPS ulashish to‘xtatildi.");
+ }catch(err){toast(err.message);}
 });
 $("assigned-ride").addEventListener("click",async e=>{
  const gpsButton=e.target.closest("[data-gps-start]");
