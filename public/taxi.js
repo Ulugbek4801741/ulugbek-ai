@@ -199,7 +199,7 @@ $("use-location").addEventListener("click",()=>{
 $("ride-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.offeredFare=Number(body.offeredFare);
- if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.passengerPhone))){toast("Avval yuqorida ULUGBEK AI telefon raqamini tasdiqlang.");button.disabled=false;return;}
+ if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.passengerPhone))){toast("Avval yuqorida taksi uchun telefon raqamingizni tasdiqlang.");button.disabled=false;return;}
  if(!body.scheduledAt)delete body.scheduledAt;
  body.pickupLocation=body.pickupLat&&body.pickupLng?{lat:Number(body.pickupLat),lng:Number(body.pickupLng)}:null;
  delete body.pickupLat;delete body.pickupLng;
@@ -215,7 +215,7 @@ $("driver-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.selfEmployed=form.elements.selfEmployed.checked;body.confirmLegal=form.elements.confirmLegal.checked;
  const files={driver_license:form.elements.driverLicenseFile.files[0],vehicle_registration:form.elements.vehicleRegistrationFile.files[0],transport_license:form.elements.transportLicenseFile.files[0]};
- if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.phone))){toast("Avval yuqorida ULUGBEK AI telefon raqamini tasdiqlang.");button.disabled=false;return;}
+ if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.phone))){toast("Avval yuqorida taksi uchun telefon raqamingizni tasdiqlang.");button.disabled=false;return;}
  try{
   const data=await api("/drivers/register",{method:"POST",token:"",body:{name:body.name,phone:body.phone,city:body.city,car:body.car,plate:body.plate,licenseCard:body.licenseCard,carClass:body.carClass,selfEmployed:body.selfEmployed,confirmLegal:body.confirmLegal}});
   driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
