@@ -58,7 +58,8 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
   try {
     const router = require("../modules/taxi-platform-api");
     assert.equal(typeof router.handle, "function");
-    assert.doesNotThrow(() => new vm.Script(await fs.readFile(require.resolve("../public/taxi.js"), "utf8")));
+    const browserScript = await fs.readFile(require.resolve("../public/taxi.js"), "utf8");
+    assert.doesNotThrow(() => new vm.Script(browserScript));
     const app = express();
     app.use(express.json());
     app.use("/api/taxi", router);
