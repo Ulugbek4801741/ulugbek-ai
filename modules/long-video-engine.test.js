@@ -32,3 +32,18 @@ test("loyiha saqlanadi va sahna holati yangilanadi", async () => {
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("sahna prompti qo‘lda tahrirlanib saqlanadi", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-video-prompt-"));
+  try {
+    const engine = createLongVideoEngine({ dataDir: dir });
+    const project = await engine.create({ title: "Prompt sinovi", story: "Qahramon yo‘lga chiqadi", durationMinutes: 1 });
+    const updated = await engine.updateScene(project.id, "SCENE-0001", { prompt: "Kamera yuqoridan sekin yaqinlashadi." });
+    assert.equal(updated.scenes[0].prompt, "Kamera yuqoridan sekin yaqinlashadi.");
+    assert.equal((await engine.get(project.id)).scenes[0].prompt, "Kamera yuqoridan sekin yaqinlashadi.");
+    await assert.rejects(engine.updateScene(project.id, "SCENE-0001", { prompt: "" }), /prompti bo‘sh/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
