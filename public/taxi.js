@@ -114,7 +114,7 @@ async function updatePassengerGps(rideId,token){
 function showTab(tab){
  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
- if(tab==="driver"){loadDriver();if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());}
+ if(tab==="driver"){if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),120));loadDriver();}
  if(tab==="trip") refreshTrip();
  if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
@@ -170,7 +170,8 @@ $("driver-online").addEventListener("change",async e=>{
   await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});
   if(!e.target.checked){stopDriverPreviewGps();stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");}
   if($("driver-preview-gps"))$("driver-preview-gps").disabled=!e.target.checked;
-  toast(e.target.checked?"Siz onlayn holatdasiz. GPS xaritasi uchun joylashuv tugmasini bosing.":"Siz oflayn holatdasiz.");
+  if(e.target.checked){if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),120));startDriverPreviewGps();}
+  toast(e.target.checked?"Siz onlayn holatdasiz. Telefon GPS ruxsatini tasdiqlang.":"Siz oflayn holatdasiz.");
   await refreshDriverRides();
  }catch(err){e.target.checked=!e.target.checked;toast(err.message);}
 });
