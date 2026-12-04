@@ -1679,7 +1679,18 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       }
       const legalContext = { ...conversationContext, legal: legalResearch.legalInstruction(legalEvidence) };
       let legalAnswer = null;
-      try { legalAnswer = await singleAgent.answer(conversationMessage, legalEvidence.results, legalContext); } catch (_) {}
+      let legalFleetResult = null;
+      const legalParallel = await universalChatOrchestrator.run({
+        task: conversationMessage, roles: ["legal-agent", "research-agent"],
+        evidence: legalEvidence.results, context: legalContext
+      });
+      if (legalParallel.used) {
+        legalFleetResult = legalParallel.result;
+        legalAnswer = { reply: legalFleetResult.reply, modelUsed: legalFleetResult.modelUsed || null, reasoning: legalFleetResult.reasoning || null };
+      }
+      if (!legalAnswer) {
+        try { legalAnswer = await singleAgent.answer(conversationMessage, legalEvidence.results, legalContext); } catch (_) {}
+      }
       if (!legalAnswer?.reply) {
         try {
           const nativeLegal = nativeBrain.buildLocalReply(conversationMessage, legalEvidence.results, legalContext);
@@ -1691,7 +1702,18 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       return res.json({
         reply,
         mode: "official-jurisdiction-legal-research",
-        agents: ["ULUGBEK Universal Agent"],
+        agents: legalFleetResult
+          ? ["ULUGBEK Universal Agent", ...legalFleetResult.roles]
+          : ["ULUGBEK Universal Agent"],
+        agentFleet: legalFleetResult ? {
+          requestedAgents: legalFleetResult.requestedAgents,
+          completedAgents: legalFleetResult.completedAgents,
+          failedAgents: legalFleetResult.failedAgents,
+          roles: legalFleetResult.roles,
+          durationMs: legalFleetResult.durationMs,
+          qualityGate: legalFleetResult.qualityGate
+        } : null,
+        parallelChat: universalChatOrchestrator.status(),
         webSearchUsed: true,
         legal: { checked: Boolean(legalAnswer?.reply), jurisdiction: legalEvidence.jurisdiction, officialSourcesFound: legalEvidence.results.length, officialPagesRead: legalEvidence.results.filter(item => item.pageRead).length, humanConfirmationRequired: legalAssessment.requiresHumanConfirmation },
         cognition
@@ -1720,11 +1742,13 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
           status: "verified-individual-vacancy"
         }));
         try {
-          vacancyFleet = await agentFleet.runTask(conversationMessage, {
-            roles: singleAgent.status().configured ? ["researcher"] : ["researcher", "analyst", "verifier"],
+          const vacancyParallel = await universalChatOrchestrator.run({
+            task: conversationMessage,
+            roles: ["researcher", "verifier"],
             evidence: vacancyEvidence,
             context: conversationContext
           });
+          if (vacancyParallel.used) vacancyFleet = vacancyParallel.result;
         } catch (_) {}
       }
       return res.json({
