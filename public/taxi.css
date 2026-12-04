@@ -80,3 +80,6 @@ button{cursor:pointer}
  .live-map{height:290px;min-height:230px}
 }
 @media(max-width:380px){.field-row{grid-template-columns:1fr}.taxi-hero h1{font-size:28px}.taxi-stats small{font-size:8px}}
+
+.taxi-shortcuts{display:flex;align-items:center;gap:14px}.taxi-shortcuts a{color:#786313;text-decoration:none;font-size:12px;font-weight:750}
+@media(max-width:420px){.taxi-shortcuts{gap:8px}.taxi-shortcuts a{font-size:10px}}
