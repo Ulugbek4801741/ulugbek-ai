@@ -1,5 +1,6 @@
 "use strict";
 const RULES = [
+ ["marketplace", /(?:onlayn\s+(?:magazin|do.kon|bozor)|internet\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu],
  ["legal", /(?:qonun|qonuniy|huquq|shartnoma|sud|soliq|litsenziya|mehnat kodeksi|legal|law|contract)/iu],
  ["research", /(?:qidir(?:ib)?|izla(?:b)?|top(?:ib)? ber|manba|havola|ssilka|internet|tadqiq|yangilik|bugun|hozir|so.nggi|latest|current|find|search|research|vakans|ish top)/iu],
  ["coding", /(?:kod|dastur|program|debug|xato|bug|github|repo|android|apk|sayt|web.?app|api|server|render|deploy|python|javascript|kotlin|frontend|backend|interfeys|css|html)/iu],
@@ -11,6 +12,7 @@ const RULES = [
  ["math", /(?:hisobla|matematika|formula|tenglama|foiz|percentage|calculate|\d\s*[+*\\/×÷-]\s*\d)/iu]
 ];
 const ROLE_MAP = Object.freeze({
+ marketplace:["product-growth-agent","backend-agent","qa-agent","security-agent"],
  legal:["legal-agent","research-agent","security-agent","qa-agent"],
  research:["research-agent","verifier","analyst","qa-agent"],
  coding:["software-builder-agent","qa-agent","backend-agent","security-agent"],
