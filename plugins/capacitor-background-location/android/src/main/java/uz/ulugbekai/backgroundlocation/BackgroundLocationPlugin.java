@@ -31,10 +31,13 @@ public class BackgroundLocationPlugin extends Plugin {
     }
 
     private void startService(PluginCall call) {
-        String endpoint = call.getString("endpointUrl", "");
-        String token = call.getString("bearerToken", "");
+        String endpoint = call.getString("endpointUrl");
+        String token = call.getString("bearerToken");
+        if (endpoint == null) endpoint = "";
+        if (token == null) token = "";
         String cameraApiUrl = call.getString("cameraApiUrl", "");
-        JSObject fields = call.getObject("bodyFields", new JSObject());
+        JSObject fields = call.getObject("bodyFields");
+        if (fields == null) fields = new JSObject();
         if (!endpoint.startsWith("https://") || token.length() < 32) {
             call.reject("GPS server manzili yoki kirish tokeni noto‘g‘ri.");
             return;
