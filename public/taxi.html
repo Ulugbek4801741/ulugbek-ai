@@ -47,7 +47,8 @@
 <label>Taklif narxingiz (so‘m)<input name="offeredFare" type="number" min="1000" max="5000000" step="1000" required placeholder="Masalan: 25000"></label>
 </div>
 <label>Safar vaqti (ixtiyoriy)<input name="scheduledAt" type="datetime-local"></label>
-<button class="location-btn" id="use-location" type="button">◎ Joriy joylashuvimni olish</button>
+<button class="location-btn" id="use-location" type="button">◎ Meni ko‘rsat</button>
+<div id="gps-location-status" class="gps-status" role="status" aria-live="polite">GPS joylashuv aniqlanmagan.</div>
 <div class="map-heading"><div><b>Xaritada olish nuqtasini belgilang</b><small>Joylashuv tugmasi yoki xaritaga bosib nuqta tanlang</small></div><span>OSM</span></div>
 
 <input type="hidden" name="pickupLat"><input type="hidden" name="pickupLng">
