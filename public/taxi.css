@@ -228,3 +228,46 @@ body.driver-map-mode #driver-panel .list-heading,
 body.driver-map-mode #driver-panel .ride-list,
 body.driver-map-mode #driver-panel .verification-note,
 body.driver-map-mode #driver-panel .document-resubmit{position:relative;z-index:1}
+
+
+/* Compact driver bottom sheet: preserve most of the map viewport. */
+body.driver-map-mode #driver-panel{
+  top:auto!important;
+  bottom:calc(env(safe-area-inset-bottom) + 68px)!important;
+  left:10px!important;right:10px!important;
+  width:auto!important;
+  max-height:min(36dvh,330px)!important;
+  overflow-y:auto!important;
+  padding:10px 12px 14px!important;
+  border-radius:20px!important;
+  background:rgba(255,255,255,.97)!important;
+  box-shadow:0 5px 24px rgba(20,30,40,.22)!important;
+  backdrop-filter:blur(12px);
+}
+body.driver-map-mode #driver-panel:before{margin:0 auto 8px!important}
+body.driver-map-mode #driver-panel .driver-driver-card{padding:9px 10px!important}
+body.driver-map-mode #driver-panel .driver-profile-line{margin-bottom:8px!important}
+body.driver-map-mode #driver-panel .driver-avatar{width:34px;height:34px}
+body.driver-map-mode #driver-panel .driver-online-action{min-height:48px!important;padding:8px 11px!important}
+body.driver-map-mode #driver-panel .driver-online-copy b{font-size:13px}
+body.driver-map-mode #driver-panel .driver-online-copy small{font-size:9px}
+body.driver-map-mode #driver-panel .driver-stat-grid{margin-top:7px}
+body.driver-map-mode #driver-panel .driver-stat-grid>div{padding:6px 4px}
+body.driver-map-mode #driver-panel .driver-stat-grid b{font-size:12px}
+body.driver-map-mode #driver-panel .driver-stat-grid small{font-size:8px}
+body.driver-map-mode #driver-panel .driver-gps-tools{margin:7px 0;padding:7px 0}
+body.driver-map-mode #driver-panel .driver-gps-tools .map-heading{display:none}
+body.driver-map-mode #driver-panel .driver-gps-tools .location-btn{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  min-height:38px!important;width:calc(50% - 5px);margin:2px!important;
+  padding:7px 5px!important;font-size:10px!important;
+}
+body.driver-map-mode #driver-panel .gps-consent,
+body.driver-map-mode #driver-panel #gps-driver-status{font-size:9px!important;margin:4px 2px!important;padding:5px!important}
+body.driver-map-mode #driver-panel .verification-note{font-size:9px!important;margin:6px 0!important;padding:6px!important}
+body.driver-map-mode .taxi-tabs{bottom:calc(env(safe-area-inset-bottom) + 8px)!important}
+body.driver-map-mode .driver-map-topbar{top:calc(env(safe-area-inset-top) + 8px)!important}
+@media(max-width:380px){
+ body.driver-map-mode #driver-panel{max-height:34dvh!important;left:7px!important;right:7px!important}
+ body.driver-map-mode #driver-panel .driver-gps-tools .location-btn{font-size:9px!important}
+}
