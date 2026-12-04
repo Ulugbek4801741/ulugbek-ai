@@ -168,12 +168,6 @@ function showTab(tab){
   if(tab==="trip") refreshTrip();
   if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
- document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
- ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
- if(tab==="driver"){if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(driverGpsMap)requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),120));loadDriver();}
- if(tab==="trip") refreshTrip();
- if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
-}
 document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 $("use-location").addEventListener("click",()=>{
  if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
