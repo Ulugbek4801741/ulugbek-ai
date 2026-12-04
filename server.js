@@ -300,6 +300,7 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+taxiPlatformRouter.setAdminGuard(requireAdmin);
 app.get("/api/admin/mcp-connection", requireAdmin, (_req, res) => {
   const token = createMcpAccessToken(ADMIN_SESSION_SECRET);
   res.set("Cache-Control", "no-store");
