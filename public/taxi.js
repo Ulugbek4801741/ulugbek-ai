@@ -188,13 +188,35 @@ function showTab(tab){
 }
 document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 void restoreAccountPhone();
-$("use-location").addEventListener("click",()=>{
+$("use-location").addEventListener("click",async()=>{
+ const button=$("use-location");
  if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
- $("use-location").disabled=true;
- navigator.geolocation.getCurrentPosition(pos=>{
-  setPickupMarker(pos.coords.latitude,pos.coords.longitude);
-  $("use-location").disabled=false;toast("Joylashuvingiz xaritada belgilandi. Manzil nomini ham kiriting.");
- },err=>{$("use-location").disabled=false;toast(err.code===1?"Joylashuv ruxsati berilmadi.":"Joylashuvni aniqlab bo‘lmadi.");},{enableHighAccuracy:false,timeout:9000,maximumAge:60000});
+ if(!window.isSecureContext){toast("GPS uchun sahifani HTTPS orqali oching.");return;}
+ button.disabled=true;
+ const status=$("gps-location-status");
+ if(status)status.textContent="Telefon joylashuvi aniqlanmoqda…";
+ const locate=options=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,options));
+ try{
+  let pos;
+  try{pos=await locate({enableHighAccuracy:true,timeout:20000,maximumAge:0});}
+  catch(firstError){
+   if(firstError.code===1)throw firstError;
+   if(status)status.textContent="GPS signali sust. Tarmoq orqali joylashuv tekshirilmoqda…";
+   pos=await locate({enableHighAccuracy:false,timeout:25000,maximumAge:0});
+  }
+  const {latitude:lat,longitude:lng,accuracy}=pos.coords;
+  setPickupMarker(lat,lng);
+  if(status)status.textContent="Joylashuvingiz xaritada ko‘rsatildi · aniqlik ±"+Math.round(accuracy)+" m.";
+  toast("Joylashuvingiz xaritada belgilandi.");
+ }catch(err){
+  const message=err.code===1
+   ?"Joylashuv ruxsati rad etildi. Android sozlamalarida ChatGPT emas, brauzer (Chrome) uchun Location ruxsatini yoqing."
+   :err.code===2
+   ?"Telefon joylashuvni aniqlay olmadi. GPS/Location va Google Location Accuracy xizmatini yoqing."
+   :"GPS javobi vaqtida kelmadi. Ochiq joyda qayta urinib ko‘ring.";
+  if(status)status.textContent=message;
+  toast(message);
+ }finally{button.disabled=false;}
 });
 $("ride-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
