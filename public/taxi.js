@@ -37,10 +37,30 @@ async function loadTaxiCameras(lat,lng){try{const r=await fetch(API_BASE+"/api/t
 function checkTaxiNavigation(lat,lng,speed){if(Date.now()-taxiLastRadarFetch>60000)loadTaxiCameras(lat,lng);const step=taxiNavSteps.find(x=>!taxiNavAnnounced.has(x.id));if(step&&taxiDistance(lat,lng,step.lat,step.lng)<250){taxiNavAnnounced.add(step.id);if(taxiVoiceEnabled)taxiSpeak("250 metrda "+step.text)}const camera=taxiCameraPoints.find(x=>taxiDistance(lat,lng,x.lat,x.lng)<500&&!taxiAlertedCameras.has(x.id));if(camera){taxiAlertedCameras.add(camera.id);let message="Oldinda OSM xaritasida belgilangan tezlik nazorati nuqtasi bor. Tezlik chekloviga rioya qiling.";const limit=parseInt(String(camera.maxspeed||"").replace(/[^0-9]/g,""),10);if(Number.isFinite(speed)&&Number.isFinite(limit)&&speed>limit+3)message="Diqqat. Tezlik cheklovidan oshdingiz. Sekinlashing.";if(taxiVoiceEnabled)taxiSpeak(message);toast(message)}for(const camera of taxiCameraPoints){if(taxiDistance(lat,lng,camera.lat,camera.lng)>1000)taxiAlertedCameras.delete(camera.id)}}
 async function startTaxiNavigation(rideId){try{const d=await api("/driver/rides"),ride=d.rides.find(x=>x.id===rideId);if(!ride)throw Error("Faol safar topilmadi.");if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(!driverGpsMap)throw Error("Xarita yuklanmadi.");const geocode=async address=>{const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(address+" "+ride.city),{headers:{"Accept-Language":"uz"}}),a=await r.json();if(!a[0])throw Error("Manzil koordinatasi topilmadi: "+address);return a[0]};const from=ride.pickupLocation?{lat:ride.pickupLocation.lat,lon:ride.pickupLocation.lng}:await geocode(ride.pickup);const to=await geocode(ride.destination);const rr=await fetch("https://router.project-osrm.org/route/v1/driving/"+from.lon+","+from.lat+";"+to.lon+","+to.lat+"?overview=full&geometries=geojson&steps=true");const rd=await rr.json(),route=rd.routes?.[0];if(!route)throw Error("Yo‘nalish xizmati javob bermadi.");if(driverRouteLayer)driverGpsMap.removeLayer(driverRouteLayer);driverRouteLayer=L.geoJSON(route.geometry,{style:{color:"#e8b72f",weight:6}}).addTo(driverGpsMap);driverGpsMap.fitBounds(driverRouteLayer.getBounds(),{padding:[24,24]});taxiNavSteps=route.legs[0].steps.filter(x=>x.maneuver?.location).map((x,i)=>({id:String(i),lat:x.maneuver.location[1],lng:x.maneuver.location[0],text:({left:"chapga",right:"o‘ngga",straight:"to‘g‘ri",uturn:"qayrilib"}[x.maneuver.modifier]||"yo‘nalishda")+" buriling"+(x.name?" "+x.name:"")}));taxiNavAnnounced.clear();taxiAlertedCameras.clear();taxiVoiceEnabled=true;if($("gps-driver-status"))$("gps-driver-status").textContent="Navigator: "+(route.distance/1000).toFixed(1)+" km · "+Math.round(route.duration/60)+" daqiqa · ovozli ko‘rsatma yoqilgan";if(window.speechSynthesis)taxiSpeak("Yo‘nalish boshlandi. Tezlik cheklovlariga rioya qiling.");startDriverGps(rideId);loadTaxiCameras(Number(from.lat),Number(from.lon));}catch(e){toast("Navigator: "+e.message)}}
 function initializeTaxiMap(){
- if(taxiMap || !window.L || !$("taxi-map")) return;
- taxiMap=L.map("taxi-map",{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
- L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(taxiMap);
- taxiMap.on("click",event=>setPickupMarker(event.latlng.lat,event.latlng.lng,true));
+ const node=$("taxi-map");
+ if(!node)return;
+ if(!window.L){
+  node.dataset.mapState="library-loading";
+  if(!node.dataset.mapRetry){
+   node.dataset.mapRetry="1";
+   window.addEventListener("load",()=>setTimeout(()=>{node.dataset.mapRetry="";initializeTaxiMap();},700),{once:true});
+  }
+  return;
+ }
+ if(taxiMap){requestAnimationFrame(()=>taxiMap.invalidateSize(true));return;}
+ try{
+  taxiMap=L.map(node,{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
+  const tiles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
+  tiles.on("tileerror",()=>{node.dataset.tileState="error";});
+  tiles.on("tileload",()=>{node.dataset.tileState="ready";});
+  tiles.addTo(taxiMap);
+  taxiMap.on("click",event=>setPickupMarker(event.latlng.lat,event.latlng.lng,true));
+  node.dataset.mapState="ready";
+  requestAnimationFrame(()=>setTimeout(()=>taxiMap&&taxiMap.invalidateSize(true),120));
+ }catch(error){
+  node.dataset.mapState="error";
+  console.error("Taxi map initialization failed:",error);
+ }
 }
 function setPickupMarker(lat,lng,fromMap=false){
  $("ride-form").elements.pickupLat.value=Number(lat).toFixed(6);
