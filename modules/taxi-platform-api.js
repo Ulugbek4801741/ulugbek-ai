@@ -147,6 +147,10 @@ router.post("/drivers/register", createLimit, async (req, res) => {
     return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
   }
   try {
+    const existing = await list("drivers");
+    if (existing.some(item => item.phone === phone || item.plate.toUpperCase() === plate)) {
+      return fail(res, 409, "Bu telefon raqami yoki avtomobil davlat raqami avval ro‘yxatdan o‘tgan.");
+    }
     const token = crypto.randomBytes(32).toString("base64url");
     const driver = {
       id: crypto.randomUUID(), name, phone, city, car, plate, licenseCard, carClass,
@@ -211,6 +215,7 @@ router.post("/rides/:id/offers", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
   if (!driver) return fail(res, 401, "Avval haydovchi kabinetiga kiring.");
   const amount = Number(req.body?.amount);
+  if (!driver.available) return fail(res, 409, "Narx taklif qilish uchun avval onlayn holatga o‘ting.");
   if (!rules.validFare(amount)) return fail(res, 400, "Taklif narxi 1 000–5 000 000 so‘m oralig‘ida bo‘lsin.");
   try {
     let error = "";
@@ -243,10 +248,15 @@ router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
       selected = ride;
     });
     if (error) return fail(res, 409, error);
+    let driverAvailable = false;
     await mutate("drivers", rows => {
       const driver = rows.find(item => item.id === selected.driverId);
-      if (driver) driver.available = false;
+      if (driver && driver.available) { driver.available = false; driverAvailable = true; }
     });
+    if (!driverAvailable) {
+      await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride && ride.driverId === selected.driverId) { ride.status = "searching"; ride.driverId = null; ride.driver = null; ride.agreedFare = null; } });
+      return fail(res, 409, "Haydovchi hozir oflayn. Boshqa taklifni tanlang.");
+    }
     res.json({ ok: true, ride: safeRide(selected) });
   } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
 });
