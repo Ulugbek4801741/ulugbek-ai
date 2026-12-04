@@ -33,6 +33,7 @@ public class BackgroundLocationPlugin extends Plugin {
     private void startService(PluginCall call) {
         String endpoint = call.getString("endpointUrl", "");
         String token = call.getString("bearerToken", "");
+        String cameraApiUrl = call.getString("cameraApiUrl", "");
         JSObject fields = call.getObject("bodyFields", new JSObject());
         if (!endpoint.startsWith("https://") || token.length() < 32) {
             call.reject("GPS server manzili yoki kirish tokeni noto‘g‘ri.");
@@ -43,6 +44,7 @@ public class BackgroundLocationPlugin extends Plugin {
         intent.putExtra("endpointUrl", endpoint);
         intent.putExtra("bearerToken", token);
         intent.putExtra("bodyFields", fields.toString());
+        intent.putExtra("cameraApiUrl", cameraApiUrl);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
             else getContext().startService(intent);
