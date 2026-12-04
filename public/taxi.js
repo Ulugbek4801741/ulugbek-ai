@@ -233,6 +233,19 @@ $("ride-form").addEventListener("submit",async e=>{
   showTab("trip");await refreshTrip();
  }catch(err){toast(err.message);}finally{button.disabled=false;}
 });
+$("driver-login-button").addEventListener("click",async()=>{
+ const phone=accountPhone();
+ if(!phone||!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(phone))){toast("Avval yuqoridagi telefon raqamini SMS orqali tasdiqlang.");return;}
+ const button=$("driver-login-button");button.disabled=true;
+ try{
+  const data=await api("/drivers/login",{method:"POST",token:"",body:{phone}});
+  driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
+  const phoneField=document.querySelector('#driver-form [name="phone"]');if(phoneField)phoneField.value=phone;
+  toast(data.message||"Haydovchi profilingizga kirdingiz.");
+  await loadDriver();
+ }catch(err){toast(err.message);}
+ finally{button.disabled=false;}
+});
 $("driver-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.selfEmployed=form.elements.selfEmployed.checked;body.confirmLegal=form.elements.confirmLegal.checked;
