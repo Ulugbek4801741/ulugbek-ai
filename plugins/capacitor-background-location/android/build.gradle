@@ -6,4 +6,8 @@ android {
     defaultConfig { minSdkVersion rootProject.ext.minSdkVersion }
 }
 
-dependencies { implementation project(':capacitor-android') }
+dependencies {
+    implementation project(':capacitor-android')
+    implementation 'androidx.core:core:1.15.0'
+}
+
