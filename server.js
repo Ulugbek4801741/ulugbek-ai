@@ -211,7 +211,7 @@ app.use(helmet({
     }
   },
   permissionsPolicy: {
-    directives: { microphone: ["self"], camera: [], geolocation: [] }
+    directives: { microphone: ["self"], camera: [], geolocation: ["self"] }
   }
 }));
 app.use(express.json({ limit: "12mb", strict: true, type: "application/json" }));
@@ -239,6 +239,8 @@ marketplaceRouter.setAssistant(async ({ message, senderRole, order, recentMessag
   return result && result.reply ? result.reply : null;
 });
 app.use("/api/marketplace", marketplaceRouter);
+const taxiPlatformRouter = require("./modules/taxi-platform-api");
+app.use("/api/taxi", taxiPlatformRouter);
 const memoryGuard = require("./modules/memory-guard").createMemoryGuard({ maxConcurrent: 2, heapLimitBytes: 210 * 1024 * 1024 });
 const chatRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false,

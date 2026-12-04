@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="ULUGBEK AI Taksi — safar buyurtma qilish va haydovchi bo‘lib ulanish.">
+<link rel="stylesheet" href="taxi.css">
+<title>ULUGBEK AI — Taksi</title>
+</head>
+<body>
+<div class="taxi-shell">
+<header class="taxi-top">
+<a class="taxi-brand" href="./"><span class="brand-mark">U</span><span>ULUGBEK AI <small>TAKSI</small></span></a>
+<a class="taxi-back" href="./">← Chatga qaytish</a>
+</header>
+<main>
+<section class="taxi-hero">
+<div><p class="eyebrow">SHAHAR ICHIDA VA SHAHARLARARO</p><h1>Yo‘lingizni <span>oson boshlang.</span></h1><p class="hero-copy">Manzilni kiriting, narxingizni taklif qiling va haydovchi takliflarini tanlang.</p></div>
+<div class="hero-mark" aria-hidden="true">🚕</div>
+</section>
+<div class="taxi-stats"><span><b id="driver-count">—</b><small>Faol haydovchi</small></span><span><b>UZS</b><small>Naqd hisob-kitob</small></span><span><b>24/7</b><small>Buyurtma yuborish</small></span></div>
+<nav class="taxi-tabs" aria-label="Taksi bo‘limlari">
+<button class="active" data-tab="passenger">🚕 Safar buyurtma</button>
+<button data-tab="driver">🧑‍✈️ Haydovchi</button>
+<button data-tab="trip">📍 Mening safarim</button>
+</nav>
+<section id="passenger-panel" class="taxi-panel">
+<div class="panel-heading"><div><p class="eyebrow">YO‘LOVCHI</p><h2>Qayerga boramiz?</h2></div><span class="step-pill">01 / 03</span></div>
+<form id="ride-form" class="ride-form">
+<label>Ismingiz<input name="passengerName" maxlength="80" required placeholder="Ismingiz"></label>
+<label>Telefon raqamingiz<input name="passengerPhone" type="tel" required placeholder="+998 90 123 45 67"></label>
+<label>Shahar<input name="city" required value="Buxoro" placeholder="Buxoro, Kogon..."></label>
+<label class="route-field"><span class="pin start"></span> Qayerdan<input name="pickup" required maxlength="220" placeholder="Boshlanish manzili"></label>
+<label class="route-field"><span class="pin end"></span> Qayerga<input name="destination" required maxlength="220" placeholder="Boradigan manzil"></label>
+<div class="field-row">
+<label>Avtomobil turi<select name="carClass"><option value="economy">Ekonom</option><option value="comfort">Komfort</option><option value="business">Biznes</option><option value="minivan">Miniven</option></select></label>
+<label>Taklif narxingiz (so‘m)<input name="offeredFare" type="number" min="1000" max="5000000" step="1000" required placeholder="Masalan: 25000"></label>
+</div>
+<label>Safar vaqti (ixtiyoriy)<input name="scheduledAt" type="datetime-local"></label>
+<button class="location-btn" id="use-location" type="button">◎ Joriy joylashuvimni olish</button>
+<input type="hidden" name="pickupLat"><input type="hidden" name="pickupLng">
+<button class="primary-btn" type="submit">Haydovchilarni chaqirish <span>→</span></button>
+<p class="form-note">Buyurtma yuborish bepul. Narx haydovchi takliflari bilan kelishiladi; to‘lov hozircha haydovchiga naqd.</p>
+</form>
+</section>
+<section id="driver-panel" class="taxi-panel" hidden>
+<div class="panel-heading"><div><p class="eyebrow">HAYDOVCHI KABINETI</p><h2>Buyurtmalarni qabul qiling</h2></div><span class="step-pill">02 / 03</span></div>
+<div id="driver-register-wrap">
+<p class="panel-copy">Haydovchi profilini yarating. Hujjatlar hozircha avtomatik tekshirilmaydi — ma’lumotlar o‘zingiz bildirgan ma’lumot sifatida ko‘rsatiladi.</p>
+<form id="driver-form" class="ride-form">
+<label>Ism familiya<input name="name" required maxlength="80"></label>
+<label>Telefon<input name="phone" type="tel" required placeholder="+998..."></label>
+<label>Shahar<input name="city" required value="Buxoro"></label>
+<label>Avtomobil (marka/model)<input name="car" required placeholder="Chevrolet Cobalt"></label>
+<label>Davlat raqami<input name="plate" required placeholder="80 A 123 BC"></label>
+<label>Litsenziya kartasi raqami<input name="licenseCard" required placeholder="Litsenziya kartasi raqami"></label>
+<label>Avtomobil toifasi<select name="carClass"><option value="economy">Ekonom</option><option value="comfort">Komfort</option><option value="business">Biznes</option><option value="minivan">Miniven</option></select></label>
+<label class="check-row"><input name="selfEmployed" type="checkbox" required> O‘zini o‘zi band qilganman va faoliyatim qonuniy.</label>
+<label class="check-row"><input name="confirmLegal" type="checkbox" required> Amaldagi haydovchilik hujjatlari va yo‘lovchi tashish litsenziya kartam bor.</label>
+<button class="primary-btn" type="submit">Haydovchi sifatida ulanish →</button>
+</form>
+</div>
+<div id="driver-dashboard" hidden>
+<div class="driver-status-row"><div><b id="driver-name">Haydovchi</b><small id="driver-car"></small></div><label class="online-toggle"><input id="driver-online" type="checkbox"><span>Onlayn</span></label></div>
+<p class="verification-note">⚠️ Profil hujjatlari mustaqil tekshirilmagan. Haqiqiy qatnovdan oldin operator tekshiruvi zarur.</p>
+<div class="list-heading"><h3>Yangi buyurtmalar</h3><button id="refresh-rides" type="button">Yangilash</button></div>
+<div id="driver-rides" class="ride-list"><p class="empty-state">Buyurtmalar yuklanmoqda...</p></div>
+<div class="list-heading"><h3>Menga biriktirilgan safar</h3></div>
+<div id="assigned-ride" class="ride-list"><p class="empty-state">Hozircha safar yo‘q.</p></div>
+</div>
+</section>
+<section id="trip-panel" class="taxi-panel" hidden>
+<div class="panel-heading"><div><p class="eyebrow">SAFAR HOLATI</p><h2>Mening buyurtmam</h2></div><span class="step-pill">03 / 03</span></div>
+<div id="trip-content"><div class="empty-state">Hozircha faol safar yo‘q. Avval safar buyurtma qiling.</div></div>
+</section>
+</main>
+<footer class="taxi-footer"><span>ULUGBEK AI · TAKSI</span><span>Sinov versiyasi · To‘lov naqd</span><a href="https://www.openstreetmap.org" target="_blank" rel="noopener">Xarita: OpenStreetMap</a></footer>
+</div>
+<div id="taxi-toast" role="status" aria-live="polite"></div>
+<script src="config.js" defer></script>
+<script src="taxi.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : window.location.origin;
+const API_BASE = API_BASE_VALUE.endsWith("/") ? API_BASE_VALUE.slice(0, -1) : API_BASE_VALUE;
+const API = API_BASE + "/api/taxi";
+const DRIVER_KEY = "ulugbek-taxi-driver-token";
+const RIDE_KEY = "ulugbek-taxi-passenger-ride";
+let driverToken = localStorage.getItem(DRIVER_KEY) || "";
+let activeRide = null;
+let rideToken = "";
+let pollHandle = null;
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
+function toast(message){const node=$("taxi-toast");node.textContent=message;node.classList.add("show");clearTimeout(node._timer);node._timer=setTimeout(()=>node.classList.remove("show"),2800);}
+async function api(path, options={}) {
+ const headers={"Content-Type":"application/json",...(options.headers||{})};
+ const token=options.token===undefined?driverToken:options.token;
+ if(token) headers.Authorization="Bearer "+token;
+ const response=await fetch(API+path,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"});
+ const data=await response.json().catch(()=>({ok:false,error:"Server javobi JSON emas."}));
+ if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
+ return data;
+}
+function showTab(tab){
+ document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+ ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
+ if(tab==="driver") loadDriver();
+ if(tab==="trip") refreshTrip();
+}
+document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+$("use-location").addEventListener("click",()=>{
+ if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
+ $("use-location").disabled=true;
+ navigator.geolocation.getCurrentPosition(pos=>{
+  $("ride-form").elements.pickupLat.value=pos.coords.latitude.toFixed(6);
+  $("ride-form").elements.pickupLng.value=pos.coords.longitude.toFixed(6);
+  $("use-location").disabled=false;toast("Joylashuvingiz olindi. Manzil nomini ham kiriting.");
+ },err=>{$("use-location").disabled=false;toast(err.code===1?"Joylashuv ruxsati berilmadi.":"Joylashuvni aniqlab bo‘lmadi.");},{enableHighAccuracy:false,timeout:9000,maximumAge:60000});
+});
+$("ride-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ const body=Object.fromEntries(new FormData(form).entries());body.offeredFare=Number(body.offeredFare);
+ if(!body.scheduledAt)delete body.scheduledAt;
+ body.pickupLocation=body.pickupLat&&body.pickupLng?{lat:Number(body.pickupLat),lng:Number(body.pickupLng)}:null;
+ delete body.pickupLat;delete body.pickupLng;
+ try{
+  const data=await api("/rides",{method:"POST",token:"",body});
+  activeRide=data.ride;rideToken=data.token;
+  localStorage.setItem(RIDE_KEY,JSON.stringify({id:activeRide.id,token:rideToken}));
+  toast("Buyurtma yuborildi. Haydovchilar taklifi kutilmoqda.");
+  showTab("trip");await refreshTrip();
+ }catch(err){toast(err.message);}finally{button.disabled=false;}
+});
+$("driver-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ const body=Object.fromEntries(new FormData(form).entries());body.selfEmployed=form.elements.selfEmployed.checked;body.confirmLegal=form.elements.confirmLegal.checked;
+ try{
+  const data=await api("/drivers/register",{method:"POST",token:"",body});
+  driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
+  toast(data.warning);await loadDriver();
+ }catch(err){toast(err.message);}finally{button.disabled=false;}
+});
+async function loadDriver(){
+ if(!driverToken){$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;return;}
+ try{
+  const data=await api("/driver/me");
+  $("driver-register-wrap").hidden=true;$("driver-dashboard").hidden=false;
+  $("driver-name").textContent=data.driver.name+" · "+data.driver.city;
+  $("driver-car").textContent=data.driver.car+" · "+data.driver.plate;
+  $("driver-online").checked=data.driver.available;
+  await refreshDriverRides();
+ }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
+}
+$("driver-online").addEventListener("change",async e=>{
+ try{await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
+ catch(err){e.target.checked=!e.target.checked;toast(err.message);}
+});
+$("refresh-rides").addEventListener("click",refreshDriverRides);
+async function refreshDriverRides(){
+ if(!driverToken)return;
+ try{
+  const data=await api("/driver/rides");
+  const open=data.rides.filter(r=>r.status==="searching");
+  const assigned=data.rides.filter(r=>r.driver&&r.status!=="completed"&&r.status!=="cancelled");
+  $("driver-rides").innerHTML=open.length?open.map(renderDriverRide).join(""):'<div class="empty-state">Hozircha yangi buyurtma yo‘q. Onlayn holatda kuting.</div>';
+  $("assigned-ride").innerHTML=assigned.length?assigned.map(renderAssignedRide).join(""):'<div class="empty-state">Hozircha sizga biriktirilgan safar yo‘q.</div>';
+ }catch(err){$("driver-rides").innerHTML='<div class="empty-state">'+esc(err.message)+'</div>';}
+}
+function renderDriverRide(ride){
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+' · '+esc(ride.city)+'</b><span class="ride-fare">'+money(ride.offeredFare)+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><small>'+esc(ride.carClass)+' · '+new Date(ride.createdAt).toLocaleString("uz-UZ")+'</small><div class="ride-actions"><button class="offer-btn" data-offer="'+esc(ride.id)+'" type="button">Narx taklif qilish</button></div></div></article>';
+}
+function renderAssignedRide(ride){
+ const next={accepted:["arrived","Yo‘lovchiga yetib keldim"],arrived:["in_progress","Safar boshlandi"],in_progress:["completed","Safar tugadi"]}[ride.status];
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'</div></article>';
+}
+$("driver-rides").addEventListener("click",async e=>{
+ const button=e.target.closest("[data-offer]");if(!button)return;
+ const amount=prompt("Yo‘lovchiga taklif qiladigan narxingiz (so‘m):");if(amount===null)return;
+ try{await api("/rides/"+encodeURIComponent(button.dataset.offer)+"/offers",{method:"POST",body:{amount:Number(amount)}});toast("Narx taklifi yo‘lovchiga yuborildi.");await refreshDriverRides();}
+ catch(err){toast(err.message);}
+});
+$("assigned-ride").addEventListener("click",async e=>{
+ const button=e.target.closest("[data-next]");if(!button)return;
+ try{await api("/rides/"+encodeURIComponent(button.dataset.next)+"/status",{method:"POST",body:{status:button.dataset.status}});toast("Safar holati yangilandi.");await refreshDriverRides();}
+ catch(err){toast(err.message);}
+});
+function statusText(status){return ({searching:"Haydovchi qidirilmoqda",accepted:"Haydovchi tanlandi",arrived:"Haydovchi yetib keldi",in_progress:"Safar davom etmoqda",completed:"Safar yakunlandi",cancelled:"Bekor qilindi"})[status]||status;}
+function loadSavedRide(){
+ try{const value=JSON.parse(localStorage.getItem(RIDE_KEY)||"null");if(value?.id&&value?.token){rideToken=value.token;return value;}}catch(_){}return null;
+}
+async function refreshTrip(){
+ const saved=loadSavedRide();
+ if(!saved){$("trip-content").innerHTML='<div class="empty-state">Hozircha faol safar yo‘q. Avval safar buyurtma qiling.</div>';return;}
+ rideToken=saved.token;
+ try{
+  const data=await api("/rides/"+encodeURIComponent(saved.id),{token:rideToken});activeRide=data.ride;
+  renderTrip(data.ride);
+ }catch(err){$("trip-content").innerHTML='<div class="empty-state">'+esc(err.message)+'</div>';}
+}
+function renderTrip(ride){
+ const offers=ride.offers||[];
+ $("trip-content").innerHTML='<div class="trip-summary"><div class="ride-card-head"><b>Buyurtma #'+esc(ride.id.slice(0,8))+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><div class="trip-route"><div><span>●</span>'+esc(ride.pickup)+'</div><div><span>◆</span>'+esc(ride.destination)+'</div></div><div class="ride-card-foot"><small>'+esc(ride.city)+' · '+esc(ride.carClass)+'</small><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b></div>'+(ride.driver?'<div class="ride-card"><b>Haydovchi: '+esc(ride.driver.name)+'</b><p>'+esc(ride.driver.car)+' · '+esc(ride.driver.plate)+'<br>Reyting: '+Number(ride.driver.rating||5).toFixed(1)+'/5</p></div>':'')+(ride.status==="searching"?'<div><div class="list-heading"><h3>Haydovchi takliflari ('+offers.length+')</h3></div>'+(offers.length?offers.map(o=>'<div class="offer-card"><div><b>'+esc(o.driver?.name||"Haydovchi")+' · '+money(o.amount)+'</b><small>'+esc(o.driver?.car||"")+' · '+esc(o.driver?.plate||"")+'</small></div><button type="button" data-accept="'+esc(o.id)+'">Tanlash</button></div>').join(""):'<div class="empty-state">Haydovchilar narx taklifini yuborishi kutilmoqda.</div>')+'</div>':'')+(ride.status==="searching"||ride.status==="accepted"?'<button type="button" id="cancel-ride" class="location-btn">Buyurtmani bekor qilish</button>':'')+'<a class="location-btn" href="'+mapUrl(ride)+'" target="_blank" rel="noopener">Manzillarni xaritada ochish ↗</a></div>';
+}
+function mapUrl(ride){
+ const q=encodeURIComponent(ride.pickup+" to "+ride.destination+" "+ride.city);
+ if(ride.pickupLocation){const p=ride.pickupLocation;return "https://www.openstreetmap.org/?mlat="+encodeURIComponent(p.lat)+"&mlon="+encodeURIComponent(p.lng)+"#map=16/"+encodeURIComponent(p.lat)+"/"+encodeURIComponent(p.lng);}
+ return "https://www.openstreetmap.org/search?query="+q;
+}
+$("trip-content").addEventListener("click",async e=>{
+ const accept=e.target.closest("[data-accept]");
+ if(accept){try{const saved=loadSavedRide();const data=await api("/rides/"+encodeURIComponent(saved.id)+"/offers/"+encodeURIComponent(accept.dataset.accept)+"/accept",{method:"POST",token:rideToken,body:{}});activeRide=data.ride;toast("Haydovchi tanlandi.");renderTrip(data.ride);}catch(err){toast(err.message);}return;}
+ if(e.target.id==="cancel-ride"){if(!confirm("Buyurtmani bekor qilasizmi?"))return;try{const saved=loadSavedRide();await api("/rides/"+encodeURIComponent(saved.id)+"/cancel",{method:"POST",token:rideToken,body:{}});toast("Buyurtma bekor qilindi.");await refreshTrip();}catch(err){toast(err.message);}}
+});
+async function init(){
+ try{const status=await api("/status",{token:""});const count=await api("/drivers?city="+encodeURIComponent(""),{token:""});$("driver-count").textContent=count.drivers.length;if(status.persistence!=="postgresql")toast("Eslatma: serverda PostgreSQL ulanmagan, ma’lumotlar deploydan keyin yo‘qolishi mumkin.");}
+ catch(_){$("driver-count").textContent="—";}
+ if(loadSavedRide())refreshTrip();
+ if(driverToken)loadDriver();
+ if(pollHandle)clearInterval(pollHandle);
+ pollHandle=setInterval(()=>{if(!$("trip-panel").hidden)refreshTrip();if(!$("driver-panel").hidden&&driverToken)refreshDriverRides();},10000);
+}
+init();
+})();

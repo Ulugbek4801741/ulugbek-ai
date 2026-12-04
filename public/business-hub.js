@@ -49,7 +49,7 @@
   function open(tab){active=tab;menu.hidden=true;modal.hidden=false;render();}
   const settingsButton=$("settings-open");
   if(settingsButton){settingsButton.setAttribute("aria-label","Biznes va qo‘shimcha menyu");settingsButton.title="Biznes va qo‘shimcha menyu";settingsButton.onclick=()=>{menu.hidden=!menu.hidden;};}
-  menu.addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(!b)return;if(b.dataset.open==="courses"){window.location.href="courses.html";return;}if(b.dataset.open==="social"){window.location.href="social.html";return;}open(b.dataset.open);});
+  menu.addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(!b)return;if(b.dataset.open==="taxi"){window.location.href="taxi.html";return;}if(b.dataset.open==="courses"){window.location.href="courses.html";return;}if(b.dataset.open==="social"){window.location.href="social.html";return;}open(b.dataset.open);});
   modal.querySelector(".business-close").onclick=()=>modal.hidden=true;
   modal.addEventListener("click",e=>{if(e.target===modal)modal.hidden=true;});
   modal.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{if(b.dataset.tab==="courses"){window.location.href="courses.html";return;}active=b.dataset.tab;render();});
