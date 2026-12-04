@@ -33,9 +33,13 @@ async function api(path, options={}) {
  }
  return data;
 }
-async function requestSmsCode(form,field){const phone=form.elements[field]?.value||"";const status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok)throw Error(d.error||"SMS yuborilmadi");if(status)status.textContent=d.message||"SMS yuborildi.";}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
-async function verifySmsCode(form,field){const phone=form.elements[field]?.value||"",code=document.querySelector('[data-sms-code="'+field+'"]')?.value||"",status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,code})});const d=await r.json();if(!r.ok)throw Error(d.error||"Kod tasdiqlanmadi");const key=String(phone).replace(/[^0-9]/g,"");localStorage.setItem("ulugbek-phone-verification:"+key,d.token);if(status)status.textContent="Telefon raqami tasdiqlandi (24 soat).";toast("Telefon tasdiqlandi.");}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
-document.querySelectorAll("[data-sms-request]").forEach(b=>b.addEventListener("click",()=>requestSmsCode(b.closest("form"),b.dataset.smsRequest)));document.querySelectorAll("[data-sms-verify]").forEach(b=>b.addEventListener("click",()=>verifySmsCode(b.closest("form"),b.dataset.smsVerify)));
+function accountPhone(){return $("taxi-account-phone")?.value.trim()||localStorage.getItem("ulugbek-account-phone")||"";}
+function phoneDigits(value){return String(value||"").replace(/\D/g,"");}
+function applyAccountPhone(phone,token){const digits=phoneDigits(phone);localStorage.setItem("ulugbek-account-phone",phone);localStorage.setItem("ulugbek-phone-verification:"+digits,token);for(const field of [document.querySelector('[name="passengerPhone"]'),document.querySelector('[name="phone"]')]){if(field){field.value=phone;field.readOnly=true;}}if($("taxi-account-phone"))$("taxi-account-phone").value=phone;if($("taxi-account-status"))$("taxi-account-status").textContent="✓ Telefon tasdiqlangan. Shu raqam yo‘lovchi va haydovchi bo‘limlarida ishlatiladi.";}
+$("taxi-account-send").addEventListener("click",async()=>{const phone=accountPhone();$("taxi-account-send").disabled=true;try{const r=await fetch(API_BASE+"/api/transport/sms/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok)throw Error(d.error||"SMS yuborilmadi.");$("taxi-account-status").textContent=d.message||"SMS yuborildi. Kodni kiriting.";}catch(e){$("taxi-account-status").textContent=e.message;toast(e.message);}finally{$("taxi-account-send").disabled=false;}});
+$("taxi-account-verify").addEventListener("click",async()=>{const phone=accountPhone(),code=$("taxi-account-code").value.trim();$("taxi-account-verify").disabled=true;try{const r=await fetch(API_BASE+"/api/transport/sms/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,code})});const d=await r.json();if(!r.ok)throw Error(d.error||"Kod tasdiqlanmadi.");applyAccountPhone(phone,d.token);toast("Telefon tasdiqlandi.");}catch(e){$("taxi-account-status").textContent=e.message;toast(e.message);}finally{$("taxi-account-verify").disabled=false;}});
+async function restoreAccountPhone(){const phone=localStorage.getItem("ulugbek-account-phone")||"",token=localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(phone))||"";if(!phone||!token)return;try{const r=await fetch(API_BASE+"/api/transport/sms/session",{method:"POST",headers:{"Content-Type":"application/json","X-Phone-Verification":token},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok||!d.verified)throw Error(d.error||"Sessiya tugagan.");applyAccountPhone(phone,token);}catch(_){localStorage.removeItem("ulugbek-account-phone");localStorage.removeItem("ulugbek-phone-verification:"+phoneDigits(phone));if($("taxi-account-status"))$("taxi-account-status").textContent="Telefon tasdiqlash muddati tugagan. Qayta SMS tasdiqlang.";}}
+function readDocument(file){return new Promise((resolve,reject)=>{if(!file)return reject(new Error("Uchala hujjat faylini tanlang."));if(file.size>4*1024*1024)return reject(new Error(file.name+" 4 MB dan katta."));const reader=new FileReader();reader.onload=()=>resolve({dataBase64:String(reader.result).split(",")[1],fileName:file.name,mimeType:file.type});reader.onerror=()=>reject(new Error(file.name+" o‘qilmadi."));reader.readAsDataURL(file);});}
 function taxiDistance(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
 function taxiSpeak(message){if(!window.speechSynthesis)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang="uz-UZ";window.speechSynthesis.speak(u)}
 async function loadTaxiCameras(lat,lng){try{const r=await fetch(API_BASE+"/api/transport/cameras?lat="+lat+"&lng="+lng+"&radius=5000",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"Radar manbasi yo‘q");taxiCameraPoints=d.cameras||[];if(driverGpsMap){if(taxiCameraMarkers)driverGpsMap.removeLayer(taxiCameraMarkers);taxiCameraMarkers=L.layerGroup(taxiCameraPoints.map(c=>L.circleMarker([c.lat,c.lng],{radius:7,color:"#e3a12f",fillColor:"#e3a12f",fillOpacity:.85}).bindPopup("OSM xaritasida belgilangan tezlik nazorati nuqtasi"+(c.maxspeed?" · limit "+c.maxspeed:"")))).addTo(driverGpsMap)}taxiLastRadarFetch=Date.now();}catch(e){if($("gps-driver-status"))$("gps-driver-status").textContent="Radar bazasi olinmadi; yo‘l belgilariga amal qiling."}}
@@ -182,6 +186,7 @@ function showTab(tab){
   if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
 document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+void restoreAccountPhone();
 $("use-location").addEventListener("click",()=>{
  if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
  $("use-location").disabled=true;
@@ -193,6 +198,7 @@ $("use-location").addEventListener("click",()=>{
 $("ride-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.offeredFare=Number(body.offeredFare);
+ if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.passengerPhone))){toast("Avval yuqorida ULUGBEK AI telefon raqamini tasdiqlang.");button.disabled=false;return;}
  if(!body.scheduledAt)delete body.scheduledAt;
  body.pickupLocation=body.pickupLat&&body.pickupLng?{lat:Number(body.pickupLat),lng:Number(body.pickupLng)}:null;
  delete body.pickupLat;delete body.pickupLng;
@@ -207,10 +213,14 @@ $("ride-form").addEventListener("submit",async e=>{
 $("driver-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.selfEmployed=form.elements.selfEmployed.checked;body.confirmLegal=form.elements.confirmLegal.checked;
+ const files={driver_license:form.elements.driverLicenseFile.files[0],vehicle_registration:form.elements.vehicleRegistrationFile.files[0],transport_license:form.elements.transportLicenseFile.files[0]};
+ if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.phone))){toast("Avval yuqorida ULUGBEK AI telefon raqamini tasdiqlang.");button.disabled=false;return;}
  try{
-  const data=await api("/drivers/register",{method:"POST",token:"",body});
+  const data=await api("/drivers/register",{method:"POST",token:"",body:{name:body.name,phone:body.phone,city:body.city,car:body.car,plate:body.plate,licenseCard:body.licenseCard,carClass:body.carClass,selfEmployed:body.selfEmployed,confirmLegal:body.confirmLegal}});
   driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
-  toast(data.warning);await loadDriver();
+  const documents=[];for(const [type,file] of Object.entries(files))documents.push({type,...await readDocument(file)});
+  await api("/drivers/"+encodeURIComponent(data.driver.id)+"/documents",{method:"POST",body:{documents}});
+  toast("Profil va hujjatlar yuborildi. Administrator tasdig‘ini kuting.");await loadDriver();
  }catch(err){toast(err.message);}finally{button.disabled=false;}
 });
 async function loadDriver(){
@@ -222,6 +232,8 @@ async function loadDriver(){
   $("driver-name").textContent=data.driver.name+" · "+data.driver.city;
   $("driver-car").textContent=data.driver.car+" · "+data.driver.plate;
   $("driver-online").checked=data.driver.available;
+  $("driver-online").disabled=!data.canGoOnline;
+  if($("driver-approval-status"))$("driver-approval-status").textContent=data.canGoOnline?"✓ Hujjatlaringiz tasdiqlangan. Onlayn bo‘lishingiz mumkin.":"Hujjat holati: "+(data.driver.verificationStatus||"tekshirilmagan")+". Uchala hujjat administrator tomonidan tasdiqlanmaguncha onlayn bo‘lish yopiq.";
   $("driver-completed-rides").textContent=String(Number(data.driver.completedRides||0));
   $("driver-rating").textContent=Number(data.driver.rating||0).toFixed(1);
   $("driver-city-label").textContent=data.driver.city||"—";
