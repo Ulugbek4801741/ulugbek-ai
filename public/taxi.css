@@ -129,7 +129,6 @@ body{min-height:100dvh;background:#eef1f4}
 /* Driver mode: put the driver's map in its own full-screen viewport. */
 body.driver-map-mode .map-search-overlay{display:none!important}
 body.driver-map-mode #taxi-map{display:none!important}
-body.driver-map-mode #driver-panel{z-index:1250;max-height:min(43dvh,390px);bottom:calc(env(safe-area-inset-bottom) + 76px)}
 #driver-live-map.driver-map-fullscreen{position:fixed!important;inset:0!important;display:block!important;width:100vw!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;z-index:2!important;background:#e5ece7;pointer-events:auto}
 @supports(height:100svh){#driver-live-map.driver-map-fullscreen{height:100svh!important}}
 
