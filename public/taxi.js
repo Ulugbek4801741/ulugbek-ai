@@ -183,25 +183,51 @@ function stopDriverPreviewGps(){
 }
 function startDriverPreviewGps(){
  if(!$("driver-online")?.checked){toast("Avval Onlayn holatni yoqing.");return;}
- if(!navigator.geolocation){$("gps-driver-status").textContent="Bu brauzer geolokatsiyani qo‘llamaydi.";return;}
+ if(!navigator.geolocation){$("gps-driver-status").textContent="Brauzer joylashuv xizmatini qo‘llamaydi.";return;}
  if(!window.isSecureContext){$("gps-driver-status").textContent="GPS uchun HTTPS kerak.";toast("Sahifani HTTPS orqali oching.");return;}
  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
  if(!driverGpsMap){$("gps-driver-status").textContent="Xarita kutubxonasi yuklanmadi. Internetni tekshiring.";return;}
- requestAnimationFrame(()=>driverGpsMap.invalidateSize());
+ requestAnimationFrame(()=>setTimeout(()=>driverGpsMap&&driverGpsMap.invalidateSize(true),150));
  stopDriverPreviewGps();
- $("gps-driver-status").textContent="Telefon GPS ruxsati kutilmoqda…";
- driverPreviewWatchId=navigator.geolocation.watchPosition(pos=>{
+ let finished=false;
+ const showPosition=pos=>{
+  finished=true;
   const {latitude:lat,longitude:lng,accuracy}=pos.coords;
   if(!driverGpsMap)return;
   if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
   else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap);
   driverGpsMarker.bindPopup("Sizning joriy joylashuvingiz").openPopup();
   driverGpsMap.setView([lat,lng],16);
-  $("gps-driver-status").textContent="Joylashuv xaritada ko‘rsatilyapti · aniqlik ±"+Math.round(accuracy)+" m · "+new Date().toLocaleTimeString("uz-UZ")+". Yo‘lovchiga yuborish faqat faol safarda.";
- },err=>{
-  const message=err.code===1?"Joylashuv ruxsati rad etildi. Telefon sozlamalarida sayt uchun Location ruxsatini bering.":err.code===2?"GPS signali topilmadi. Telefon joylashuvini yoqing va ochiq joyda qayta urinib ko‘ring.":"GPS javobi vaqtida kelmadi. Qayta urinib ko‘ring.";
+  $("gps-driver-status").textContent="Joylashuv xaritada ko‘rsatilyapti · aniqlik ±"+Math.round(accuracy)+" m · "+new Date().toLocaleTimeString("uz-UZ")+".";
+ };
+ const explainError=err=>{
+  if(finished)return;
+  const message=err.code===1
+   ?"Joylashuv ruxsati rad etilgan (PERMISSION_DENIED). Android sozlamalarida Chrome uchun Joylashuvni ruxsat qiling."
+   :err.code===2
+   ?"Telefon joylashuvni aniqlay olmadi (POSITION_UNAVAILABLE). Telefonning Location/GPS tugmasini o‘chirib-yoqing, Google Location Accuracy xizmatini yoqing va ochiq joyda sinang."
+   :"Joylashuv javobi vaqtida kelmadi (TIMEOUT). Internet va telefon GPS signalini tekshirib, qayta urinib ko‘ring.";
   $("gps-driver-status").textContent=message;
- },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+ };
+ $("gps-driver-status").textContent="Telefon joylashuvi aniqlanmoqda… Birinchi aniqlash 30 soniyagacha davom etishi mumkin.";
+ // First use Android's fused/network location provider; it often works indoors where raw GPS has no fix.
+ navigator.geolocation.getCurrentPosition(pos=>{
+  showPosition(pos);
+  if(driverPreviewWatchId!==null)navigator.geolocation.clearWatch(driverPreviewWatchId);
+  driverPreviewWatchId=navigator.geolocation.watchPosition(showPosition,err=>{
+   if(!finished)explainError(err);
+  },{enableHighAccuracy:true,maximumAge:15000,timeout:60000});
+ },err=>{
+  if(err.code===1){explainError(err);return;}
+  $("gps-driver-status").textContent="Aniq GPS signali topilmadi. Tarmoq orqali joylashuv qayta tekshirilmoqda…";
+  // Fallback: allow cached/coarse network location rather than requiring satellite GPS.
+  navigator.geolocation.getCurrentPosition(pos=>{
+   showPosition(pos);
+   driverPreviewWatchId=navigator.geolocation.watchPosition(showPosition,watchErr=>{
+    if(!finished)explainError(watchErr);
+   },{enableHighAccuracy:false,maximumAge:30000,timeout:60000});
+  },explainError,{enableHighAccuracy:false,maximumAge:120000,timeout:60000});
+ },{enableHighAccuracy:false,maximumAge:60000,timeout:30000});
 }
 $("refresh-rides").addEventListener("click",refreshDriverRides);
 async function refreshDriverRides(){
