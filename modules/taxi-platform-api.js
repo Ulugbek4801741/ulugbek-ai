@@ -290,6 +290,21 @@ router.post("/driver/location", gpsLimit, async (req, res) => {
     res.set("Cache-Control", "no-store").json({ ok: true, updatedAt });
   } catch (_) { fail(res, 503, "GPS joylashuvini saqlab bo‘lmadi."); }
 });
+router.post("/driver/location/stop", gpsLimit, async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
+  const rideId = rules.clean(req.body?.rideId, 64);
+  let error = "";
+  try {
+    await mutate("rides", rows => {
+      const ride = rows.find(item => item.id === rideId);
+      if (!ride || ride.driverId !== driver.id) { error = "Bu safar sizga biriktirilmagan."; return; }
+      delete ride.lastLocation;
+    });
+    if (error) return fail(res, 409, error);
+    res.set("Cache-Control", "no-store").json({ ok: true, sharing: false });
+  } catch (_) { fail(res, 503, "GPS kuzatuvini to‘xtatib bo‘lmadi."); }
+});
 router.get("/rides/:id/location", async (req, res) => {
   const access = await rideAccess(req.params.id, tokenFrom(req));
   if (!access) return fail(res, 404, "Safar topilmadi yoki kirish kaliti noto‘g‘ri.");
