@@ -82,6 +82,13 @@
 <label class="driver-online-action"><input id="driver-online" type="checkbox"><span class="driver-online-copy"><b id="driver-online-title">ONLAYN BO‘LISH</b><small id="driver-online-subtitle">Buyurtmalarni qabul qilishni boshlang</small></span><span class="driver-power">⏻</span></label>
 <div class="driver-stat-grid"><div><b id="driver-completed-rides">0</b><small>Yakunlangan safar</small></div><div><b id="driver-rating">—</b><small>Reyting</small></div><div><b id="driver-city-label">—</b><small>Shahar</small></div></div>
 </div>
+<form id="driver-document-resubmit" class="ride-form document-resubmit" hidden>
+<h3>Hujjatlarni qayta yuborish</h3>
+<label>Haydovchilik guvohnomasi<input name="driverLicenseFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>Avtomobil ro‘yxat hujjati<input name="vehicleRegistrationFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<label>Yo‘lovchi tashish litsenziya kartasi<input name="transportLicenseFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+<button class="primary-btn" type="submit">Hujjatlarni yuborish →</button>
+</form>
 <p id="driver-approval-status" class="verification-note" aria-live="polite">Hujjatlar yuborilgach administrator tekshiradi. Tasdiqlanmaguncha onlayn bo‘lish yopiq.</p>
 <div class="list-heading"><h3>Yangi buyurtmalar</h3><button id="refresh-rides" type="button">↻ Yangilash</button></div>
 <div id="driver-rides" class="ride-list"><p class="empty-state">Buyurtmalar yuklanmoqda...</p></div>
@@ -101,11 +108,16 @@
 <div class="payment-controls"><label>Onlayn to‘lov<select id="taxi-payment-provider"><option value="payme">Payme</option><option value="click">CLICK</option><option value="uzum">Uzum Bank</option></select></label><button id="taxi-pay" type="button" class="location-btn">To‘lovni boshlash</button><small id="taxi-payment-status">To‘lov holati: tekshirilmagan</small></div><button id="taxi-sos" class="sos-button" type="button">SOS · 112</button><p class="form-note">SOS tugmasi hodisani platformaga yozadi va 112 qo‘ng‘irog‘ini ochadi. Operatorga avtomatik xabar yuborilmaydi.</p>
 </section>
 </main>
+<details id="taxi-admin-review" class="taxi-admin-review">
+<summary>Administrator · haydovchi hujjatlarini tekshirish</summary>
+<button id="taxi-admin-refresh" class="location-btn" type="button">Tekshiruv ro‘yxatini yangilash</button>
+<div id="taxi-admin-driver-list"><p class="empty-state">Administrator sessiyasi bilan kirib, ro‘yxatni yangilang.</p></div>
+</details>
 <footer class="taxi-footer"><span>ULUGBEK AI · TAKSI</span><span>Sinov versiyasi · To‘lov naqd</span><a href="https://www.openstreetmap.org" target="_blank" rel="noopener">Xarita: OpenStreetMap</a></footer>
 </div>
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=verified-driver-docs1" defer></script>
+<script src="taxi.js?v=verified-driver-docs2" defer></script>
 </body>
 </html>
