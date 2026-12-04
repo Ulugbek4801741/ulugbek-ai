@@ -247,6 +247,10 @@ const transportSafetyRouter = require("./modules/transport-safety-api");
 app.use("/api/transport", transportSafetyRouter);
 const transportPaymentsRouter = require("./modules/transport-payments-api");
 app.use("/api/transport/payments", transportPaymentsRouter);
+void Promise.all([taxiPlatformRouter, logisticsPlatformRouter, transportSafetyRouter, transportPaymentsRouter].map(async router => {
+  try { if (typeof router.initializeStorage === "function") await router.initializeStorage(); }
+  catch (error) { console.error("Transport PostgreSQL startup initialization failed:", error.message); }
+})).then(() => console.log("Transport PostgreSQL startup initialization finished."));
 const memoryGuard = require("./modules/memory-guard").createMemoryGuard({ maxConcurrent: 2, heapLimitBytes: 210 * 1024 * 1024 });
 const chatRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false,
