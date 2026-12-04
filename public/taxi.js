@@ -10,6 +10,8 @@ let driverToken = localStorage.getItem(DRIVER_KEY) || "";
 let activeRide = null;
 let rideToken = "";
 let pollHandle = null;
+let taxiMap = null;
+let pickupMarker = null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
 function toast(message){const node=$("taxi-toast");node.textContent=message;node.classList.add("show");clearTimeout(node._timer);node._timer=setTimeout(()=>node.classList.remove("show"),2800);}
@@ -22,20 +24,38 @@ async function api(path, options={}) {
  if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
  return data;
 }
+function initializeTaxiMap(){
+ if(taxiMap || !window.L || !$("taxi-map")) return;
+ taxiMap=L.map("taxi-map",{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(taxiMap);
+ taxiMap.on("click",event=>setPickupMarker(event.latlng.lat,event.latlng.lng,true));
+}
+function setPickupMarker(lat,lng,fromMap=false){
+ $("ride-form").elements.pickupLat.value=Number(lat).toFixed(6);
+ $("ride-form").elements.pickupLng.value=Number(lng).toFixed(6);
+ if(!taxiMap) initializeTaxiMap();
+ if(taxiMap){
+  if(pickupMarker) pickupMarker.setLatLng([lat,lng]);
+  else pickupMarker=L.marker([lat,lng]).addTo(taxiMap);
+  pickupMarker.bindPopup("Safar boshlanish nuqtasi").openPopup();
+  taxiMap.setView([lat,lng],16);
+ }
+ if(fromMap) toast("Xaritada olish nuqtasi belgilandi. Manzil nomini ham kiriting.");
+}
 function showTab(tab){
  document.querySelectorAll(".taxi-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
  if(tab==="driver") loadDriver();
  if(tab==="trip") refreshTrip();
+ if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
 document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 $("use-location").addEventListener("click",()=>{
  if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
  $("use-location").disabled=true;
  navigator.geolocation.getCurrentPosition(pos=>{
-  $("ride-form").elements.pickupLat.value=pos.coords.latitude.toFixed(6);
-  $("ride-form").elements.pickupLng.value=pos.coords.longitude.toFixed(6);
-  $("use-location").disabled=false;toast("Joylashuvingiz olindi. Manzil nomini ham kiriting.");
+  setPickupMarker(pos.coords.latitude,pos.coords.longitude);
+  $("use-location").disabled=false;toast("Joylashuvingiz xaritada belgilandi. Manzil nomini ham kiriting.");
  },err=>{$("use-location").disabled=false;toast(err.code===1?"Joylashuv ruxsati berilmadi.":"Joylashuvni aniqlab bo‘lmadi.");},{enableHighAccuracy:false,timeout:9000,maximumAge:60000});
 });
 $("ride-form").addEventListener("submit",async e=>{
@@ -140,5 +160,6 @@ async function init(){
  if(pollHandle)clearInterval(pollHandle);
  pollHandle=setInterval(()=>{if(!$("trip-panel").hidden)refreshTrip();if(!$("driver-panel").hidden&&driverToken)refreshDriverRides();},10000);
 }
+initializeTaxiMap();
 init();
 })();
