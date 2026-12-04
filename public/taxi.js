@@ -12,7 +12,7 @@ let rideToken = "";
 let pollHandle = null;
 let taxiMap = null;
 let pickupMarker = null;
-let driverWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
+let driverWatchId = null, driverPreviewWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
 let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null;
 let taxiNavSteps=[],taxiNavAnnounced=new Set(),taxiCameraPoints=[],taxiCameraMarkers=null,taxiLastRadarFetch=0,taxiAlertedCameras=new Set(),taxiVoiceEnabled=false,driverRouteLayer=null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -161,12 +161,47 @@ async function loadDriver(){
   await refreshDriverRides();
   if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
   if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
+  if($("driver-preview-gps"))$("driver-preview-gps").disabled=!data.driver.available;
  }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
 }
 $("driver-online").addEventListener("change",async e=>{
- try{if(!e.target.checked&&driverGpsRideId)await api("/driver/location/stop",{method:"POST",body:{rideId:driverGpsRideId}});await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});if(!e.target.checked)stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");toast(e.target.checked?"Siz onlayn holatdasiz.":"Siz oflayn holatdasiz.");await refreshDriverRides();}
- catch(err){e.target.checked=!e.target.checked;toast(err.message);}
+ try{
+  if(!e.target.checked&&driverGpsRideId)await api("/driver/location/stop",{method:"POST",body:{rideId:driverGpsRideId}});
+  await api("/driver/availability",{method:"POST",body:{available:e.target.checked}});
+  if(!e.target.checked){stopDriverPreviewGps();stopDriverGps("Siz oflayn holatdasiz — GPS to‘xtatildi.");}
+  if($("driver-preview-gps"))$("driver-preview-gps").disabled=!e.target.checked;
+  toast(e.target.checked?"Siz onlayn holatdasiz. GPS xaritasi uchun joylashuv tugmasini bosing.":"Siz oflayn holatdasiz.");
+  await refreshDriverRides();
+ }catch(err){e.target.checked=!e.target.checked;toast(err.message);}
 });
+$("driver-preview-gps")?.addEventListener("click",startDriverPreviewGps);
+function stopDriverPreviewGps(){
+ if(driverPreviewWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverPreviewWatchId);
+ driverPreviewWatchId=null;
+ if($("gps-driver-status"))$("gps-driver-status").textContent="GPS xarita oldindan ko‘rish to‘xtatildi. Faol safar GPS alohida boshqariladi.";
+}
+function startDriverPreviewGps(){
+ if(!$("driver-online")?.checked){toast("Avval Onlayn holatni yoqing.");return;}
+ if(!navigator.geolocation){$("gps-driver-status").textContent="Bu brauzer geolokatsiyani qo‘llamaydi.";return;}
+ if(!window.isSecureContext){$("gps-driver-status").textContent="GPS uchun HTTPS kerak.";toast("Sahifani HTTPS orqali oching.");return;}
+ if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
+ if(!driverGpsMap){$("gps-driver-status").textContent="Xarita kutubxonasi yuklanmadi. Internetni tekshiring.";return;}
+ requestAnimationFrame(()=>driverGpsMap.invalidateSize());
+ stopDriverPreviewGps();
+ $("gps-driver-status").textContent="Telefon GPS ruxsati kutilmoqda…";
+ driverPreviewWatchId=navigator.geolocation.watchPosition(pos=>{
+  const {latitude:lat,longitude:lng,accuracy}=pos.coords;
+  if(!driverGpsMap)return;
+  if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
+  else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap);
+  driverGpsMarker.bindPopup("Sizning joriy joylashuvingiz").openPopup();
+  driverGpsMap.setView([lat,lng],16);
+  $("gps-driver-status").textContent="Joylashuv xaritada ko‘rsatilyapti · aniqlik ±"+Math.round(accuracy)+" m · "+new Date().toLocaleTimeString("uz-UZ")+". Yo‘lovchiga yuborish faqat faol safarda.";
+ },err=>{
+  const message=err.code===1?"Joylashuv ruxsati rad etildi. Telefon sozlamalarida sayt uchun Location ruxsatini bering.":err.code===2?"GPS signali topilmadi. Telefon joylashuvini yoqing va ochiq joyda qayta urinib ko‘ring.":"GPS javobi vaqtida kelmadi. Qayta urinib ko‘ring.";
+  $("gps-driver-status").textContent=message;
+ },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
 $("refresh-rides").addEventListener("click",refreshDriverRides);
 async function refreshDriverRides(){
  if(!driverToken)return;
