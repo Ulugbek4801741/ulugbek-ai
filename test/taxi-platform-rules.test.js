@@ -42,3 +42,11 @@ test("public driver view does not expose phone, token hash or license card", () 
   assert.equal(view.licenseCard, undefined);
   assert.equal(view.verificationStatus, "self-declared-unverified");
 });
+
+test("taxi API module loads and browser script parses", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const router = require("../modules/taxi-platform-api");
+  assert.equal(typeof router.handle, "function");
+  assert.doesNotThrow(() => new vm.Script(fs.readFileSync(require.resolve("../public/taxi.js"), "utf8")));
+});
