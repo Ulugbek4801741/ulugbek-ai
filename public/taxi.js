@@ -61,7 +61,7 @@ function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
  if($("gps-driver-status"))$("gps-driver-status").textContent=message;
 }
 function startDriverGps(rideId){
- const nativeStart=nativeGps("start",{endpointUrl:API+"/driver/location",bearerToken:driverToken,bodyFields:{rideId}});
+ const nativeStart=nativeGps("start",{endpointUrl:API+"/driver/location",bearerToken:driverToken,bodyFields:{rideId},cameraApiUrl:API_BASE+"/api/transport/cameras"});
  if(nativeStart){driverGpsRideId=rideId;nativeStart.then(()=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Android fon GPS faol · doimiy bildirishnoma yoqildi";toast("Android fon GPS kuzatuvi ishga tushdi.");}).catch(err=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Fon GPS xatosi: "+err.message;toast(err.message);});return;}
  if(!navigator.geolocation){toast("Bu qurilmada GPS mavjud emas.");return;}
  if(!window.isSecureContext){toast("GPS uchun HTTPS ulanishi kerak.");return;}
