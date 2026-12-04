@@ -132,3 +132,59 @@ body.driver-map-mode #taxi-map{display:none!important}
 body.driver-map-mode #driver-panel{z-index:1250;max-height:min(43dvh,390px);bottom:calc(env(safe-area-inset-bottom) + 76px)}
 #driver-live-map.driver-map-fullscreen{position:fixed!important;inset:0!important;display:block!important;width:100vw!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;z-index:2!important;background:#e5ece7;pointer-events:auto}
 @supports(height:100svh){#driver-live-map.driver-map-fullscreen{height:100svh!important}}
+
+
+/* Yandex Pro-inspired driver workspace: warm yellow actions, quiet map, compact white cards. */
+body.driver-map-mode{background:#edf0f2}
+body.driver-map-mode .taxi-shell>main{padding:0}
+body.driver-map-mode #driver-panel{z-index:1250;max-height:min(57dvh,560px);bottom:calc(env(safe-area-inset-bottom) + 78px);padding:15px 15px 18px;border-radius:24px 24px 0 0;background:#fff;box-shadow:0 -8px 28px #17202a20}
+body.driver-map-mode #driver-panel:has(#driver-dashboard:not([hidden]))>.panel-heading{display:none}
+body.driver-map-mode #driver-panel:has(#driver-dashboard:not([hidden])):before{margin-bottom:12px}
+.driver-map-topbar{position:fixed;z-index:1260;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:18px;background:#fff;box-shadow:0 3px 18px #17202a20}
+.driver-map-brand{display:flex;align-items:center;gap:9px;color:#202124}
+.driver-brand-mark{display:grid;place-items:center;width:37px;height:37px;border-radius:12px;background:#ffd400;color:#202124;font-weight:950}
+.driver-map-brand b,.driver-map-brand small{display:block}
+.driver-map-brand b{font-size:12px;letter-spacing:.3px}
+.driver-map-brand small{margin-top:3px;color:#7b8188;font-size:9px;font-weight:750;letter-spacing:1px}
+.driver-gps-chip{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:99px;background:#f1f3f4;color:#59616a;font-size:9px;font-weight:850;letter-spacing:.5px}
+.driver-gps-chip i,.driver-live-label i{width:7px;height:7px;border-radius:50%;background:#18a66a}
+.driver-driver-card{padding:14px;border:1px solid #e9ecef;border-radius:19px;background:#fff;box-shadow:0 3px 15px #1d29350a}
+.driver-profile-line{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+.driver-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f1f2f3;color:#202124;font-weight:950}
+.driver-profile-copy{min-width:0;flex:1}
+.driver-profile-copy b,.driver-profile-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.driver-profile-copy b{font-size:13px;color:#202124}
+.driver-profile-copy small{margin-top:4px;color:#777f87;font-size:10px}
+.driver-live-label{display:flex;align-items:center;gap:5px;color:#7a828a;font-size:9px;font-weight:850}
+.driver-online-action{display:flex!important;align-items:center;gap:12px;width:100%;min-height:66px;padding:12px 15px;border:0!important;border-radius:15px;background:#ffd400;color:#202124!important;cursor:pointer}
+.driver-online-action input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.driver-online-copy{display:block;flex:1}
+.driver-online-copy b,.driver-online-copy small{display:block}
+.driver-online-copy b{font-size:15px;font-weight:950;letter-spacing:.2px}
+.driver-online-copy small{margin-top:4px;font-size:10px;font-weight:650;opacity:.75}
+.driver-power{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#202124;color:#ffd400;font-size:22px}
+.driver-online-action:has(input:checked){background:#202124;color:#ffd400!important}
+.driver-online-action:has(input:checked) .driver-power{background:#ffd400;color:#202124}
+.driver-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
+.driver-stat-grid>div{min-width:0;padding:10px 8px;border-radius:12px;background:#f5f6f7;text-align:center}
+.driver-stat-grid b,.driver-stat-grid small{display:block}
+.driver-stat-grid b{overflow:hidden;text-overflow:ellipsis;color:#202124;font-size:14px}
+.driver-stat-grid small{margin-top:4px;color:#737b84;font-size:9px;line-height:1.25}
+body.driver-map-mode .verification-note{margin:10px 0;padding:9px 11px;font-size:10px}
+body.driver-map-mode .list-heading{margin:13px 0 8px}
+body.driver-map-mode .list-heading h3{font-size:13px}
+body.driver-map-mode .ride-card{border-radius:14px}
+body.driver-map-mode .ride-card .offer-btn,body.driver-map-mode .ride-actions .offer-btn{background:#ffd400;color:#202124;border:0;font-weight:900}
+.driver-gps-tools{margin-top:13px;padding-top:10px;border-top:1px solid #edf0f2}
+.driver-gps-tools .location-btn{margin:5px 5px 5px 0;background:#f5f6f7;border-color:#e6e9ec;color:#39414a}
+body.driver-map-mode .gps-status{margin:7px 0;padding:9px 10px;font-size:10px}
+body.driver-map-mode #driver-live-map{display:none!important}
+body.driver-map-mode .taxi-tabs{background:#202124}
+body.driver-map-mode .taxi-tabs button{color:#d7d9dc}
+body.driver-map-mode .taxi-tabs button.active{background:#ffd400;color:#202124;box-shadow:none}
+body.driver-map-mode #taxi-toast{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+@media(max-width:420px){
+ .driver-map-topbar{left:9px;right:9px;padding:8px 10px}
+ body.driver-map-mode #driver-panel{left:0;right:0;padding:13px 12px 16px}
+ .driver-stat-grid{gap:6px}.driver-stat-grid>div{padding:9px 5px}
+}
