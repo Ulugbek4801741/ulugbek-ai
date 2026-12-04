@@ -18,6 +18,7 @@ const pool = process.env.DATABASE_URL ? new Pool({
 let schemaReady = null;
 let writeQueue = Promise.resolve();
 const createLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-8", legacyHeaders: false });
+const gpsLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
 const tokenFrom = req => {
   const value = String(req.get("authorization") || "");
   return value.startsWith("Bearer ") ? value.slice(7).trim() : "";
@@ -97,13 +98,14 @@ async function rideAccess(rideId, token) {
   if (driver && ride.driverId === driver.id) return { ride, role: "driver", driver };
   return null;
 }
-function safeRide(ride) {
+function safeRide(ride, includeLiveLocation = false) {
   return {
     id: ride.id, city: ride.city, pickup: ride.pickup, destination: ride.destination,
     carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
     scheduledAt: ride.scheduledAt || null, pickupLocation: ride.pickupLocation || null, status: ride.status, createdAt: ride.createdAt,
     passengerName: ride.passengerName,
     driver: ride.driver ? rules.publicDriver(ride.driver) : null,
+    ...(includeLiveLocation && ride.lastLocation ? { liveLocation: ride.lastLocation } : {}),
     offers: (ride.offers || []).map(item => ({
       id: item.id, amount: item.amount, note: item.note, createdAt: item.createdAt,
       driver: item.driver ? rules.publicDriver(item.driver) : null
@@ -119,7 +121,7 @@ router.get("/status", async (_req, res) => {
     databaseConfigured: Boolean(pool), databaseConnected: connected,
     persistence: pool ? "postgresql" : "local-filesystem-may-reset-on-redeploy",
     dispatch: "driver-offers-and-passenger-selection",
-    liveGps: "not-enabled", payments: "cash-direct-to-driver",
+    liveGps: "driver-browser-geolocation-5s-polling", payments: "cash-direct-to-driver",
     driverIdentityVerification: "self-declared-only-not-independently-verified",
     smsVerification: "not-configured"
   });
@@ -209,7 +211,7 @@ router.post("/rides", createLimit, async (req, res) => {
 router.get("/rides/:id", async (req, res) => {
   const access = await rideAccess(req.params.id, tokenFrom(req));
   if (!access) return fail(res, 404, "Safar topilmadi yoki kirish kaliti noto‘g‘ri.");
-  res.set("Cache-Control", "no-store").json({ ok: true, ride: safeRide(access.ride), role: access.role });
+  res.set("Cache-Control", "no-store").json({ ok: true, ride: safeRide(access.ride, true), role: access.role });
 });
 router.post("/rides/:id/offers", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
@@ -259,6 +261,50 @@ router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
     }
     res.json({ ok: true, ride: safeRide(selected) });
   } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
+});
+router.post("/driver/location", gpsLimit, async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
+  const rideId = rules.clean(req.body?.rideId, 64);
+  const lat = Number(req.body?.lat), lng = Number(req.body?.lng);
+  const accuracy = Number(req.body?.accuracy);
+  const heading = req.body?.heading == null ? null : Number(req.body.heading);
+  const speed = req.body?.speed == null ? null : Number(req.body.speed);
+  if (!rideId || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+      !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 200 ||
+      (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading > 360)) ||
+      (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 100))) {
+    return fail(res, 400, "GPS koordinatalari yoki aniqlik qiymati noto‘g‘ri.");
+  }
+  let error = "", updatedAt = null;
+  try {
+    await mutate("rides", rows => {
+      const ride = rows.find(item => item.id === rideId);
+      if (!ride || ride.driverId !== driver.id) { error = "Bu safar sizga biriktirilmagan."; return; }
+      if (!["accepted", "arrived", "in_progress"].includes(ride.status)) { error = "GPS faqat faol safar davomida yuboriladi."; return; }
+      updatedAt = new Date().toISOString();
+      ride.lastLocation = { lat, lng, accuracy: Math.round(accuracy), heading, speed, updatedAt };
+    });
+    if (error) return fail(res, 409, error);
+    res.set("Cache-Control", "no-store").json({ ok: true, updatedAt });
+  } catch (_) { fail(res, 503, "GPS joylashuvini saqlab bo‘lmadi."); }
+});
+router.get("/rides/:id/location", async (req, res) => {
+  const access = await rideAccess(req.params.id, tokenFrom(req));
+  if (!access) return fail(res, 404, "Safar topilmadi yoki kirish kaliti noto‘g‘ri.");
+  const ride = access.ride;
+  if (!["accepted", "arrived", "in_progress"].includes(ride.status)) {
+    return res.set("Cache-Control", "no-store").json({ ok: true, location: null, tracking: false });
+  }
+  const location = ride.lastLocation || null;
+  const ageMs = location ? Date.now() - Date.parse(location.updatedAt) : Infinity;
+  const fresh = Boolean(location && Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 60000);
+  res.set("Cache-Control", "no-store").json({
+    ok: true, tracking: fresh, location: fresh ? location : null,
+    lastSeenAt: location?.updatedAt || null,
+    stale: Boolean(location && !fresh)
+  });
 });
 router.post("/rides/:id/status", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
