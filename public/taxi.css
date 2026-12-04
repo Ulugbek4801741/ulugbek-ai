@@ -136,7 +136,7 @@ body.driver-map-mode #taxi-map{display:none!important}
 /* Yandex Pro-inspired driver workspace: warm yellow actions, quiet map, compact white cards. */
 body.driver-map-mode{background:#edf0f2}
 body.driver-map-mode .taxi-shell>main{padding:0}
-body.driver-map-mode #driver-panel{z-index:1250;max-height:min(57dvh,560px);bottom:calc(env(safe-area-inset-bottom) + 78px);padding:15px 15px 18px;border-radius:24px 24px 0 0;background:#fff;box-shadow:0 -8px 28px #17202a20}
+body.driver-map-mode #driver-panel{z-index:1250;max-height:min(68dvh,680px);bottom:calc(env(safe-area-inset-bottom) + 78px);padding:15px 15px 18px;border-radius:24px 24px 0 0;background:#fff;box-shadow:0 -8px 28px #17202a20}
 body.driver-map-mode #driver-panel:has(#driver-dashboard:not([hidden]))>.panel-heading{display:none}
 body.driver-map-mode #driver-panel:has(#driver-dashboard:not([hidden])):before{margin-bottom:12px}
 .driver-map-topbar{position:fixed;z-index:1260;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:18px;background:#fff;box-shadow:0 3px 18px #17202a20}
@@ -207,3 +207,9 @@ body.driver-map-mode #taxi-toast{bottom:calc(env(safe-area-inset-bottom) + 84px)
 .taxi-admin-document .approve{background:#e6f6ed;color:#176b3a}
 .taxi-admin-document .reject{background:#fff0ef;color:#a52a22}
 @media(max-width:560px){.account-phone-row{grid-template-columns:1fr 1fr}.account-phone-row label{grid-column:1/-1}.account-phone-row button{grid-column:1/-1;width:100%}}
+
+/* Keep essential driver actions directly under the profile card and visible above the order list. */
+body.driver-map-mode .driver-gps-tools{margin:10px 0 12px;padding:10px 0;border-top:1px solid #edf0f2;border-bottom:1px solid #edf0f2}
+body.driver-map-mode .driver-gps-tools .map-heading{margin:0 0 8px}
+body.driver-map-mode .driver-gps-tools .location-btn{min-height:42px;margin:3px 5px 3px 0}
+body.driver-map-mode #driver-panel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
