@@ -887,7 +887,7 @@ app.get("/api/capabilities", async (_req, res) => {
   try {
     const [knowledge, tools] = await Promise.all([knowledgeStore.status(), Promise.resolve(universalToolHub.status())]);
     return res.json({
-      ok: true, agentCount: 1, architecture: "single-universal-agent-with-dynamic-specialists", specialistFleet: agentFleet.status(),
+      ok: true, agentCount: 1, architecture: "single-universal-agent-with-dynamic-specialists", parallelChat: universalChatOrchestrator.status(), specialistFleet: agentFleet.status(),
       chatSupport: {
         domains: ["general-questions", "public-research", "coding", "translation", "documents", "business", "education", "creative-writing", "mathematics", "legal-information"],
         research: { chatRouting: true, mode: "public-read-only", sourceChecking: true },
