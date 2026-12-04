@@ -39,6 +39,8 @@ public class BackgroundLocationService extends Service implements LocationListen
     private LocationManager locationManager;
     private String endpointUrl = "", bearerToken = "", cameraApiUrl = "";
     private JSONObject bodyFields = new JSONObject();
+    private JSONArray navigationSteps = new JSONArray();
+    private int nextNavigationStep = 0;
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
     private long lastSentAt = 0L, lastCameraFetchAt = 0L, lastSpeedWarningAt = 0L;
     private TextToSpeech speech;
@@ -59,6 +61,8 @@ public class BackgroundLocationService extends Service implements LocationListen
             endpointUrl = intent.getStringExtra("endpointUrl");
             bearerToken = intent.getStringExtra("bearerToken");
             cameraApiUrl = intent.getStringExtra("cameraApiUrl");
+            try { navigationSteps = new JSONArray(intent.getStringExtra("navigationSteps") == null ? "[]" : intent.getStringExtra("navigationSteps")); nextNavigationStep = 0; }
+            catch (JSONException ignored) { navigationSteps = new JSONArray(); nextNavigationStep = 0; }
             try { bodyFields = new JSONObject(intent.getStringExtra("bodyFields") == null ? "{}" : intent.getStringExtra("bodyFields")); }
             catch (JSONException ignored) { bodyFields = new JSONObject(); }
             startForeground(901, notification("Haydovchi joylashuvi xavfsiz uzatilmoqda"));
@@ -105,6 +109,7 @@ public class BackgroundLocationService extends Service implements LocationListen
         if (now - lastSentAt < 4500L) return;
         lastSentAt = now;
         sender.execute(() -> sendLocation(location));
+        if (navigationSteps != null && nextNavigationStep < navigationSteps.length()) sender.execute(() -> checkNavigation(location));
         if (cameraApiUrl != null && !cameraApiUrl.isEmpty() && now - lastCameraFetchAt > 30000L) { lastCameraFetchAt = now; sender.execute(() -> checkNearbyCameras(location)); }
     }
 
@@ -142,6 +147,21 @@ public class BackgroundLocationService extends Service implements LocationListen
         double dp = Math.toRadians(lat2-lat1), dl = Math.toRadians(lon2-lon1);
         double a = Math.sin(dp/2)*Math.sin(dp/2) + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
         return 2*r*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    private void checkNavigation(Location current) {
+        if (speech == null || nextNavigationStep >= navigationSteps.length()) return;
+        try {
+            JSONObject step = navigationSteps.optJSONObject(nextNavigationStep);
+            if (step == null) { nextNavigationStep++; return; }
+            double lat = step.optDouble("lat", Double.NaN), lng = step.optDouble("lng", Double.NaN);
+            if (Double.isNaN(lat) || Double.isNaN(lng)) { nextNavigationStep++; return; }
+            if (distanceMeters(current.getLatitude(), current.getLongitude(), lat, lng) <= 250) {
+                String instruction = step.optString("text", "Yo‘nalish bo‘yicha harakatlaning");
+                speech.speak("250 metrda " + instruction, TextToSpeech.QUEUE_FLUSH, null, "turn-" + nextNavigationStep);
+                nextNavigationStep++;
+            }
+        } catch (Exception error) { Log.w("ULUGBEK_GPS", "Turn instruction failed", error); }
     }
 
     private void checkNearbyCameras(Location current) {
