@@ -52,7 +52,7 @@ async function authorizedOrder(service,id,token){
  return false;
 }
 router.post("/checkout",async(req,res)=>{
- const service=clean(req.body?.service,20),referenceId=clean(req.body?.referenceId,100),provider=clean(req.body?.provider,20).toLowerCase(),token=String(req.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ const service=clean(req.body?.service,20),referenceId=clean(req.body?.referenceId,100),provider=clean(req.body?.provider,20).toLowerCase(),token=String(req.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
  if(!pool)return res.status(503).json({ok:false,error:"Transport PostgreSQL ulanmagan."});
  if(!["taxi","logistics"].includes(service)||!referenceId||!["click","payme","uzum"].includes(provider))return res.status(400).json({ok:false,error:"Xizmat, buyurtma ID va to‘lov provayderini kiriting."});
  try{
@@ -61,8 +61,8 @@ router.post("/checkout",async(req,res)=>{
   const accountCode=service+":"+referenceId;
   if(provider==="click"){
    if(!process.env.CLICK_SERVICE_ID||!process.env.CLICK_MERCHANT_USER_ID||!process.env.CLICK_SECRET_KEY)return res.status(503).json({ok:false,error:"CLICK merchant hisob ma’lumotlari ulanmagan."});
-   const phone=String(req.body?.phone||"").replace(/[^0-9]/g,"");if(!/^998\\d{9}$/.test(phone))return res.status(400).json({ok:false,error:"CLICK hisobini yuborish uchun +998 telefon raqami kerak."});
-   const timestamp=Math.floor(Date.now()/1000).toString(),digest=crypto.createHash("sha1").update(timestamp+process.env.CLICK_SECRET_KEY).digest("hex"),base=(process.env.CLICK_API_BASE_URL||"https://api.click.uz/v2/merchant").replace(/\\/+$/,"");
+   const phone=String(req.body?.phone||"").replace(/[^0-9]/g,"");if(!/^998\d{9}$/.test(phone))return res.status(400).json({ok:false,error:"CLICK hisobini yuborish uchun +998 telefon raqami kerak."});
+   const timestamp=Math.floor(Date.now()/1000).toString(),digest=crypto.createHash("sha1").update(timestamp+process.env.CLICK_SECRET_KEY).digest("hex"),base=(process.env.CLICK_API_BASE_URL||"https://api.click.uz/v2/merchant").replace(/\/+$/,"");
    const r=await fetch(base+"/invoice/create",{method:"POST",headers:{"Auth":process.env.CLICK_MERCHANT_USER_ID+":"+digest+":"+timestamp,"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({service_id:Number(process.env.CLICK_SERVICE_ID),amount:order.amountUZS,phone_number:phone,merchant_trans_id:accountCode}),signal:AbortSignal.timeout(12000)});
    const data=await r.json().catch(()=>({}));if(!r.ok||Number(data.error_code)!==0||!data.invoice_id)return res.status(502).json({ok:false,error:"CLICK hisob yaratishni qabul qilmadi."});
    return res.status(201).json({ok:true,provider:"click",invoiceId:String(data.invoice_id),amountUZS:order.amountUZS,accountCode,message:"CLICK hisob so‘rovi yuborildi. To‘lovni Click ilovasida yakunlang."});
@@ -73,7 +73,7 @@ router.post("/checkout",async(req,res)=>{
  }catch(e){console.error("Payment checkout failed:",e.message);res.status(503).json({ok:false,error:"To‘lov hisobini yaratish vaqtincha bajarilmadi."})}
 });
 router.get("/order/:service/:id",async(req,res)=>{
- const service=clean(req.params.service,20),referenceId=clean(req.params.id,100),token=String(req.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ const service=clean(req.params.service,20),referenceId=clean(req.params.id,100),token=String(req.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
  try{await schema();if(!await authorizedOrder(service,referenceId,token))return res.status(403).json({ok:false,error:"Buyurtma to‘lov ma’lumoti uchun ruxsat yo‘q."});const order=await getOrder(service,referenceId);const r=await pool.query("SELECT provider,status,amount_tiyin,provider_tx_id,updated_at FROM ulugbek_transport_payments WHERE service=$1 AND reference_id=$2 ORDER BY created_at DESC",[service,referenceId]);res.json({ok:true,paymentStatus:order?.order.paymentStatus||"unpaid",payments:r.rows.map(x=>({provider:x.provider,status:x.status,amountTiyin:Number(x.amount_tiyin),transactionId:x.provider_tx_id,updatedAt:x.updated_at}))})}catch(e){res.status(503).json({ok:false,error:"To‘lov holati o‘qilmadi."})}
 });
 router.post("/payme",async(req,res)=>{
