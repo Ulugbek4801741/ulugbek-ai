@@ -18,7 +18,7 @@ Set these on the Render service `ulugbek-ai1` only:
 - `TRANSPORT_DATABASE_URL`: Neon pooled Postgres URL for the dedicated ULUGBEK-TRANSPORT-PROD project.
 - `TRANSPORT_DATABASE_SSL=require`
 - `SMS_OTP_SECRET`: unique random secret, at least 32 characters.
-- `PLAYMOBILE_API_BASE_URL`, `PLAYMOBILE_USERNAME`, `PLAYMOBILE_PASSWORD`, `PLAYMOBILE_SENDER`: credentials and sender name supplied by Play Mobile.
+- `PLAYMOBILE_API_BASE_URL`, `PLAYMOBILE_USERNAME`, `PLAYMOBILE_PASSWORD`, `PLAYMOBILE_SENDER`: credentials and sender name supplied by Play Mobile. The configured endpoint must be HTTPS because the API uses Basic authentication; if the provider only supplies HTTP, request a secure endpoint or gateway before sending production credentials.
 - After a real OTP delivery test, set `REQUIRE_SMS_VERIFICATION=true`.
 
 Do not remove the old `DATABASE_URL` until the first deploy has copied any legacy taxi/logistics rows and their counts have been compared. The app's taxi and logistics modules prefer `TRANSPORT_DATABASE_URL` once set.
