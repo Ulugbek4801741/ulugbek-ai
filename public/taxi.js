@@ -47,15 +47,15 @@ function showTab(tab){
  ["passenger","driver","trip"].forEach(name=>$(name+"-panel").hidden=name!==tab);
  if(tab==="driver") loadDriver();
  if(tab==="trip") refreshTrip();
+ if(tab==="passenger" && taxiMap) requestAnimationFrame(()=>taxiMap.invalidateSize());
 }
 document.querySelectorAll(".taxi-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 $("use-location").addEventListener("click",()=>{
  if(!navigator.geolocation){toast("Bu brauzer joylashuvni qo‘llamaydi.");return;}
  $("use-location").disabled=true;
  navigator.geolocation.getCurrentPosition(pos=>{
-  $("ride-form").elements.pickupLat.value=pos.coords.latitude.toFixed(6);
-  $("ride-form").elements.pickupLng.value=pos.coords.longitude.toFixed(6);
-  $("use-location").disabled=false;toast("Joylashuvingiz olindi. Manzil nomini ham kiriting.");
+  setPickupMarker(pos.coords.latitude,pos.coords.longitude);
+  $("use-location").disabled=false;toast("Joylashuvingiz xaritada belgilandi. Manzil nomini ham kiriting.");
  },err=>{$("use-location").disabled=false;toast(err.code===1?"Joylashuv ruxsati berilmadi.":"Joylashuvni aniqlab bo‘lmadi.");},{enableHighAccuracy:false,timeout:9000,maximumAge:60000});
 });
 $("ride-form").addEventListener("submit",async e=>{
@@ -160,5 +160,6 @@ async function init(){
  if(pollHandle)clearInterval(pollHandle);
  pollHandle=setInterval(()=>{if(!$("trip-panel").hidden)refreshTrip();if(!$("driver-panel").hidden&&driverToken)refreshDriverRides();},10000);
 }
+initializeTaxiMap();
 init();
 })();
