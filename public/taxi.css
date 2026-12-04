@@ -213,3 +213,18 @@ body.driver-map-mode .driver-gps-tools{margin:10px 0 12px;padding:10px 0;border-
 body.driver-map-mode .driver-gps-tools .map-heading{margin:0 0 8px}
 body.driver-map-mode .driver-gps-tools .location-btn{min-height:42px;margin:3px 5px 3px 0}
 body.driver-map-mode #driver-panel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+
+/* Critical stacking fix: keep driver controls above the detached full-screen map. */
+body.driver-map-mode .taxi-shell>main{position:relative!important;z-index:20!important;pointer-events:none}
+body.driver-map-mode #driver-panel{position:fixed!important;z-index:1250!important;pointer-events:auto!important}
+body.driver-map-mode .taxi-tabs{z-index:1300!important}
+body.driver-map-mode .driver-map-topbar{z-index:1260!important}
+body.driver-map-mode #driver-live-map.driver-map-fullscreen{z-index:2!important}
+body.driver-map-mode #driver-panel #driver-dashboard{position:relative;z-index:1}
+body.driver-map-mode #driver-panel .driver-gps-tools,
+body.driver-map-mode #driver-panel .driver-driver-card,
+body.driver-map-mode #driver-panel .list-heading,
+body.driver-map-mode #driver-panel .ride-list,
+body.driver-map-mode #driver-panel .verification-note,
+body.driver-map-mode #driver-panel .document-resubmit{position:relative;z-index:1}
