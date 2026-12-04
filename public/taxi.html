@@ -67,18 +67,23 @@
 </form>
 </div>
 <div id="driver-dashboard" hidden>
-<div class="driver-status-row"><div><b id="driver-name">Haydovchi</b><small id="driver-car"></small></div><label class="online-toggle"><input id="driver-online" type="checkbox"><span>Onlayn</span></label></div>
-<p class="verification-note">⚠️ Profil hujjatlari mustaqil tekshirilmagan. Haqiqiy qatnovdan oldin operator tekshiruvi zarur.</p>
-<div class="list-heading"><h3>Yangi buyurtmalar</h3><button id="refresh-rides" type="button">Yangilash</button></div>
+<div class="driver-map-topbar"><div class="driver-map-brand"><span class="driver-brand-mark">U</span><span><b>ULUGBEK TAXI</b><small>HAYDOVCHI REJIMI</small></span></div><span class="driver-gps-chip"><i></i> GPS HOLATI</span></div>
+<div class="driver-driver-card">
+<div class="driver-profile-line"><span class="driver-avatar">U</span><span class="driver-profile-copy"><b id="driver-name">Haydovchi</b><small id="driver-car"></small></span><span class="driver-live-label"><i></i> PROFIL</span></div>
+<label class="driver-online-action"><input id="driver-online" type="checkbox"><span class="driver-online-copy"><b id="driver-online-title">ONLAYN BO‘LISH</b><small id="driver-online-subtitle">Buyurtmalarni qabul qilishni boshlang</small></span><span class="driver-power">⏻</span></label>
+<div class="driver-stat-grid"><div><b id="driver-completed-rides">0</b><small>Yakunlangan safar</small></div><div><b id="driver-rating">—</b><small>Reyting</small></div><div><b id="driver-city-label">—</b><small>Shahar</small></div></div>
+</div>
+<p class="verification-note">⚠️ Hujjatlar mustaqil tekshirilmagan. Tijoriy qatnovdan oldin litsenziya va haydovchi ma’lumotlari operator tomonidan tekshirilishi shart.</p>
+<div class="list-heading"><h3>Yangi buyurtmalar</h3><button id="refresh-rides" type="button">↻ Yangilash</button></div>
 <div id="driver-rides" class="ride-list"><p class="empty-state">Buyurtmalar yuklanmoqda...</p></div>
-<div class="list-heading"><h3>Menga biriktirilgan safar</h3></div>
-<div id="assigned-ride" class="ride-list"><p class="empty-state">Hozircha safar yo‘q.</p></div>
-<div class="map-heading"><div><b>Haydovchi GPS holati</b><small>Faol safarda joylashuvingizni yo‘lovchiga yuboring</small></div><span>GPS</span></div>
-<div id="driver-live-map" class="live-map" role="application" aria-label="Haydovchi GPS xaritasi"></div>
-<button id="driver-preview-gps" class="location-btn" type="button" disabled>◎ Mening joylashuvimni xaritada ko‘rsatish</button>
-<p class="gps-consent">Bu tugma joriy joylashuvingizni faqat o‘zingizga xaritada ko‘rsatadi. Yo‘lovchiga GPS yuborish faqat faol safar davomida va sizning roziligingiz bilan ishlaydi.</p>
+<div class="list-heading"><h3>Faol safar</h3></div>
+<div id="assigned-ride" class="ride-list"><p class="empty-state">Hozircha faol safar yo‘q.</p></div>
+<div class="driver-gps-tools"><div class="map-heading"><div><b>Joylashuv va xavfsizlik</b><small>GPS faqat ruxsat berilganda ishlaydi</small></div><span>GPS</span></div>
+<button id="driver-preview-gps" class="location-btn" type="button" disabled>◎ Joylashuvimni xaritada ko‘rsatish</button>
 <button id="stop-driver-gps" class="location-btn" type="button">GPS ulashishni to‘xtatish</button>
-<div id="gps-driver-status" class="gps-status" aria-live="polite">GPS kuzatuv o‘chiq.</div>
+<p class="gps-consent">Yo‘lovchiga jonli GPS faqat faol safar vaqtida yuboriladi. Xarita ekranda doim ko‘rinadi.</p>
+<div id="gps-driver-status" class="gps-status" aria-live="polite">GPS kuzatuv o‘chiq.</div></div>
+<div id="driver-live-map" class="live-map" role="application" aria-label="Haydovchi GPS xaritasi"></div>
 </div>
 </section>
 <section id="trip-panel" class="taxi-panel" hidden>
@@ -92,6 +97,6 @@
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=mapfix4" defer></script>
+<script src="taxi.js?v=yandex-driver1" defer></script>
 </body>
 </html>
