@@ -106,5 +106,5 @@ router.get("/cameras",async(req,res)=>{
  const data={ok:true,cameras,source:"OpenStreetMap contributors",attribution:"© OpenStreetMap contributors · ODbL",checkedAt:new Date().toISOString(),dataQuality:"community-mapped-not-authoritative",warning:"Bu ro‘yxat to‘liq yoki rasmiy radar reyestri emas. Ma’lumot yo‘qligi yo‘lda kamera yo‘qligini anglatmaydi. Tezlik belgilariga rioya qiling."};
  cache.set(key,{at:Date.now(),data});res.set("Cache-Control","public, max-age=60").json(data);
 });
-router.initializeStorage=async()=>{if(pool)await schema()};
+router.initializeStorage=async()=>{if(pool)await schema();console.log("Transport integration readiness:",JSON.stringify({database:Boolean(pool),sms:smsConfigured(),payme:Boolean(process.env.PAYME_KEY),click:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_SECRET_KEY),uzum:Boolean(process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)}))};
 module.exports=router;
