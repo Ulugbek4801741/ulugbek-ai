@@ -1,7 +1,7 @@
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : window.location.origin;
+const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : (window.Capacitor?.isNativePlatform?.() ? "https://ulugbek-ai1.onrender.com" : window.location.origin);
 const API_BASE = API_BASE_VALUE.endsWith("/") ? API_BASE_VALUE.slice(0, -1) : API_BASE_VALUE;
 const API = API_BASE + "/api/taxi";
 const DRIVER_KEY = "ulugbek-taxi-driver-token";
@@ -14,6 +14,7 @@ let taxiMap = null;
 let pickupMarker = null;
 let driverWatchId = null, driverGpsRideId = "", driverGpsLastSent = 0, driverGpsMap = null, driverGpsMarker = null;
 let passengerGpsMap = null, passengerGpsMarker = null, passengerGpsTimer = null;
+let taxiNavSteps=[],taxiNavAnnounced=new Set(),taxiCameraPoints=[],taxiCameraMarkers=null,taxiLastRadarFetch=0,taxiAlertedCameras=new Set(),taxiVoiceEnabled=false,driverRouteLayer=null;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = value => Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
 function toast(message){const node=$("taxi-toast");node.textContent=message;node.classList.add("show");clearTimeout(node._timer);node._timer=setTimeout(()=>node.classList.remove("show"),2800);}
@@ -21,11 +22,20 @@ async function api(path, options={}) {
  const headers={"Content-Type":"application/json",...(options.headers||{})};
  const token=options.token===undefined?driverToken:options.token;
  if(token) headers.Authorization="Bearer "+token;
+ const phone=options.body?.passengerPhone||options.body?.phone||"";const phoneKey=String(phone).replace(/[^0-9]/g,"");const phoneProof=phoneKey?localStorage.getItem("ulugbek-phone-verification:"+phoneKey):"";if(phoneProof)headers["X-Phone-Verification"]=phoneProof;
  const response=await fetch(API+path,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"});
  const data=await response.json().catch(()=>({ok:false,error:"Server javobi JSON emas."}));
  if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
  return data;
 }
+async function requestSmsCode(form,field){const phone=form.elements[field]?.value||"";const status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok)throw Error(d.error||"SMS yuborilmadi");if(status)status.textContent=d.message||"SMS yuborildi.";}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
+async function verifySmsCode(form,field){const phone=form.elements[field]?.value||"",code=document.querySelector('[data-sms-code="'+field+'"]')?.value||"",status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,code})});const d=await r.json();if(!r.ok)throw Error(d.error||"Kod tasdiqlanmadi");const key=String(phone).replace(/[^0-9]/g,"");localStorage.setItem("ulugbek-phone-verification:"+key,d.token);if(status)status.textContent="Telefon raqami tasdiqlandi (24 soat).";toast("Telefon tasdiqlandi.");}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
+document.querySelectorAll("[data-sms-request]").forEach(b=>b.addEventListener("click",()=>requestSmsCode(b.closest("form"),b.dataset.smsRequest)));document.querySelectorAll("[data-sms-verify]").forEach(b=>b.addEventListener("click",()=>verifySmsCode(b.closest("form"),b.dataset.smsVerify)));
+function taxiDistance(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),dn=rad(d-b),q=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
+function taxiSpeak(message){if(!window.speechSynthesis)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang="uz-UZ";window.speechSynthesis.speak(u)}
+async function loadTaxiCameras(lat,lng){try{const r=await fetch(API_BASE+"/api/transport/cameras?lat="+lat+"&lng="+lng+"&radius=5000",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"Radar manbasi yo‘q");taxiCameraPoints=d.cameras||[];if(driverGpsMap){if(taxiCameraMarkers)driverGpsMap.removeLayer(taxiCameraMarkers);taxiCameraMarkers=L.layerGroup(taxiCameraPoints.map(c=>L.circleMarker([c.lat,c.lng],{radius:7,color:"#e3a12f",fillColor:"#e3a12f",fillOpacity:.85}).bindPopup("OSM xaritasida belgilangan tezlik nazorati nuqtasi"+(c.maxspeed?" · limit "+c.maxspeed:"")))).addTo(driverGpsMap)}taxiLastRadarFetch=Date.now();}catch(e){if($("gps-driver-status"))$("gps-driver-status").textContent="Radar bazasi olinmadi; yo‘l belgilariga amal qiling."}}
+function checkTaxiNavigation(lat,lng,speed){if(Date.now()-taxiLastRadarFetch>60000)loadTaxiCameras(lat,lng);const step=taxiNavSteps.find(x=>!taxiNavAnnounced.has(x.id));if(step&&taxiDistance(lat,lng,step.lat,step.lng)<250){taxiNavAnnounced.add(step.id);if(taxiVoiceEnabled)taxiSpeak("250 metrda "+step.text)}const camera=taxiCameraPoints.find(x=>taxiDistance(lat,lng,x.lat,x.lng)<500&&!taxiAlertedCameras.has(x.id));if(camera){taxiAlertedCameras.add(camera.id);let message="Oldinda OSM xaritasida belgilangan tezlik nazorati nuqtasi bor. Tezlik chekloviga rioya qiling.";const limit=parseInt(String(camera.maxspeed||"").replace(/[^0-9]/g,""),10);if(Number.isFinite(speed)&&Number.isFinite(limit)&&speed>limit+3)message="Diqqat. Tezlik cheklovidan oshdingiz. Sekinlashing.";if(taxiVoiceEnabled)taxiSpeak(message);toast(message)}for(const camera of taxiCameraPoints){if(taxiDistance(lat,lng,camera.lat,camera.lng)>1000)taxiAlertedCameras.delete(camera.id)}}
+async function startTaxiNavigation(rideId){try{const d=await api("/driver/rides"),ride=d.rides.find(x=>x.id===rideId);if(!ride)throw Error("Faol safar topilmadi.");if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");if(!driverGpsMap)throw Error("Xarita yuklanmadi.");const geocode=async address=>{const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(address+" "+ride.city),{headers:{"Accept-Language":"uz"}}),a=await r.json();if(!a[0])throw Error("Manzil koordinatasi topilmadi: "+address);return a[0]};const from=ride.pickupLocation?{lat:ride.pickupLocation.lat,lon:ride.pickupLocation.lng}:await geocode(ride.pickup);const to=await geocode(ride.destination);const rr=await fetch("https://router.project-osrm.org/route/v1/driving/"+from.lon+","+from.lat+";"+to.lon+","+to.lat+"?overview=full&geometries=geojson&steps=true");const rd=await rr.json(),route=rd.routes?.[0];if(!route)throw Error("Yo‘nalish xizmati javob bermadi.");if(driverRouteLayer)driverGpsMap.removeLayer(driverRouteLayer);driverRouteLayer=L.geoJSON(route.geometry,{style:{color:"#e8b72f",weight:6}}).addTo(driverGpsMap);driverGpsMap.fitBounds(driverRouteLayer.getBounds(),{padding:[24,24]});taxiNavSteps=route.legs[0].steps.filter(x=>x.maneuver?.location).map((x,i)=>({id:String(i),lat:x.maneuver.location[1],lng:x.maneuver.location[0],text:({left:"chapga",right:"o‘ngga",straight:"to‘g‘ri",uturn:"qayrilib"}[x.maneuver.modifier]||"yo‘nalishda")+" buriling"+(x.name?" "+x.name:"")}));taxiNavAnnounced.clear();taxiAlertedCameras.clear();taxiVoiceEnabled=true;if($("gps-driver-status"))$("gps-driver-status").textContent="Navigator: "+(route.distance/1000).toFixed(1)+" km · "+Math.round(route.duration/60)+" daqiqa · ovozli ko‘rsatma yoqilgan";if(window.speechSynthesis)taxiSpeak("Yo‘nalish boshlandi. Tezlik cheklovlariga rioya qiling.");startDriverGps(rideId);loadTaxiCameras(Number(from.lat),Number(from.lon));}catch(e){toast("Navigator: "+e.message)}}
 function initializeTaxiMap(){
  if(taxiMap || !window.L || !$("taxi-map")) return;
  taxiMap=L.map("taxi-map",{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
@@ -50,22 +60,25 @@ function makeLiveMap(id, center=[39.7747,64.4286], zoom=14){
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
  return map;
 }
+function nativeGps(method,options={}){const C=window.Capacitor;if(C?.Plugins?.BackgroundLocation?.[method])return C.Plugins.BackgroundLocation[method](options);if(typeof C?.nativePromise==="function")return C.nativePromise("BackgroundLocation",method,options);return null;}
 function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
- if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);
+ if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);const nativeStop=nativeGps("stop");if(nativeStop)nativeStop.catch(()=>{});
  driverWatchId=null;driverGpsRideId="";driverGpsLastSent=0;
  if($("gps-driver-status"))$("gps-driver-status").textContent=message;
 }
 function startDriverGps(rideId){
- if(!navigator.geolocation){toast("Bu qurilmada GPS mavjud emas.");return;}
- if(!window.isSecureContext){toast("GPS uchun HTTPS ulanishi kerak.");return;}
  stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;
  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
- if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda…";
+ const nativeStart=nativeGps("start",{endpointUrl:API+"/driver/location",bearerToken:driverToken,bodyFields:{rideId},cameraApiUrl:API_BASE+"/api/transport/cameras",navigationSteps:taxiNavSteps});
+ if(nativeStart){nativeStart.then(()=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Android fon GPS faol · doimiy bildirishnoma yoqildi";toast("Android fon GPS kuzatuvi ishga tushdi.");}).catch(err=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Fon GPS xatosi: "+err.message;toast(err.message);});return;}
+ if(!navigator.geolocation){toast("Bu qurilmada GPS mavjud emas.");return;}
+ if(!window.isSecureContext){toast("GPS uchun HTTPS ulanishi kerak.");return;}
+ if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda… (brauzer rejimi; ekran o‘chsa uzilishi mumkin)";
  driverWatchId=navigator.geolocation.watchPosition(async pos=>{
   if(!driverGpsRideId||driverGpsRideId!==rideId)return;
   const now=Date.now();if(now-driverGpsLastSent<4500)return;driverGpsLastSent=now;
-  const lat=pos.coords.latitude,lng=pos.coords.longitude;
+  const lat=pos.coords.latitude,lng=pos.coords.longitude;checkTaxiNavigation(lat,lng,pos.coords.speed==null?null:pos.coords.speed*3.6);
   if(driverGpsMap){
    if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
    else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap).bindPopup("Sizning joylashuvingiz");
@@ -170,7 +183,7 @@ function renderDriverRide(ride){
 }
 function renderAssignedRide(ride){
  const next={accepted:["arrived","Yo‘lovchiga yetib keldim"],arrived:["in_progress","Safar boshlandi"],in_progress:["completed","Safar tugadi"]}[ride.status];
- return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'">'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-route-start="'+esc(ride.id)+'">Navigatorni boshlash</button><button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
 }
 $("driver-rides").addEventListener("click",async e=>{
  const button=e.target.closest("[data-offer]");if(!button)return;
@@ -188,6 +201,8 @@ $("stop-driver-gps").addEventListener("click",async()=>{
  }catch(err){toast(err.message);}
 });
 $("assigned-ride").addEventListener("click",async e=>{
+ const routeButton=e.target.closest("[data-route-start]");
+ if(routeButton){startTaxiNavigation(routeButton.dataset.routeStart);return;}
  const gpsButton=e.target.closest("[data-gps-start]");
  if(gpsButton){startDriverGps(gpsButton.dataset.gpsStart);return;}
  const button=e.target.closest("[data-next]");if(!button)return;
@@ -199,6 +214,8 @@ $("assigned-ride").addEventListener("click",async e=>{
  }catch(err){toast(err.message);}
 });
 function statusText(status){return ({searching:"Haydovchi qidirilmoqda",accepted:"Haydovchi tanlandi",arrived:"Haydovchi yetib keldi",in_progress:"Safar davom etmoqda",completed:"Safar yakunlandi",cancelled:"Bekor qilindi"})[status]||status;}
+$("taxi-pay").addEventListener("click",async()=>{const saved=loadSavedRide(),rideId=activeRide?.id||driverGpsRideId||saved?.id,token=rideToken||saved?.token||driverToken,provider=$("taxi-payment-provider").value,phone=document.querySelector('[name="passengerPhone"]')?.value||document.querySelector('#driver-form [name="phone"]')?.value||"";if(!rideId||!token)return toast("Avval faol safar bo‘lishi kerak.");try{const r=await fetch(API_BASE+"/api/transport/payments/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({service:"taxi",referenceId:rideId,provider,phone})}),d=await r.json();if(!r.ok)throw Error(d.error||"To‘lovni boshlash xatosi");$("taxi-payment-status").textContent=d.message+" · "+(d.accountCode||d.invoiceId||"");if(d.accountCode&&navigator.clipboard?.writeText)navigator.clipboard.writeText(d.accountCode).catch(()=>{});toast(d.message||"To‘lov so‘rovi yaratildi.");}catch(e){$("taxi-payment-status").textContent=e.message;toast(e.message)}});
+$("taxi-sos").addEventListener("click",()=>{const saved=loadSavedRide(),rideId=activeRide?.id||driverGpsRideId||saved?.id,token=rideToken||saved?.token||driverToken;if(!rideId||!token){toast("Faol safar topilmadi. Favqulodda vaziyatda 112 ga qo‘ng‘iroq qiling.");return window.location.href="tel:112";}if(!navigator.geolocation)return window.location.href="tel:112";navigator.geolocation.getCurrentPosition(async pos=>{try{const r=await fetch(API_BASE+"/api/transport/sos",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({service:"taxi",referenceId:rideId,lat:pos.coords.latitude,lng:pos.coords.longitude})});const d=await r.json();if(!r.ok)throw Error(d.error||"SOS serverga yuborilmadi");toast("SOS serverga yozildi. 112 qo‘ng‘irog‘i ochilmoqda.");}catch(e){toast(e.message+" 112 ga bevosita qo‘ng‘iroq qiling.");}finally{window.location.href="tel:112"}},()=>{toast("GPS topilmadi. 112 ga qo‘ng‘iroq ochiladi.");window.location.href="tel:112"},{enableHighAccuracy:true,timeout:10000,maximumAge:5000})});
 function loadSavedRide(){
  try{const value=JSON.parse(localStorage.getItem(RIDE_KEY)||"null");if(value?.id&&value?.token){rideToken=value.token;return value;}}catch(_){}return null;
 }

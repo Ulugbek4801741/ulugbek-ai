@@ -6,16 +6,20 @@ const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 const rules = require("./taxi-platform-rules");
+const phoneVerification = require("./phone-verification");
 
 const router = express.Router();
 const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "taxi-platform");
 const file = path.join(root, "records.json");
-const pool = process.env.DATABASE_URL ? new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
+const transportDatabaseUrl = process.env.TRANSPORT_DATABASE_URL || process.env.DATABASE_URL;
+const pool = transportDatabaseUrl ? new Pool({
+  connectionString: transportDatabaseUrl,
+  ssl: process.env.TRANSPORT_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
   max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
 }) : null;
 let schemaReady = null;
+let legacyMigration = null;
+const legacyPool = process.env.DATABASE_URL && process.env.DATABASE_URL !== transportDatabaseUrl ? new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:1,connectionTimeoutMillis:4000}) : null;
 let writeQueue = Promise.resolve();
 const createLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-8", legacyHeaders: false });
 const gpsLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
@@ -37,6 +41,8 @@ async function ensureSchema() {
     "CREATE INDEX IF NOT EXISTS ulugbek_taxi_records_order_idx ON ulugbek_taxi_records(kind, position)"
   ].join(";")).catch(error => { schemaReady = null; throw error; });
   await schemaReady;
+  if (legacyPool && !legacyMigration) legacyMigration = (async () => { try { const oldRows = await legacyPool.query("SELECT kind,record_id,position,payload FROM ulugbek_taxi_records ORDER BY kind,position"); if (oldRows.rowCount) { const client = await pool.connect(); try { await client.query("BEGIN"); for (const row of oldRows.rows) await client.query("INSERT INTO ulugbek_taxi_records(kind,record_id,position,payload) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(kind,record_id) DO NOTHING",[row.kind,row.record_id,row.position,JSON.stringify(row.payload)]); await client.query("COMMIT"); } catch(e) { await client.query("ROLLBACK").catch(()=>{}); throw e; } finally { client.release(); } } } catch(e) { console.warn("Taxi legacy DB migration deferred:",e.message); } })();
+  if (legacyMigration) await legacyMigration;
 }
 async function readDisk() {
   try { const value = JSON.parse(await fs.readFile(file, "utf8")); return Array.isArray(value) ? value : []; }
@@ -123,7 +129,7 @@ router.get("/status", async (_req, res) => {
     dispatch: "driver-offers-and-passenger-selection",
     liveGps: "driver-browser-geolocation-5s-polling", payments: "cash-direct-to-driver",
     driverIdentityVerification: "self-declared-only-not-independently-verified",
-    smsVerification: "not-configured"
+    smsVerification: process.env.REQUIRE_SMS_VERIFICATION === "true" ? "required" : "optional-until-provider-activated"
   });
 });
 router.get("/drivers", async (req, res) => {
@@ -148,6 +154,7 @@ router.post("/drivers/register", createLimit, async (req, res) => {
   if (body.selfEmployed !== true || body.confirmLegal !== true) {
     return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
   }
+  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(phone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
   try {
     const existing = await list("drivers");
     if (existing.some(item => item.phone === phone || item.plate.toUpperCase() === plate)) {
@@ -197,6 +204,7 @@ router.get("/driver/rides", async (req, res) => {
 router.post("/rides", createLimit, async (req, res) => {
   const checked = rules.validateRide(req.body);
   if (checked.errors.length) return fail(res, 400, checked.errors.join(" "));
+  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(checked.ride.passengerPhone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
   try {
     const token = crypto.randomBytes(32).toString("base64url");
     const ride = {

@@ -12,6 +12,7 @@ on:
     paths:
       - "public/**"
       - "modules/**"
+      - "plugins/**"
       - "package.json"
       - "server.js"
       - "test/**"
@@ -22,6 +23,7 @@ on:
     paths:
       - "public/**"
       - "modules/**"
+      - "plugins/**"
       - "package.json"
       - "server.js"
       - "test/**"
@@ -75,6 +77,13 @@ jobs:
           node --check public/admin.js
           node --check public/voice.js
           node --check public/lab.js
+          node --check public/taxi.js
+          node --check public/logistics.js
+          node --check modules/taxi-platform-api.js
+          node --check modules/logistics-platform-api.js
+          node --check modules/transport-safety-api.js
+          node --check modules/transport-payments-api.js
+          node --check modules/phone-verification.js
           node --check test/gemini-privacy.test.js
           node --check test-support/mock-gemini-fetch.cjs
 
