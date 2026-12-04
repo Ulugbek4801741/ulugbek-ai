@@ -83,6 +83,11 @@
 <label class="driver-online-action"><input id="driver-online" type="checkbox"><span class="driver-online-copy"><b id="driver-online-title">ONLAYN BO‘LISH</b><small id="driver-online-subtitle">Buyurtmalarni qabul qilishni boshlang</small></span><span class="driver-power">⏻</span></label>
 <div class="driver-stat-grid"><div><b id="driver-completed-rides">0</b><small>Yakunlangan safar</small></div><div><b id="driver-rating">—</b><small>Reyting</small></div><div><b id="driver-city-label">—</b><small>Shahar</small></div></div>
 </div>
+<div class="driver-gps-tools"><div class="map-heading"><div><b>Joylashuv va xavfsizlik</b><small>GPS faqat ruxsat berilganda ishlaydi</small></div><span>GPS</span></div>
+<button id="driver-preview-gps" class="location-btn" type="button" disabled>◎ Joylashuvimni xaritada ko‘rsatish</button>
+<button id="stop-driver-gps" class="location-btn" type="button">GPS ulashishni to‘xtatish</button>
+<p class="gps-consent">Yo‘lovchiga jonli GPS faqat faol safar vaqtida yuboriladi. Xarita ekranda doim ko‘rinadi.</p>
+<div id="gps-driver-status" class="gps-status" aria-live="polite">GPS kuzatuv o‘chiq.</div></div>
 <form id="driver-document-resubmit" class="ride-form document-resubmit" hidden>
 <h3>Hujjatlarni qayta yuborish</h3>
 <label>Haydovchilik guvohnomasi<input name="driverLicenseFile" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
@@ -95,11 +100,7 @@
 <div id="driver-rides" class="ride-list"><p class="empty-state">Buyurtmalar yuklanmoqda...</p></div>
 <div class="list-heading"><h3>Faol safar</h3></div>
 <div id="assigned-ride" class="ride-list"><p class="empty-state">Hozircha faol safar yo‘q.</p></div>
-<div class="driver-gps-tools"><div class="map-heading"><div><b>Joylashuv va xavfsizlik</b><small>GPS faqat ruxsat berilganda ishlaydi</small></div><span>GPS</span></div>
-<button id="driver-preview-gps" class="location-btn" type="button" disabled>◎ Joylashuvimni xaritada ko‘rsatish</button>
-<button id="stop-driver-gps" class="location-btn" type="button">GPS ulashishni to‘xtatish</button>
-<p class="gps-consent">Yo‘lovchiga jonli GPS faqat faol safar vaqtida yuboriladi. Xarita ekranda doim ko‘rinadi.</p>
-<div id="gps-driver-status" class="gps-status" aria-live="polite">GPS kuzatuv o‘chiq.</div></div>
+
 <div id="driver-live-map" class="live-map" role="application" aria-label="Haydovchi GPS xaritasi"></div>
 </div>
 </section>
@@ -119,6 +120,6 @@
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=verified-driver-location6" defer></script>
+<script src="taxi.js?v=driver-controls-visible7" defer></script>
 </body>
 </html>
