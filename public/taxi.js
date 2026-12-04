@@ -26,7 +26,11 @@ async function api(path, options={}) {
  const phone=options.body?.passengerPhone||options.body?.phone||"";const phoneKey=String(phone).replace(/[^0-9]/g,"");const phoneProof=phoneKey?localStorage.getItem("ulugbek-phone-verification:"+phoneKey):"";if(phoneProof)headers["X-Phone-Verification"]=phoneProof;
  const response=await fetch(API+path,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"});
  const data=await response.json().catch(()=>({ok:false,error:"Server javobi JSON emas."}));
- if(!response.ok||data.ok===false) throw new Error(data.error||("HTTP "+response.status));
+ if(!response.ok||data.ok===false) {
+  const error=new Error(data.error||("HTTP "+response.status));
+  error.status=response.status;
+  throw error;
+ }
  return data;
 }
 async function requestSmsCode(form,field){const phone=form.elements[field]?.value||"";const status=document.querySelector('[data-sms-status="'+field+'"]');try{const r=await fetch(API_BASE+"/api/transport/sms/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const d=await r.json();if(!r.ok)throw Error(d.error||"SMS yuborilmadi");if(status)status.textContent=d.message||"SMS yuborildi.";}catch(e){if(status)status.textContent=e.message;toast(e.message)}}
@@ -92,6 +96,11 @@ function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
  if($("gps-driver-status"))$("gps-driver-status").textContent=message;
 }
 function startDriverGps(rideId){
+ // Stop the local preview watcher before starting passenger-sharing GPS.
+ stopDriverPreviewGps();
+ $("driver-online").checked=false;
+ syncDriverOnlineUI(false);
+ if($("driver-preview-gps"))$("driver-preview-gps").disabled=true;
  stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;
  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
@@ -221,7 +230,17 @@ async function loadDriver(){
   if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
   if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
   if($("driver-preview-gps"))$("driver-preview-gps").disabled=!data.driver.available;
- }catch(err){localStorage.removeItem(DRIVER_KEY);driverToken="";$("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;toast(err.message);}
+ }catch(err){
+  if(err.status===401){
+   localStorage.removeItem(DRIVER_KEY);driverToken="";
+   $("driver-register-wrap").hidden=false;$("driver-dashboard").hidden=true;
+   toast("Haydovchi kaliti yaroqsiz. Qayta ro‘yxatdan o‘ting.");
+  }else{
+   // Temporary network/server errors must not erase a valid driver session.
+   $("driver-register-wrap").hidden=true;$("driver-dashboard").hidden=false;
+   toast("Haydovchi profili serverdan yuklanmadi: "+err.message+". Qayta urinib ko‘ring.");
+  }
+ }
 }
 function syncDriverOnlineUI(available){
  const title=$("driver-online-title"),subtitle=$("driver-online-subtitle");
@@ -339,7 +358,13 @@ $("assigned-ride").addEventListener("click",async e=>{
  try{
   await api("/rides/"+encodeURIComponent(button.dataset.next)+"/status",{method:"POST",body:{status:button.dataset.status}});
   toast("Safar holati yangilandi.");
-  if(button.dataset.status==="completed"||button.dataset.status==="cancelled")stopDriverGps("Safar yakunlandi — GPS to‘xtatildi.");
+  if(button.dataset.status==="completed"||button.dataset.status==="cancelled"){
+    stopDriverPreviewGps();
+    stopDriverGps("Safar yakunlandi — GPS to‘xtatildi.");
+    $("driver-online").checked=false;
+    syncDriverOnlineUI(false);
+    if($("driver-preview-gps"))$("driver-preview-gps").disabled=true;
+   }
   await refreshDriverRides();
  }catch(err){toast(err.message);}
 });
