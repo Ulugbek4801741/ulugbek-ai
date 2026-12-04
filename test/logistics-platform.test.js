@@ -5,11 +5,13 @@ const fs=require("node:fs/promises");
 const os=require("node:os");
 const path=require("node:path");
 const express=require("express");
+const vm=require("node:vm");
 test("logistics order, registered carrier claim and private GPS flow",async()=>{
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),"ulugbek-logistics-"));
  const previousDir=process.env.ULUGBEK_DATA_DIR,previousDb=process.env.DATABASE_URL,previousTransportDb=process.env.TRANSPORT_DATABASE_URL;
  process.env.ULUGBEK_DATA_DIR=temp;process.env.DATABASE_URL="";process.env.TRANSPORT_DATABASE_URL="";
  try{
+  const browserScript=await fs.readFile(require.resolve("../public/logistics.js"),"utf8");assert.doesNotThrow(()=>new vm.Script(browserScript));
   const router=require("../modules/logistics-platform-api");
   const app=express();app.use(express.json());app.use("/api/logistics",router);
   const server=app.listen(0);await new Promise(resolve=>server.once("listening",resolve));
