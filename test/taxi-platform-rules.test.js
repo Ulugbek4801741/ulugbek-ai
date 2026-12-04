@@ -93,6 +93,18 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
       const passengerView = await request("/rides/"+created.ride.id, "GET", null, created.token);
       assert.equal(passengerView.ride.offers.length, 1);
       await request("/rides/"+created.ride.id+"/offers/"+passengerView.ride.offers[0].id+"/accept", "POST", {}, created.token);
+      const gpsWrite = await request("/driver/location", "POST", {
+        rideId:created.ride.id, lat:39.7747, lng:64.4286, accuracy:8, heading:90, speed:4
+      }, registration.token);
+      assert.equal(gpsWrite.ok, true);
+      const passengerGps = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
+      assert.equal(passengerGps.tracking, true);
+      assert.equal(passengerGps.location.lat, 39.7747);
+      assert.equal(passengerGps.location.lng, 64.4286);
+      const rideWithGps = await request("/rides/"+created.ride.id, "GET", null, created.token);
+      assert.equal(rideWithGps.ride.liveLocation.accuracy, 8);
+      const deniedGps = await fetch(base+"/rides/"+created.ride.id+"/location");
+      assert.equal(deniedGps.status, 404);
       await request("/rides/"+created.ride.id+"/status", "POST", { status:"arrived" }, registration.token);
       await request("/rides/"+created.ride.id+"/status", "POST", { status:"in_progress" }, registration.token);
       const completed = await request("/rides/"+created.ride.id+"/status", "POST", { status:"completed" }, registration.token);
