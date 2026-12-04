@@ -100,4 +100,5 @@ router.get("/cameras",async(req,res)=>{
  const data={ok:true,cameras,source:"OpenStreetMap contributors",attribution:"© OpenStreetMap contributors · ODbL",checkedAt:new Date().toISOString(),dataQuality:"community-mapped-not-authoritative",warning:"Bu ro‘yxat to‘liq yoki rasmiy radar reyestri emas. Ma’lumot yo‘qligi yo‘lda kamera yo‘qligini anglatmaydi. Tezlik belgilariga rioya qiling."};
  cache.set(key,{at:Date.now(),data});res.set("Cache-Control","public, max-age=60").json(data);
 });
+router.initializeStorage=async()=>{if(pool)await schema()};
 module.exports=router;
