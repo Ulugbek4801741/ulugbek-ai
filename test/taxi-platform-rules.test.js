@@ -105,6 +105,13 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
       assert.equal(rideWithGps.ride.liveLocation.accuracy, 8);
       const deniedGps = await fetch(base+"/rides/"+created.ride.id+"/location");
       assert.equal(deniedGps.status, 404);
+      const stoppedGps = await request("/driver/location/stop", "POST", {rideId:created.ride.id}, registration.token);
+      assert.equal(stoppedGps.sharing, false);
+      const stoppedView = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
+      assert.equal(stoppedView.tracking, false);
+      await request("/driver/location", "POST", {
+        rideId:created.ride.id, lat:39.775, lng:64.429, accuracy:9
+      }, registration.token);
       await request("/rides/"+created.ride.id+"/status", "POST", { status:"arrived" }, registration.token);
       await request("/rides/"+created.ride.id+"/status", "POST", { status:"in_progress" }, registration.token);
       const completed = await request("/rides/"+created.ride.id+"/status", "POST", { status:"completed" }, registration.token);
