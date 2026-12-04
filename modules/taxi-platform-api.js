@@ -1,0 +1,282 @@
+"use strict";
+const express = require("express");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const rateLimit = require("express-rate-limit");
+const { Pool } = require("pg");
+const rules = require("./taxi-platform-rules");
+
+const router = express.Router();
+const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "taxi-platform");
+const file = path.join(root, "records.json");
+const pool = process.env.DATABASE_URL ? new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
+  max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
+}) : null;
+let schemaReady = null;
+let writeQueue = Promise.resolve();
+const createLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-8", legacyHeaders: false });
+const tokenFrom = req => {
+  const value = String(req.get("authorization") || "");
+  return value.startsWith("Bearer ") ? value.slice(7).trim() : "";
+};
+const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const sameHash = (a, b) => {
+  if (!a || !b) return false;
+  const x = Buffer.from(a, "hex"), y = Buffer.from(b, "hex");
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+const fail = (res, status, error) => res.status(status).json({ ok: false, error });
+async function ensureSchema() {
+  if (!pool) return;
+  if (!schemaReady) schemaReady = pool.query([
+    "CREATE TABLE IF NOT EXISTS ulugbek_taxi_records (kind TEXT NOT NULL, record_id TEXT NOT NULL, position BIGINT NOT NULL DEFAULT 0, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(kind, record_id))",
+    "CREATE INDEX IF NOT EXISTS ulugbek_taxi_records_order_idx ON ulugbek_taxi_records(kind, position)"
+  ].join(";")).catch(error => { schemaReady = null; throw error; });
+  await schemaReady;
+}
+async function readDisk() {
+  try { const value = JSON.parse(await fs.readFile(file, "utf8")); return Array.isArray(value) ? value : []; }
+  catch (error) { if (error.code === "ENOENT") return []; throw error; }
+}
+async function list(kind) {
+  if (!pool) return (await readDisk()).filter(item => item.kind === kind).map(item => item.payload);
+  await ensureSchema();
+  const result = await pool.query("SELECT payload FROM ulugbek_taxi_records WHERE kind=$1 ORDER BY position, record_id", [kind]);
+  return result.rows.map(row => row.payload);
+}
+function mutate(kind, fn) {
+  const operation = writeQueue.then(async () => {
+    if (!pool) {
+      await fs.mkdir(root, { recursive: true });
+      const all = await readDisk();
+      const rows = all.filter(item => item.kind === kind).map(item => item.payload);
+      const result = await fn(rows);
+      const keep = all.filter(item => item.kind !== kind);
+      rows.forEach((payload, position) => keep.push({ kind, id: payload.id, position, payload }));
+      const temp = file + "." + crypto.randomUUID() + ".tmp";
+      await fs.writeFile(temp, JSON.stringify(keep), { encoding: "utf8", mode: 0o600 });
+      await fs.rename(temp, file);
+      return result;
+    }
+    await ensureSchema();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["ulugbek-taxi-" + kind]);
+      const selected = await client.query("SELECT payload FROM ulugbek_taxi_records WHERE kind=$1 ORDER BY position, record_id", [kind]);
+      const rows = selected.rows.map(row => row.payload);
+      const result = await fn(rows);
+      await client.query("DELETE FROM ulugbek_taxi_records WHERE kind=$1", [kind]);
+      for (let i = 0; i < rows.length; i++) {
+        const item = rows[i];
+        await client.query("INSERT INTO ulugbek_taxi_records(kind,record_id,position,payload,updated_at) VALUES($1,$2,$3,$4::jsonb,NOW())", [kind, String(item.id), i, JSON.stringify(item)]);
+      }
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally { client.release(); }
+  });
+  writeQueue = operation.catch(() => {});
+  return operation;
+}
+async function driverByToken(token) {
+  if (!token || token.length < 32) return null;
+  return (await list("drivers")).find(item => sameHash(item.tokenHash, hash(token))) || null;
+}
+async function rideAccess(rideId, token) {
+  if (!token || token.length < 32) return null;
+  const ride = (await list("rides")).find(item => item.id === rideId);
+  if (!ride) return null;
+  if (sameHash(ride.passengerTokenHash, hash(token))) return { ride, role: "passenger" };
+  const driver = await driverByToken(token);
+  if (driver && ride.driverId === driver.id) return { ride, role: "driver", driver };
+  return null;
+}
+function safeRide(ride) {
+  return {
+    id: ride.id, city: ride.city, pickup: ride.pickup, destination: ride.destination,
+    carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
+    scheduledAt: ride.scheduledAt || null, status: ride.status, createdAt: ride.createdAt,
+    passengerName: ride.passengerName,
+    driver: ride.driver ? rules.publicDriver(ride.driver) : null,
+    offers: (ride.offers || []).map(item => ({
+      id: item.id, amount: item.amount, note: item.note, createdAt: item.createdAt,
+      driver: item.driver ? rules.publicDriver(item.driver) : null
+    }))
+  };
+}
+router.get("/status", async (_req, res) => {
+  let connected = false;
+  if (pool) { try { await pool.query("SELECT 1"); connected = true; } catch (_) {} }
+  res.set("Cache-Control", "no-store").json({
+    ok: true, service: "ulugbek-taxi-platform", version: "0.1.0",
+    storage: pool ? "postgresql-jsonb" : "server-json",
+    databaseConfigured: Boolean(pool), databaseConnected: connected,
+    persistence: pool ? "postgresql" : "local-filesystem-may-reset-on-redeploy",
+    dispatch: "driver-offers-and-passenger-selection",
+    liveGps: "not-enabled", payments: "cash-direct-to-driver",
+    driverIdentityVerification: "self-declared-only-not-independently-verified",
+    smsVerification: "not-configured"
+  });
+});
+router.get("/drivers", async (req, res) => {
+  try {
+    const city = rules.clean(req.query.city, 80).toLocaleLowerCase("uz");
+    const drivers = (await list("drivers")).filter(item => item.available && (!city || item.city.toLocaleLowerCase("uz") === city));
+    res.set("Cache-Control", "no-store").json({ ok: true, drivers: drivers.map(rules.publicDriver) });
+  } catch (_) { fail(res, 503, "Haydovchilar ro‘yxatini yuklab bo‘lmadi."); }
+});
+router.post("/drivers/register", createLimit, async (req, res) => {
+  const body = req.body || {};
+  const name = rules.clean(body.name, 80);
+  const phone = rules.normalizePhone(body.phone);
+  const city = rules.clean(body.city, 80);
+  const car = rules.clean(body.car, 100);
+  const plate = rules.clean(body.plate, 20).toUpperCase();
+  const licenseCard = rules.clean(body.licenseCard, 50);
+  const carClass = ["economy", "comfort", "business", "minivan"].includes(body.carClass) ? body.carClass : "economy";
+  if (name.length < 2 || !rules.validPhone(phone) || city.length < 2 || car.length < 2 || plate.length < 4 || licenseCard.length < 4) {
+    return fail(res, 400, "Ism, telefon, shahar, avtomobil, davlat raqami va litsenziya kartasi ma’lumotini to‘liq kiriting.");
+  }
+  if (body.selfEmployed !== true || body.confirmLegal !== true) {
+    return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
+  }
+  try {
+    const token = crypto.randomBytes(32).toString("base64url");
+    const driver = {
+      id: crypto.randomUUID(), name, phone, city, car, plate, licenseCard, carClass,
+      selfEmployed: true, confirmLegal: true, available: false,
+      verificationStatus: "self-declared-unverified", tokenHash: hash(token),
+      rating: 5, completedRides: 0, createdAt: new Date().toISOString()
+    };
+    await mutate("drivers", rows => { rows.unshift(driver); });
+    res.status(201).json({ ok: true, driver: rules.publicDriver(driver), token, warning: "Hujjatlar avtomatik tekshirilmagan. Haydovchi ma’lumotlari hozircha o‘zi bildirgan ma’lumotlardir." });
+  } catch (_) { fail(res, 503, "Haydovchi profilini saqlab bo‘lmadi."); }
+});
+router.get("/driver/me", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti topilmadi. Qayta ro‘yxatdan o‘ting.");
+  res.json({ ok: true, driver: rules.publicDriver(driver) });
+});
+router.post("/driver/availability", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
+  const available = req.body?.available === true;
+  try {
+    await mutate("drivers", rows => {
+      const current = rows.find(item => item.id === driver.id);
+      if (!current) throw new Error("DRIVER_NOT_FOUND");
+      current.available = available;
+      current.updatedAt = new Date().toISOString();
+    });
+    res.json({ ok: true, available });
+  } catch (_) { fail(res, 503, "Holatni yangilab bo‘lmadi."); }
+});
+router.get("/driver/rides", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
+  try {
+    const rides = (await list("rides")).filter(ride =>
+      (ride.status === "searching" && ride.city.toLocaleLowerCase("uz") === driver.city.toLocaleLowerCase("uz")) ||
+      (ride.driverId === driver.id && !["completed", "cancelled"].includes(ride.status))
+    );
+    res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(safeRide) });
+  } catch (_) { fail(res, 503, "Buyurtmalarni yuklab bo‘lmadi."); }
+});
+router.post("/rides", createLimit, async (req, res) => {
+  const checked = rules.validateRide(req.body);
+  if (checked.errors.length) return fail(res, 400, checked.errors.join(" "));
+  try {
+    const token = crypto.randomBytes(32).toString("base64url");
+    const ride = {
+      id: crypto.randomUUID(), ...checked.ride, status: "searching",
+      passengerTokenHash: hash(token), driverId: null, driver: null, agreedFare: null,
+      offers: [], createdAt: new Date().toISOString()
+    };
+    await mutate("rides", rows => { rows.unshift(ride); });
+    res.status(201).json({ ok: true, ride: safeRide(ride), token });
+  } catch (_) { fail(res, 503, "Safar buyurtmasini saqlab bo‘lmadi."); }
+});
+router.get("/rides/:id", async (req, res) => {
+  const access = await rideAccess(req.params.id, tokenFrom(req));
+  if (!access) return fail(res, 404, "Safar topilmadi yoki kirish kaliti noto‘g‘ri.");
+  res.set("Cache-Control", "no-store").json({ ok: true, ride: safeRide(access.ride), role: access.role });
+});
+router.post("/rides/:id/offers", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Avval haydovchi kabinetiga kiring.");
+  const amount = Number(req.body?.amount);
+  if (!rules.validFare(amount)) return fail(res, 400, "Taklif narxi 1 000–5 000 000 so‘m oralig‘ida bo‘lsin.");
+  try {
+    let error = "";
+    await mutate("rides", rows => {
+      const ride = rows.find(item => item.id === req.params.id);
+      if (!ride) { error = "Safar topilmadi."; return; }
+      if (ride.status !== "searching" || ride.city.toLocaleLowerCase("uz") !== driver.city.toLocaleLowerCase("uz")) { error = "Bu safarga taklif yuborib bo‘lmaydi."; return; }
+      if (ride.offers.some(item => item.driverId === driver.id)) { error = "Bu safarga taklif yuborgansiz."; return; }
+      ride.offers.push({ id: crypto.randomUUID(), driverId: driver.id, amount, note: rules.clean(req.body?.note, 120), driver: rules.publicDriver(driver), createdAt: new Date().toISOString() });
+    });
+    if (error) return fail(res, 409, error);
+    res.status(201).json({ ok: true });
+  } catch (_) { fail(res, 503, "Taklif yuborilmadi."); }
+});
+router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
+  const access = await rideAccess(req.params.id, tokenFrom(req));
+  if (!access || access.role !== "passenger") return fail(res, 404, "Safar yoki yo‘lovchi kaliti topilmadi.");
+  let selected = null, error = "";
+  try {
+    await mutate("rides", rows => {
+      const ride = rows.find(item => item.id === req.params.id);
+      if (!ride || ride.status !== "searching") { error = "Safar endi taklif qabul qilmaydi."; return; }
+      const offer = ride.offers.find(item => item.id === req.params.offerId);
+      if (!offer) { error = "Taklif topilmadi."; return; }
+      ride.driverId = offer.driverId;
+      ride.driver = offer.driver;
+      ride.agreedFare = offer.amount;
+      ride.status = "accepted";
+      ride.acceptedAt = new Date().toISOString();
+      selected = ride;
+    });
+    if (error) return fail(res, 409, error);
+    await mutate("drivers", rows => {
+      const driver = rows.find(item => item.id === selected.driverId);
+      if (driver) driver.available = false;
+    });
+    res.json({ ok: true, ride: safeRide(selected) });
+  } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
+});
+router.post("/rides/:id/status", async (req, res) => {
+  const driver = await driverByToken(tokenFrom(req));
+  if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
+  const next = rules.clean(req.body?.status, 30);
+  let updated = null, error = "";
+  try {
+    await mutate("rides", rows => {
+      const ride = rows.find(item => item.id === req.params.id);
+      if (!ride || ride.driverId !== driver.id) { error = "Bu safar sizga biriktirilmagan."; return; }
+      if (!rules.canTransition(ride.status, next)) { error = "Safar holatini bu tartibda o‘zgartirib bo‘lmaydi."; return; }
+      ride.status = next;
+      ride.updatedAt = new Date().toISOString();
+      updated = ride;
+    });
+    if (error) return fail(res, 409, error);
+    if (next === "completed" || next === "cancelled") await mutate("drivers", rows => { const d = rows.find(item => item.id === driver.id); if (d) { d.available = false; if (next === "completed") d.completedRides = Number(d.completedRides || 0) + 1; } });
+    res.json({ ok: true, ride: safeRide(updated) });
+  } catch (_) { fail(res, 503, "Safar holatini yangilab bo‘lmadi."); }
+});
+router.post("/rides/:id/cancel", async (req, res) => {
+  const access = await rideAccess(req.params.id, tokenFrom(req));
+  if (!access || access.role !== "passenger") return fail(res, 404, "Safar yoki yo‘lovchi kaliti topilmadi.");
+  if (!["searching", "accepted"].includes(access.ride.status)) return fail(res, 409, "Boshlangan safarni bu oynadan bekor qilib bo‘lmaydi.");
+  try {
+    await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride) { ride.status = "cancelled"; ride.updatedAt = new Date().toISOString(); } });
+    if (access.ride.driverId) await mutate("drivers", rows => { const d = rows.find(item => item.id === access.ride.driverId); if (d) d.available = false; });
+    res.json({ ok: true });
+  } catch (_) { fail(res, 503, "Safarni bekor qilib bo‘lmadi."); }
+});
+module.exports = router;
