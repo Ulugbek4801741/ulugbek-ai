@@ -140,8 +140,8 @@ router.get("/status", async (_req, res) => {
     persistence: pool ? "postgresql" : "local-filesystem-may-reset-on-redeploy",
     dispatch: "driver-offers-and-passenger-selection",
     liveGps: "driver-browser-geolocation-5s-polling", payments: "cash-direct-to-driver",
-    driverIdentityVerification: "self-declared-only-not-independently-verified",
-    smsVerification: process.env.REQUIRE_SMS_VERIFICATION === "true" ? "required" : "optional-until-provider-activated"
+    driverIdentityVerification: "manual-private-document-review-required",
+    smsVerification: "required-for-passenger-and-driver-actions"
   });
 });
 router.get("/drivers", async (req, res) => {
