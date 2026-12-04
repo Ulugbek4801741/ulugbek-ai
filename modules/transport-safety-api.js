@@ -32,7 +32,7 @@ router.get("/status",async(_req,res)=>{
 });
 router.post("/sms/session",async(req,res)=>{
  const phone=normalizePhone(req.body?.phone),token=String(req.get("x-phone-verification")||"");
- if(!/^998\\d{9}$/.test(phone)||token.length<32)return res.status(400).json({ok:false,error:"Telefon yoki tasdiqlash sessiyasi noto‘g‘ri."});
+ if(!/^998\d{9}$/.test(phone)||token.length<32)return res.status(400).json({ok:false,error:"Telefon yoki tasdiqlash sessiyasi noto‘g‘ri."});
  try{await schema();const q=await pool.query("SELECT expires_at FROM ulugbek_phone_verifications WHERE phone=$1 AND token_hash=$2 AND expires_at>NOW() LIMIT 1",[phone,hash(token)]);if(!q.rowCount)return res.status(401).json({ok:false,verified:false,error:"Telefon tasdiqlash muddati tugagan. Qayta SMS tasdiqlang."});res.set("Cache-Control","no-store").json({ok:true,verified:true,phone,expiresAt:q.rows[0].expires_at});}
  catch(e){res.status(503).json({ok:false,error:"Telefon sessiyasini tekshirib bo‘lmadi."})}
 });
