@@ -56,8 +56,9 @@ public class BackgroundLocationService extends Service implements LocationListen
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || ACTION_STOP.equals(intent.getAction())) { stopTracking(); return START_NOT_STICKY; }
-        if (ACTION_START.equals(intent.getAction())) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) { stopTracking(true); return START_NOT_STICKY; }
+        android.content.SharedPreferences saved = getSharedPreferences("ulugbek_background_gps", MODE_PRIVATE);
+        if (intent != null && ACTION_START.equals(intent.getAction())) {
             endpointUrl = intent.getStringExtra("endpointUrl");
             bearerToken = intent.getStringExtra("bearerToken");
             cameraApiUrl = intent.getStringExtra("cameraApiUrl");
@@ -65,9 +66,15 @@ public class BackgroundLocationService extends Service implements LocationListen
             catch (JSONException ignored) { navigationSteps = new JSONArray(); nextNavigationStep = 0; }
             try { bodyFields = new JSONObject(intent.getStringExtra("bodyFields") == null ? "{}" : intent.getStringExtra("bodyFields")); }
             catch (JSONException ignored) { bodyFields = new JSONObject(); }
-            startForeground(901, notification("Haydovchi joylashuvi xavfsiz uzatilmoqda"));
-            startTracking();
+            saved.edit().putString("endpointUrl",endpointUrl).putString("bearerToken",bearerToken).putString("cameraApiUrl",cameraApiUrl).putString("bodyFields",bodyFields.toString()).putString("navigationSteps",navigationSteps.toString()).apply();
+        } else if (intent == null) {
+            endpointUrl=saved.getString("endpointUrl","");bearerToken=saved.getString("bearerToken","");cameraApiUrl=saved.getString("cameraApiUrl","");
+            try { bodyFields=new JSONObject(saved.getString("bodyFields","{}"));navigationSteps=new JSONArray(saved.getString("navigationSteps","[]")); }
+            catch(JSONException ignored){bodyFields=new JSONObject();navigationSteps=new JSONArray();}
         }
+        if (endpointUrl == null || endpointUrl.isEmpty() || bearerToken == null || bearerToken.isEmpty()) { stopTracking(false); return START_NOT_STICKY; }
+        startForeground(901, notification("Haydovchi joylashuvi xavfsiz uzatilmoqda"));
+        startTracking();
         return START_STICKY;
     }
 
@@ -93,14 +100,14 @@ public class BackgroundLocationService extends Service implements LocationListen
     private void startTracking() {
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            stopTracking(); return;
+            stopTracking(true); return;
         }
         try {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 0f, this, Looper.getMainLooper());
             running = true;
         } catch (SecurityException | IllegalArgumentException error) {
             Log.e("ULUGBEK_GPS", "Location subscription failed", error);
-            stopTracking();
+            stopTracking(true);
         }
     }
 
@@ -133,7 +140,8 @@ public class BackgroundLocationService extends Service implements LocationListen
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
             int status = connection.getResponseCode();
-            if (status < 200 || status >= 300) Log.w("ULUGBEK_GPS", "Location API returned HTTP " + status);
+            if (status == 401 || status == 403 || status == 404 || status == 409) { Log.w("ULUGBEK_GPS", "Active trip is no longer authorized; stopping GPS"); stopTracking(true); }
+            else if (status < 200 || status >= 300) Log.w("ULUGBEK_GPS", "Location API returned HTTP " + status);
             else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 NotificationManager manager = getSystemService(NotificationManager.class);
                 manager.notify(901, notification("GPS yangilandi · " + Math.round(location.getAccuracy()) + " m aniqlik"));
@@ -205,15 +213,18 @@ public class BackgroundLocationService extends Service implements LocationListen
         finally { if (connection != null) connection.disconnect(); }
     }
 
-    private void stopTracking() {
+    private void stopTracking(boolean clearSavedConfig) {
         try { if (locationManager != null) locationManager.removeUpdates(this); } catch (SecurityException ignored) {}
         running = false;
+        if (clearSavedConfig) getSharedPreferences("ulugbek_background_gps", MODE_PRIVATE).edit().clear().apply();
         stopForeground(true);
         stopSelf();
     }
 
     @Override public void onDestroy() {
-        stopTracking();
+        try { if (locationManager != null) locationManager.removeUpdates(this); } catch (SecurityException ignored) {}
+        running = false;
+        stopForeground(true);
         sender.shutdownNow();
         if (speech != null) { speech.stop(); speech.shutdown(); speech = null; }
         super.onDestroy();
