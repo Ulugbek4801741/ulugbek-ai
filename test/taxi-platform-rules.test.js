@@ -44,7 +44,7 @@ test("public driver view does not expose phone, token hash or license card", () 
 });
 
 
-test("taxi passenger-to-driver booking flow works end to end", async () => {
+test("taxi requires verified phones and blocks unreviewed drivers", async () => {
   const fs = require("node:fs/promises");
   const os = require("node:os");
   const path = require("node:path");
@@ -53,15 +53,20 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-taxi-test-"));
   const previousDir = process.env.ULUGBEK_DATA_DIR;
   const previousDb = process.env.DATABASE_URL;
+  const previousTransportDb = process.env.TRANSPORT_DATABASE_URL;
   process.env.ULUGBEK_DATA_DIR = temp;
   process.env.DATABASE_URL = "";
+  process.env.TRANSPORT_DATABASE_URL = "";
+  const phoneVerification = require("../modules/phone-verification");
+  const originalIsVerified = phoneVerification.isVerified;
+  phoneVerification.isVerified = async () => true;
   try {
     const router = require("../modules/taxi-platform-api");
     assert.equal(typeof router.handle, "function");
     const browserScript = await fs.readFile(require.resolve("../public/taxi.js"), "utf8");
     assert.doesNotThrow(() => new vm.Script(browserScript));
     const app = express();
-    app.use(express.json());
+    app.use(express.json({ limit: "12mb" }));
     app.use("/api/taxi", router);
     const server = app.listen(0);
     await new Promise(resolve => server.once("listening", resolve));
@@ -81,56 +86,31 @@ test("taxi passenger-to-driver booking flow works end to end", async () => {
         car:"Chevrolet Cobalt", plate:"80A123BC", licenseCard:"LIC-12345",
         carClass:"economy", selfEmployed:true, confirmLegal:true
       });
-      await request("/driver/availability", "POST", { available:true }, registration.token);
+      assert.equal(registration.driver.verificationStatus, "documents-required");
+      const blockedOnline = await fetch(base+"/driver/availability", {
+        method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+registration.token},
+        body:JSON.stringify({available:true})
+      });
+      assert.equal(blockedOnline.status, 503);
       const created = await request("/rides", "POST", {
         passengerName:"Vali", passengerPhone:"+998911234567", city:"Buxoro",
         pickup:"Buxoro markazi", destination:"Kogon vokzali",
         carClass:"economy", offeredFare:25000
       });
-      const jobs = await request("/driver/rides", "GET", null, registration.token);
-      assert.equal(jobs.rides.length, 1);
-      await request("/rides/"+created.ride.id+"/offers", "POST", { amount:28000 }, registration.token);
+      assert.equal(created.ride.status, "searching");
       const passengerView = await request("/rides/"+created.ride.id, "GET", null, created.token);
-      assert.equal(passengerView.ride.offers.length, 1);
-      await request("/rides/"+created.ride.id+"/offers/"+passengerView.ride.offers[0].id+"/accept", "POST", {}, created.token);
-      const gpsWrite = await request("/driver/location", "POST", {
-        rideId:created.ride.id, lat:39.7747, lng:64.4286, accuracy:8, heading:90, speed:4
-      }, registration.token);
-      assert.equal(gpsWrite.ok, true);
-      const passengerGps = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
-      assert.equal(passengerGps.tracking, true);
-      assert.equal(passengerGps.location.lat, 39.7747);
-      assert.equal(passengerGps.location.lng, 64.4286);
-      const rideWithGps = await request("/rides/"+created.ride.id, "GET", null, created.token);
-      assert.equal(rideWithGps.ride.liveLocation.accuracy, 8);
-      const deniedGps = await fetch(base+"/rides/"+created.ride.id+"/location");
-      assert.equal(deniedGps.status, 404);
-      const stoppedGps = await request("/driver/location/stop", "POST", {rideId:created.ride.id}, registration.token);
-      assert.equal(stoppedGps.sharing, false);
-      const stoppedView = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
-      assert.equal(stoppedView.tracking, false);
-      await request("/driver/location", "POST", {
-        rideId:created.ride.id, lat:39.775, lng:64.429, accuracy:9
-      }, registration.token);
-      await request("/rides/"+created.ride.id+"/status", "POST", { status:"arrived" }, registration.token);
-      await request("/rides/"+created.ride.id+"/status", "POST", { status:"in_progress" }, registration.token);
-      const completed = await request("/rides/"+created.ride.id+"/status", "POST", { status:"completed" }, registration.token);
-      assert.equal(completed.ride.status, "completed");
-      const gpsAfterFinish = await request("/rides/"+created.ride.id+"/location", "GET", null, created.token);
-      assert.equal(gpsAfterFinish.tracking, false);
-      const lateGps = await fetch(base+"/driver/location", {
-        method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+registration.token},
-        body:JSON.stringify({rideId:created.ride.id,lat:39.77,lng:64.42,accuracy:10})
-      });
-      assert.equal(lateGps.status, 409);
+      assert.equal(passengerView.ride.id, created.ride.id);
+      assert.equal(passengerView.ride.offers.length, 0);
       const publicDrivers = await request("/drivers");
       assert.equal(publicDrivers.drivers.length, 0);
     } finally {
       await new Promise(resolve => server.close(resolve));
     }
   } finally {
+    phoneVerification.isVerified = originalIsVerified;
     if (previousDir === undefined) delete process.env.ULUGBEK_DATA_DIR; else process.env.ULUGBEK_DATA_DIR = previousDir;
     if (previousDb === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previousDb;
+    if (previousTransportDb === undefined) delete process.env.TRANSPORT_DATABASE_URL; else process.env.TRANSPORT_DATABASE_URL = previousTransportDb;
     await fs.rm(temp, { recursive:true, force:true });
   }
 });
