@@ -8,7 +8,7 @@ const token=req=>String(req.get("authorization")||"").replace(/^Bearer\s+/i,"").
 const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-8",legacyHeaders:false});
 let queue=Promise.resolve();
 const transportDatabaseUrl=process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL;
-const pool=transportDatabaseUrl?new Pool({connectionString:transportDatabaseUrl,ssl:process.env.TRANSPORT_DATABASE_SSL==="require"||process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:2,idleTimeoutMillis:30000,connectionTimeoutMillis:5000}):null;
+const pool=transportDatabaseUrl?new Pool({connectionString:transportDatabaseUrl,ssl:process.env.TRANSPORT_DATABASE_SSL==="require"?{rejectUnauthorized:true}:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:2,idleTimeoutMillis:30000,connectionTimeoutMillis:5000}):null;
 const legacyPool=process.env.DATABASE_URL&&process.env.DATABASE_URL!==transportDatabaseUrl?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:1,connectionTimeoutMillis:4000}):null;
 let legacyMigration=null;
 let schemaReady=null;
