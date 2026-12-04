@@ -14,7 +14,7 @@ const file = path.join(root, "records.json");
 const transportDatabaseUrl = process.env.TRANSPORT_DATABASE_URL || process.env.DATABASE_URL;
 const pool = transportDatabaseUrl ? new Pool({
   connectionString: transportDatabaseUrl,
-  ssl: (process.env.TRANSPORT_DATABASE_SSL === "require" || process.env.DATABASE_SSL === "require") ? { rejectUnauthorized: false } : false,
+  ssl: process.env.TRANSPORT_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
   max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
 }) : null;
 let schemaReady = null;
