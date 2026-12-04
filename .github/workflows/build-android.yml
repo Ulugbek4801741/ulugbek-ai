@@ -81,6 +81,7 @@ jobs:
           node --check modules/taxi-platform-api.js
           node --check modules/logistics-platform-api.js
           node --check modules/transport-safety-api.js
+          node --check modules/transport-payments-api.js
           node --check modules/phone-verification.js
           node --check test/gemini-privacy.test.js
           node --check test-support/mock-gemini-fetch.cjs
