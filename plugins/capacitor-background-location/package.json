@@ -1,0 +1,12 @@
+{
+  "name": "@ulugbek-ai/capacitor-background-location",
+  "version": "1.0.0",
+  "description": "Native Android foreground location service for ULUGBEK taxi and logistics",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
