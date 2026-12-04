@@ -30,6 +30,12 @@ router.get("/status",async(_req,res)=>{
  let db=false;if(pool){try{await schema();await pool.query("SELECT 1");db=true}catch(_){}}
  res.set("Cache-Control","no-store").json({ok:true,databaseConnected:db,sms:{provider:"PlayMobile",configured:smsConfigured(),required:process.env.REQUIRE_SMS_VERIFICATION==="true"},payments:{click:{credentialsPresent:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_MERCHANT_ID&&process.env.CLICK_MERCHANT_USER_ID&&process.env.CLICK_SECRET_KEY),integrationReady:Boolean(pool&&process.env.CLICK_SERVICE_ID&&process.env.CLICK_SECRET_KEY)},payme:{credentialsPresent:Boolean(process.env.PAYME_KEY),integrationReady:Boolean(pool&&process.env.PAYME_KEY)},uzum:{credentialsPresent:Boolean(process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD),integrationReady:Boolean(pool&&process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)}},driverDocuments:{automaticGovernmentVerification:false,workflow:"manual-review-required-until-official-provider-contract"},sos:{stored:db,emergencyNumber:"112",dispatchIntegration:false},radar:{source:"OpenStreetMap community data",authoritative:false}});
 });
+router.post("/sms/session",async(req,res)=>{
+ const phone=normalizePhone(req.body?.phone),token=String(req.get("x-phone-verification")||"");
+ if(!/^998\\d{9}$/.test(phone)||token.length<32)return res.status(400).json({ok:false,error:"Telefon yoki tasdiqlash sessiyasi noto‘g‘ri."});
+ try{await schema();const q=await pool.query("SELECT expires_at FROM ulugbek_phone_verifications WHERE phone=$1 AND token_hash=$2 AND expires_at>NOW() LIMIT 1",[phone,hash(token)]);if(!q.rowCount)return res.status(401).json({ok:false,verified:false,error:"Telefon tasdiqlash muddati tugagan. Qayta SMS tasdiqlang."});res.set("Cache-Control","no-store").json({ok:true,verified:true,phone,expiresAt:q.rows[0].expires_at});}
+ catch(e){res.status(503).json({ok:false,error:"Telefon sessiyasini tekshirib bo‘lmadi."})}
+});
 router.post("/sms/request",requestLimit,async(req,res)=>{
  const phone=normalizePhone(req.body?.phone);
  if(!/^998\d{9}$/.test(phone))return res.status(400).json({ok:false,error:"Telefon +998 formatida bo‘lishi kerak."});
