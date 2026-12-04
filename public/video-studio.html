@@ -1,34 +1,88 @@
 <!doctype html>
 <html lang="uz">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10131b"><title>ULUGBEK AI Video Studio</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d16"><title>ULUGBEK AI — Video Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="video-studio.css">
 </head>
 <body>
-<header class="top"><a href="./" class="brand">← ULUGBEK AI</a><span>VIDEO STUDIO</span><span id="server-state" class="state">Server tekshirilmoqda…</span></header>
-<main class="layout">
-<section class="hero"><p class="eyebrow">AI FILM PRODUCTION</p><h1>G‘oyadan uzun metrajli film rejasigacha</h1><p>Film g‘oyasini kiriting. Studio uni sahnalarga ajratadi, davomiylikni hisoblaydi va loyiha xotirasida saqlaydi.</p></section>
-<section class="panel">
-<h2>Yangi film loyihasi</h2>
-<form id="project-form">
-<label>Film nomi<input name="title" maxlength="120" placeholder="Masalan: Buxoro tarixi"></label>
-<label>Film g‘oyasi / ssenariy<textarea name="story" maxlength="12000" rows="5" required placeholder="Filmda nima sodir bo‘lishini batafsil yozing…"></textarea></label>
-<div class="fields">
-<label>Davomiyligi<select name="durationMinutes"><option value="1">1 daqiqa — sinov</option><option value="10">10 daqiqa</option><option value="30">30 daqiqa</option><option value="60" selected>60 daqiqa</option><option value="120">120 daqiqa</option></select></label>
-<label>Janr<select name="genre"><option>Drama</option><option>Tarixiy</option><option>Sarguzasht</option><option>Fantastika</option><option>Hujjatli film</option><option>Multfilm</option><option>Reklama</option><option>Serial</option></select></label>
-<label>Til<select name="language"><option>O‘zbek</option><option>English</option><option>Русский</option></select></label>
-<label>Vizual uslub<input name="visualStyle" value="Kinematografik realizm" maxlength="100"></label>
+<div class="app-shell">
+<aside class="rail">
+<a class="brand-mark" href="./" aria-label="ULUGBEK AI bosh sahifa">U</a>
+<nav class="rail-nav" aria-label="Studio navigatsiyasi">
+<a href="./" title="Bosh sahifa">⌂</a><a class="active" href="./video-studio.html" title="Video Studio">▣</a><a href="./social.html" title="Hamjamiyat">◎</a>
+</nav>
+<div class="rail-bottom"><span class="rail-dot"></span><a href="./" title="ULUGBEK AI">↗</a></div>
+</aside>
+<main class="workspace">
+<header class="topbar">
+<div class="crumb"><a href="./">ULUGBEK AI</a><span>/</span><strong>Video Studio</strong></div>
+<div class="top-actions"><span id="server-state" class="status-pill"><i></i> Tekshirilmoqda</span><button id="new-project" class="btn btn-primary btn-small">＋ Yangi loyiha</button></div>
+</header>
+<section class="studio-head">
+<div><div class="eyebrow"><span class="eyebrow-line"></span> AI FILM WORKSPACE</div><h1>G‘oyangizni <em>harakatga</em> keltiring.</h1><p>Chat orqali rejissyor bilan ishlang yoki kadrlarni qo‘lda boshqaring.</p></div>
+<div class="head-badge"><span class="spark">✦</span><span><b>Creative Studio</b><small>Chat · Storyboard · Timeline</small></span></div>
+</section>
+<div class="studio-grid">
+<section class="main-column">
+<div class="tabs" role="tablist" aria-label="Video yaratish rejimi">
+<button class="tab active" data-tab="chat" role="tab" aria-selected="true">✦ AI rejissyor</button>
+<button class="tab" data-tab="manual" role="tab" aria-selected="false">▤ Qo‘lda yaratish</button>
+<button class="tab" data-tab="projects" role="tab" aria-selected="false">▧ Loyihalar</button>
 </div>
-<button id="create" type="submit">Film rejasini yaratish</button><p id="notice" role="status"></p>
+<section id="tab-chat" class="tab-panel active">
+<div class="section-title"><div><span class="kicker">01 / CONVERSATION</span><h2>AI rejissyor bilan suhbat</h2><p>G‘oyangizni oddiy tilda tushuntiring. Agent ssenariy va sahnalar rejasini tayyorlaydi.</p></div><span class="round-icon">✦</span></div>
+<div id="chat-messages" class="chat-messages" aria-live="polite"><div class="assistant-message"><span class="avatar">U</span><div class="bubble"><b>Salom! Men Video Studio rejissyoriman.</b><p>Qanday video yaratamiz? Masalan: “Buxoroning qadimiy ko‘chalari bo‘ylab tongda uchayotgan kamera, 30 soniya, kinematografik realizm”.</p><small>G‘oyani yozing — men uni sahnalarga ajratishga yordam beraman.</small></div></div></div>
+<form id="chat-form" class="chat-composer"><textarea id="chat-input" rows="2" maxlength="4000" placeholder="Video g‘oyangizni yozing…"></textarea><div class="composer-bottom"><span>Enter — yuborish · Shift+Enter — yangi qator</span><button class="send-btn" type="submit" id="chat-send">Yuborish <span>↑</span></button></div></form>
+<div class="quick-prompts"><button data-prompt="Buxoro tarixiy shahri haqida 30 soniyali kinematografik video ssenariysi tuz.">🏛 Tarixiy film</button><button data-prompt="Mahsulot uchun zamonaviy, dinamik 15 soniyali reklama videosi g‘oyasini ishlab chiq.">✧ Reklama</button><button data-prompt="Fantastik kelajak shahri haqida qisqa film ssenariysi yoz.">◈ Fantastika</button></div>
+<div class="action-strip"><div><b>G‘oyani storyboardga aylantiring</b><small>Har bir sahna uchun alohida prompt yaratiladi.</small></div><button id="chat-to-storyboard" class="btn btn-secondary" type="button">Storyboard yaratish →</button></div>
+</section>
+<section id="tab-manual" class="tab-panel" hidden>
+<div class="section-title"><div><span class="kicker">02 / MANUAL CONTROL</span><h2>Qo‘lda video yaratish</h2><p>Parametrlarni tanlang, sahnalarni tahrirlang va mavjud GPU generatorga yuboring.</p></div><span class="round-icon">▤</span></div>
+<form id="project-form" class="manual-form">
+<div class="form-row"><label class="field">Loyiha nomi<input name="title" maxlength="120" placeholder="Masalan: Buxoro — tarix va kelajak"></label><label class="field">Davomiyligi<select name="durationMinutes"><option value="1">1 daqiqa</option><option value="5">5 daqiqa</option><option value="10">10 daqiqa</option><option value="30">30 daqiqa</option><option value="60">60 daqiqa</option><option value="120">120 daqiqa</option></select></label></div>
+<label class="field">Ssenariy / video mazmuni<textarea name="story" rows="4" maxlength="12000" required placeholder="Videoda nima bo‘lishini batafsil yozing…"></textarea></label>
+<div class="form-row three"><label class="field">Janr<select name="genre"><option>Reklama</option><option>Drama</option><option>Tarixiy</option><option>Sarguzasht</option><option>Fantastika</option><option>Hujjatli film</option><option>Multfilm</option><option>Serial</option></select></label><label class="field">Format<select name="aspectRatio"><option value="16:9">16:9 — YouTube</option><option value="9:16">9:16 — Reels / Shorts</option><option value="1:1">1:1 — Kvadrat</option><option value="4:5">4:5 — Portret</option></select></label><label class="field">Sifat<select name="resolution"><option>480p</option><option selected>720p</option><option>1080p</option></select></label></div>
+<label class="field">Vizual uslub<input name="visualStyle" maxlength="100" value="Kinematografik realizm"></label>
+<button class="btn btn-primary" type="submit" id="create-project">✦ Ssenariy va sahnalarni yaratish</button><p id="manual-notice" class="notice" role="status"></p>
 </form>
 </section>
-<section class="panel">
-<div class="section-head"><h2>Loyihalarim</h2><button id="refresh" class="secondary" type="button">Yangilash</button></div>
-<div id="projects" class="projects"><p class="muted">Loyihalar yuklanmoqda…</p></div>
+<section id="tab-projects" class="tab-panel" hidden>
+<div class="section-title"><div><span class="kicker">03 / YOUR WORK</span><h2>Loyihalaringiz</h2><p>Oldingi video loyihalarni oching va davom ettiring.</p></div><button id="refresh-projects" class="btn btn-secondary">Yangilash ↻</button></div>
+<div id="projects-list" class="projects-list"><p class="empty-state">Loyihalar yuklanmoqda…</p></div>
 </section>
-<section class="panel" id="detail" hidden><div class="section-head"><h2 id="detail-title">Film sahnalari</h2><span id="progress" class="progress">0%</span></div><p id="detail-meta" class="muted"></p><div id="scenes" class="scenes"></div></section>
-<section class="disclaimer"><strong>Haqiqiy generatsiya holati:</strong> ushbu bosqich film ssenariysi va sahna rejasini yaratadi. MP4 video generatsiyasi uchun alohida GPU serveri, mos video modeli va ComfyUI workflow kerak. Ulanmagan generatsiya tugmasi yoki soxta tayyor video ko‘rsatilmaydi.</section>
+</section>
+<aside class="side-column">
+<section class="preview-card">
+<div class="card-head"><div><span class="kicker">LIVE CANVAS</span><h3>Video ko‘rinishi</h3></div><span id="preview-badge" class="preview-badge">PREVIEW</span></div>
+<div id="preview" class="preview-screen"><div class="preview-orbit"></div><div class="preview-center"><span class="preview-play">▶</span><b>Ijodiy g‘oya shu yerdan boshlanadi</b><small>Video yaratilgach, natija shu yerda ko‘rinadi</small></div><div class="preview-corner">ULUGBEK AI / STUDIO</div></div>
+<div class="preview-footer"><span id="preview-meta">Hozircha video yo‘q</span><a id="download-video" hidden download="ulugbek-ai-video.mp4">↓ Yuklab olish</a></div>
+</section>
+<section class="project-card" id="active-project-card">
+<div class="card-head"><div><span class="kicker">PROJECT</span><h3 id="active-title">Faol loyiha yo‘q</h3></div><span class="live-dot"></span></div>
+<div class="project-stats"><div><b id="scene-count">0</b><small>Sahnalar</small></div><div><b id="project-duration">—</b><small>Davomiylik</small></div><div><b id="project-progress">0%</b><small>Tayyor</small></div></div>
+<div class="progress-track"><span id="progress-fill"></span></div>
+<p id="project-hint" class="side-hint">Avval chatda g‘oya yozing yoki qo‘lda yangi loyiha yarating.</p>
+</section>
+<section class="models-card">
+<div class="card-head"><div><span class="kicker">RENDER ENGINE</span><h3>Generator holati</h3></div><span class="engine-icon">◉</span></div>
+<div class="engine-row"><span class="engine-mark">C</span><div><b>ComfyUI workflow</b><small id="gpu-status">GPU worker tekshirilmoqda…</small></div><span id="gpu-indicator" class="engine-state">…</span></div>
+<div class="engine-row"><span class="engine-mark ltx">L</span><div><b>LTX / Wan / boshqa modellar</b><small>Workflow serverda sozlanadi</small></div><span class="engine-state neutral">ADAPTER</span></div>
+<p class="side-hint">Model ulanmagan bo‘lsa, Studio ssenariy va storyboard tayyorlaydi; haqiqiy video tayyor deb ko‘rsatmaydi.</p>
+</section>
+</aside>
+</div>
+<section id="editor" class="editor-section" hidden>
+<div class="editor-heading"><div><span class="kicker">TIMELINE EDITOR</span><h2 id="editor-title">Sahnalar va montaj</h2><p id="editor-subtitle">Sahnani tanlang, promptni tahrirlang va GPU mavjud bo‘lsa klip yarating.</p></div><button id="close-editor" class="btn btn-secondary">Yopish ×</button></div>
+<div class="editor-layout">
+<div class="scene-list-wrap"><div class="scene-list-head"><b>Storyboard</b><span id="scene-total">0 sahna</span></div><div id="scene-list" class="scene-list"></div></div>
+<div class="scene-editor"><div class="scene-toolbar"><span id="selected-scene-label">SAHNA TANLANMAGAN</span><span id="selected-scene-time">00:00</span></div><label class="field">Sahna prompti<textarea id="scene-prompt" rows="5" maxlength="3000" placeholder="Kadr tavsifini kiriting…"></textarea></label><div class="scene-actions"><button id="save-scene" class="btn btn-secondary">O‘zgarishni saqlash</button><button id="generate-scene" class="btn btn-primary" disabled>▶ Klip yaratish</button></div><p id="scene-notice" class="notice" role="status"></p><div class="timeline-label"><b>Timeline</b><small>Har bir blok — 10 soniyali rejalashtirilgan sahna</small></div><div id="timeline" class="timeline"></div></div>
+</div>
+</section>
+<footer class="footer"><span>ULUGBEK AI · VIDEO STUDIO</span><span>Chat orqali · Qo‘lda · Oflayn montaj uchun tayyor arxitektura</span></footer>
 </main>
+</div>
 <script src="config.js"></script><script src="video-studio.js"></script>
 </body></html>
