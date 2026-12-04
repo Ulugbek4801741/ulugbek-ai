@@ -197,11 +197,11 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "https://fonts.googleapis.com"],
+      scriptSrc: ["'self'", "https://cdn.jsdelivr.net", "https://unpkg.com"],
+      styleSrc: ["'self'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net", "https://unpkg.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-      imgSrc: ["'self'", "data:", "blob:", "https://upload.wikimedia.org"],
-      connectSrc: ["'self'", ...FRONTEND_ORIGINS],
+      imgSrc: ["'self'", "data:", "blob:", "https://upload.wikimedia.org", "https://*.tile.openstreetmap.org"],
+      connectSrc: ["'self'", ...FRONTEND_ORIGINS, "https://nominatim.openstreetmap.org", "https://router.project-osrm.org", "https://overpass-api.de", "https://overpass.kumi.systems"],
       manifestSrc: ["'self'"],
       workerSrc: ["'self'"],
       frameSrc: ["'self'", "https://www.youtube-nocookie.com"],
