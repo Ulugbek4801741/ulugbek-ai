@@ -19,7 +19,7 @@
 </header>
 <main>
 <section id="taxi-account-panel" class="taxi-account-panel" aria-labelledby="taxi-account-title">
-<div><p class="eyebrow">ULUGBEK AI HISOBI</p><h2 id="taxi-account-title">Telefon raqamingizni bir marta tasdiqlang</h2><p>Yo‘lovchi va haydovchi bo‘limlarida shu tasdiqlangan raqam ishlatiladi.</p></div>
+<div><p class="eyebrow">TAKSI TELEFON TASDIQLASHI</p><h2 id="taxi-account-title">Taksi uchun telefon raqamingizni bir marta tasdiqlang</h2><p>Yo‘lovchi va haydovchi bo‘limlarida shu tasdiqlangan raqam ishlatiladi.</p></div>
 <div class="account-phone-row"><label for="taxi-account-phone">Telefon raqami</label><input id="taxi-account-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+998 90 123 45 67"><button id="taxi-account-send" type="button" class="location-btn">SMS kod yuborish</button></div>
 <div class="account-phone-row"><label for="taxi-account-code">SMS kodi</label><input id="taxi-account-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 xonali kod"><button id="taxi-account-verify" type="button" class="primary-btn">Tasdiqlash</button></div>
 <p id="taxi-account-status" class="account-status" role="status" aria-live="polite">Telefon tasdiqlanmagan.</p>
@@ -38,7 +38,7 @@
 <div class="panel-heading"><div><p class="eyebrow">YO‘LOVCHI</p><h2>Qayerga boramiz?</h2></div><span class="step-pill">01 / 03</span></div>
 <form id="ride-form" class="ride-form">
 <label>Ismingiz<input name="passengerName" maxlength="80" required placeholder="Ismingiz"></label>
-<label>ULUGBEK AI tasdiqlangan telefon<input name="passengerPhone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
+<label>Taksi tasdiqlangan telefon<input name="passengerPhone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
 <label>Shahar<input name="city" required value="Buxoro" placeholder="Buxoro, Kogon..."></label>
 <label class="route-field"><span class="pin start"></span> Qayerdan<input name="pickup" required maxlength="220" placeholder="Boshlanish manzili"></label>
 <label class="route-field"><span class="pin end"></span> Qayerga<input name="destination" required maxlength="220" placeholder="Boradigan manzil"></label>
@@ -61,7 +61,7 @@
 <p class="panel-copy">Haydovchi profilini yarating. Hujjatlar hozircha avtomatik tekshirilmaydi — ma’lumotlar o‘zingiz bildirgan ma’lumot sifatida ko‘rsatiladi.</p>
 <form id="driver-form" class="ride-form">
 <label>Ism familiya<input name="name" required maxlength="80"></label>
-<label>ULUGBEK AI tasdiqlangan telefon<input name="phone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
+<label>Taksi tasdiqlangan telefon<input name="phone" type="tel" required readonly placeholder="Avval yuqorida telefonni tasdiqlang"></label>
 <label>Shahar<input name="city" required value="Buxoro"></label>
 <label>Avtomobil (marka/model)<input name="car" required placeholder="Chevrolet Cobalt"></label>
 <label>Davlat raqami<input name="plate" required placeholder="80 A 123 BC"></label>
@@ -118,6 +118,6 @@
 <div id="taxi-toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script src="config.js" defer></script>
-<script src="taxi.js?v=verified-driver-docs2" defer></script>
+<script src="taxi.js?v=verified-driver-docs3" defer></script>
 </body>
 </html>
