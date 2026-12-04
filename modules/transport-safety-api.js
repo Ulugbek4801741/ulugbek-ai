@@ -39,6 +39,9 @@ router.post("/sms/request",requestLimit,async(req,res)=>{
   await schema();
   const code=String(crypto.randomInt(100000,1000000)),id=crypto.randomUUID(),messageId=("ulb"+crypto.randomBytes(8).toString("hex")).slice(0,20);
   const base=process.env.PLAYMOBILE_API_BASE_URL.replace(/\/+$/,"");
+  if(new URL(base).protocol!=="https:")return res.status(503).json({ok:false,error:"SMS provayderining xavfsiz HTTPS API manzili talab qilinadi."});
+  await pool.query("DELETE FROM ulugbek_phone_otps WHERE expires_at<NOW()-INTERVAL '7 days'");
+  await pool.query("DELETE FROM ulugbek_phone_verifications WHERE expires_at<NOW()");
   const response=await fetch(base+"/send",{method:"POST",headers:{"Authorization":"Basic "+Buffer.from(process.env.PLAYMOBILE_USERNAME+":"+process.env.PLAYMOBILE_PASSWORD).toString("base64"),"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify({sms:{originator:process.env.PLAYMOBILE_SENDER,ttl:"300",content:{text:"ULUGBEK AI tasdiqlash kodi: "+code+". Kodni hech kimga bermang."}},messages:[{recipient:phone,"message-id":messageId}] }),signal:AbortSignal.timeout(12000)});
   if(!response.ok){const detail=(await response.text()).slice(0,300);console.error("PlayMobile HTTP",response.status,detail);return res.status(502).json({ok:false,error:"SMS provayderi xabarni qabul qilmadi."})}
   await pool.query("INSERT INTO ulugbek_phone_otps(id,phone,code_hash,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '5 minutes')",[id,phone,otpHash(code)]);
