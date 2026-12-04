@@ -4,3 +4,35 @@
 .phone-otp{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:9px;border:1px solid #34445a;border-radius:12px}.phone-otp input{min-width:0}.phone-otp small{grid-column:1/-1;color:var(--muted);font-size:10px}.phone-otp button{font-size:11px;padding:9px}.danger{background:#a93232;color:white;border:0;border-radius:10px;padding:12px;font-weight:800}
 
 .payment-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px;border:1px solid #34445a;border-radius:12px;margin:12px 0}.payment-controls label{display:grid;gap:5px;font-size:11px}.payment-controls select{min-height:40px}.payment-controls small{grid-column:1/-1;color:var(--muted)}
+
+/* Full-screen satellite-style logistics map and draggable-sheet visual hierarchy */
+html,body{min-height:100%;overflow:hidden;background:#eef1f4;color:#20252b}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{width:100%;max-width:none;padding:0;position:relative;min-height:100dvh}
+header{position:fixed;z-index:1200;top:10px;left:12px;right:12px;height:52px;padding:0 16px;border:0;border-radius:26px;background:#fff;box-shadow:0 3px 18px #18243522}
+header a{color:#242a30;font-size:12px}header span{display:none}
+.hero{display:none}
+.map-search-overlay{position:fixed;z-index:1100;top:72px;left:12px;right:12px;pointer-events:none}
+.map-search{height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:28px;background:#fff;box-shadow:0 3px 18px #18243520;pointer-events:auto}
+.map-pin-logo{font-size:25px;color:#1ba77a}
+.map-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;font-size:15px;color:#222}
+.map-search button{border:0;background:transparent;font-size:20px}
+.map-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#68a33b;color:white;font-weight:800}
+.map-category-row{display:flex;gap:8px;overflow:auto;padding:10px 0;pointer-events:auto}
+.map-category-row>*{white-space:nowrap;padding:12px 17px;border-radius:24px;background:white;box-shadow:0 2px 12px #18243520;color:#222;text-decoration:none;font-size:13px;font-weight:700}
+#map{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:0;border:0!important;border-radius:0!important;margin:0!important}
+.shell>nav{position:fixed;z-index:1300;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:#fff;border:0;border-radius:25px;padding:7px;box-shadow:0 3px 20px #1723342b;flex-wrap:nowrap}
+.shell>nav button,.shell>nav a{border-radius:22px;padding:13px 6px;font-size:11px;color:#505761}
+.shell>nav .selected{background:#d9f4f3;color:#075b60}
+.panel{position:fixed;z-index:1250;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 76px);max-height:min(49dvh,440px);overflow:auto;margin:0;padding:18px 18px 22px;border:0;border-radius:24px 24px 0 0;background:#fff;color:#20252b;box-shadow:0 -5px 24px #1b2a3b1c}
+.panel:before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:#c7cbd0;margin:-7px auto 15px}
+.panel[hidden]{display:none}
+.panel h2,.panel h3{color:#20252b}
+.panel label{color:#555f6b}
+.panel input,.panel select{background:#f7f8fa;border-color:#dce1e7;color:#20252b}
+.note,.note *{color:#66717d}
+.primary{background:#f5cf35;color:#202020}
+.payment-controls{border-color:#e2e6eb}
+footer{display:none}
+#toast{z-index:3000}
+@media(min-width:760px){.panel{left:auto;right:18px;bottom:18px;width:min(450px,43vw);max-height:72dvh;border-radius:22px}.shell>nav{left:18px;right:auto;bottom:18px;width:min(420px,48vw)}.map-search-overlay{max-width:650px;left:22px}.shell>header{left:22px;right:22px}}
