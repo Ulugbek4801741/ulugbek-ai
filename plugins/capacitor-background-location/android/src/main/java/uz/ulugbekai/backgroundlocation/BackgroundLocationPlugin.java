@@ -48,6 +48,8 @@ public class BackgroundLocationPlugin extends Plugin {
         intent.putExtra("bearerToken", token);
         intent.putExtra("bodyFields", fields.toString());
         intent.putExtra("cameraApiUrl", cameraApiUrl);
+        Object steps = call.getData().opt("navigationSteps");
+        intent.putExtra("navigationSteps", steps == null ? "[]" : steps.toString());
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
             else getContext().startService(intent);
