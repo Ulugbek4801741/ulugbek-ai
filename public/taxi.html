@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#f3f5f7">
 <meta name="description" content="ULUGBEK AI Taksi — safar buyurtma qilish va haydovchi bo‘lib ulanish.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="taxi.css">
@@ -17,7 +17,7 @@
 </header>
 <main>
 <section class="taxi-hero">
-<div><p class="eyebrow">SHAHAR ICHIDA VA SHAHARLARARO</p><h1>Yo‘lingizni <span>oson boshlang.</span></h1><p class="hero-copy">Manzilni kiriting, narxingizni taklif qiling va haydovchi takliflarini tanlang.</p></div>
+<div><p class="eyebrow">SHAHAR ICHIDA VA SHAHARLARARO</p><h1>Yo‘lingizni <span>oson boshlang.</span></h1><p class="hero-copy">Manzilingizni belgilang, haydovchini xaritada kuzating va safarni boshqaring.</p></div>
 <div class="hero-mark" aria-hidden="true">🚕</div>
 </section>
 <div class="taxi-stats"><span><b id="driver-count">—</b><small>Faol haydovchi</small></span><span><b>UZS</b><small>Naqd hisob-kitob</small></span><span><b>24/7</b><small>Buyurtma yuborish</small></span></div>
@@ -40,7 +40,7 @@
 </div>
 <label>Safar vaqti (ixtiyoriy)<input name="scheduledAt" type="datetime-local"></label>
 <button class="location-btn" id="use-location" type="button">◎ Joriy joylashuvimni olish</button>
-<div class="map-heading"><div><b>Safar xaritasi</b><small>Xaritani bosing — olish nuqtasi belgilanadi</small></div><span>OPENSTREETMAP</span></div>
+<div class="map-heading"><div><b>Xaritada olish nuqtasini belgilang</b><small>Joylashuvingizni aniqlang yoki xaritadan nuqtani tanlang</small></div><span>OPENSTREETMAP</span></div>
 <div id="taxi-map" role="application" aria-label="Safar olish manzilini tanlash xaritasi"></div>
 <input type="hidden" name="pickupLat"><input type="hidden" name="pickupLng">
 <button class="primary-btn" type="submit">Haydovchilarni chaqirish <span>→</span></button>
