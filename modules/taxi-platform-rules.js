@@ -29,7 +29,11 @@ function validateRide(input = {}) {
     destination: clean(input.destination, 220),
     carClass: ["economy", "comfort", "business", "minivan"].includes(input.carClass) ? input.carClass : "economy",
     offeredFare: Number(input.offeredFare),
-    scheduledAt: input.scheduledAt ? clean(input.scheduledAt, 40) : null
+    scheduledAt: input.scheduledAt ? clean(input.scheduledAt, 40) : null,
+    pickupLocation: input.pickupLocation && Number.isFinite(Number(input.pickupLocation.lat)) &&
+      Number.isFinite(Number(input.pickupLocation.lng)) &&
+      Math.abs(Number(input.pickupLocation.lat)) <= 90 && Math.abs(Number(input.pickupLocation.lng)) <= 180
+      ? { lat: Number(input.pickupLocation.lat), lng: Number(input.pickupLocation.lng) } : null
   };
   const errors = [];
   if (ride.passengerName.length < 2) errors.push("Yo‘lovchi ismini kiriting.");
