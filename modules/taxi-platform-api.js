@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 const rules = require("./taxi-platform-rules");
+const phoneVerification = require("./phone-verification");
 
 const router = express.Router();
 const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "taxi-platform");
@@ -123,7 +124,7 @@ router.get("/status", async (_req, res) => {
     dispatch: "driver-offers-and-passenger-selection",
     liveGps: "driver-browser-geolocation-5s-polling", payments: "cash-direct-to-driver",
     driverIdentityVerification: "self-declared-only-not-independently-verified",
-    smsVerification: "not-configured"
+    smsVerification: process.env.REQUIRE_SMS_VERIFICATION === "true" ? "required" : "optional-until-provider-activated"
   });
 });
 router.get("/drivers", async (req, res) => {
@@ -148,6 +149,7 @@ router.post("/drivers/register", createLimit, async (req, res) => {
   if (body.selfEmployed !== true || body.confirmLegal !== true) {
     return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
   }
+  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(phone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
   try {
     const existing = await list("drivers");
     if (existing.some(item => item.phone === phone || item.plate.toUpperCase() === plate)) {
@@ -197,6 +199,7 @@ router.get("/driver/rides", async (req, res) => {
 router.post("/rides", createLimit, async (req, res) => {
   const checked = rules.validateRide(req.body);
   if (checked.errors.length) return fail(res, 400, checked.errors.join(" "));
+  if (process.env.REQUIRE_SMS_VERIFICATION === "true" && !await phoneVerification.isVerified(checked.ride.passengerPhone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini SMS orqali tasdiqlang.");
   try {
     const token = crypto.randomBytes(32).toString("base64url");
     const ride = {
