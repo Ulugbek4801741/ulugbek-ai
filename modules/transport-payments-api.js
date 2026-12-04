@@ -45,6 +45,37 @@ function basicAuth(req,login,password){const header=String(req.get("authorizatio
 function paymeError(id,code,message,data){return {jsonrpc:"2.0",id:id??null,error:{code,message:{uz:message,ru:message,en:message},...(data?{data}:{})}}}
 function paymeOk(id,result){return {jsonrpc:"2.0",id:id??null,result}}
 router.get("/status",async(_req,res)=>{let db=false;if(pool){try{await schema();await pool.query("SELECT 1");db=true}catch(_){}}res.set("Cache-Control","no-store").json({ok:true,databaseConnected:db,payme:{credentialsPresent:Boolean(process.env.PAYME_KEY),callbackEnabled:Boolean(db&&process.env.PAYME_KEY)},click:{credentialsPresent:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_SECRET_KEY),callbackEnabled:Boolean(db&&process.env.CLICK_SERVICE_ID&&process.env.CLICK_SECRET_KEY)},uzum:{credentialsPresent:Boolean(process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD),callbackEnabled:Boolean(db&&process.env.UZUM_SERVICE_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)}})});
+async function authorizedOrder(service,id,token){
+ if(!token||token.length<32)return false;const tokenHash=sha(token);
+ if(service==="taxi"){const r=await pool.query("SELECT payload FROM ulugbek_taxi_records WHERE kind='rides' AND record_id=$1",[id]);if(!r.rowCount)return false;const ride=r.rows[0].payload;if(ride.passengerTokenHash===tokenHash)return true;if(ride.driverId){const d=await pool.query("SELECT payload FROM ulugbek_taxi_records WHERE kind='drivers' AND record_id=$1",[ride.driverId]);if(d.rowCount&&d.rows[0].payload.tokenHash===tokenHash)return true}return false}
+ if(service==="logistics"){const r=await pool.query("SELECT payload FROM ulugbek_logistics_records WHERE kind='orders' AND record_id=$1",[id]);return Boolean(r.rowCount&&(r.rows[0].payload.accessHash===tokenHash||r.rows[0].payload.driverHash===tokenHash))}
+ return false;
+}
+router.post("/checkout",async(req,res)=>{
+ const service=clean(req.body?.service,20),referenceId=clean(req.body?.referenceId,100),provider=clean(req.body?.provider,20).toLowerCase(),token=String(req.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ if(!pool)return res.status(503).json({ok:false,error:"Transport PostgreSQL ulanmagan."});
+ if(!["taxi","logistics"].includes(service)||!referenceId||!["click","payme","uzum"].includes(provider))return res.status(400).json({ok:false,error:"Xizmat, buyurtma ID va to‘lov provayderini kiriting."});
+ try{
+  await schema();if(!await authorizedOrder(service,referenceId,token))return res.status(403).json({ok:false,error:"Bu buyurtma uchun to‘lov yaratish huquqi yo‘q."});
+  const order=await getOrder(service,referenceId);if(!order)return res.status(409).json({ok:false,error:"Buyurtma to‘lovga tayyor emas yoki allaqachon to‘langan."});
+  const accountCode=service+":"+referenceId;
+  if(provider==="click"){
+   if(!process.env.CLICK_SERVICE_ID||!process.env.CLICK_MERCHANT_USER_ID||!process.env.CLICK_SECRET_KEY)return res.status(503).json({ok:false,error:"CLICK merchant hisob ma’lumotlari ulanmagan."});
+   const phone=String(req.body?.phone||"").replace(/[^0-9]/g,"");if(!/^998\\d{9}$/.test(phone))return res.status(400).json({ok:false,error:"CLICK hisobini yuborish uchun +998 telefon raqami kerak."});
+   const timestamp=Math.floor(Date.now()/1000).toString(),digest=crypto.createHash("sha1").update(timestamp+process.env.CLICK_SECRET_KEY).digest("hex"),base=(process.env.CLICK_API_BASE_URL||"https://api.click.uz/v2/merchant").replace(/\\/+$/,"");
+   const r=await fetch(base+"/invoice/create",{method:"POST",headers:{"Auth":process.env.CLICK_MERCHANT_USER_ID+":"+digest+":"+timestamp,"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({service_id:Number(process.env.CLICK_SERVICE_ID),amount:order.amountUZS,phone_number:phone,merchant_trans_id:accountCode}),signal:AbortSignal.timeout(12000)});
+   const data=await r.json().catch(()=>({}));if(!r.ok||Number(data.error_code)!==0||!data.invoice_id)return res.status(502).json({ok:false,error:"CLICK hisob yaratishni qabul qilmadi."});
+   return res.status(201).json({ok:true,provider:"click",invoiceId:String(data.invoice_id),amountUZS:order.amountUZS,accountCode,message:"CLICK hisob so‘rovi yuborildi. To‘lovni Click ilovasida yakunlang."});
+  }
+  if(provider==="payme"&&!process.env.PAYME_KEY)return res.status(503).json({ok:false,error:"Payme Business merchant kaliti ulanmagan."});
+  if(provider==="uzum"&&(!process.env.UZUM_SERVICE_ID||!process.env.UZUM_API_USERNAME||!process.env.UZUM_API_PASSWORD))return res.status(503).json({ok:false,error:"Uzum Merchant API hisob ma’lumotlari ulanmagan."});
+  return res.json({ok:true,provider,amountUZS:order.amountUZS,amountTiyin:order.amountUZS*100,accountCode,message:provider==="payme"?"Payme ilovasida ULUGBEK AI xizmatini tanlab, account maydoniga ushbu kodni kiriting.": "Uzum Bank ilovasida ULUGBEK AI xizmatini tanlab, account maydoniga ushbu kodni kiriting."});
+ }catch(e){console.error("Payment checkout failed:",e.message);res.status(503).json({ok:false,error:"To‘lov hisobini yaratish vaqtincha bajarilmadi."})}
+});
+router.get("/order/:service/:id",async(req,res)=>{
+ const service=clean(req.params.service,20),referenceId=clean(req.params.id,100),token=String(req.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ try{await schema();if(!await authorizedOrder(service,referenceId,token))return res.status(403).json({ok:false,error:"Buyurtma to‘lov ma’lumoti uchun ruxsat yo‘q."});const order=await getOrder(service,referenceId);const r=await pool.query("SELECT provider,status,amount_tiyin,provider_tx_id,updated_at FROM ulugbek_transport_payments WHERE service=$1 AND reference_id=$2 ORDER BY created_at DESC",[service,referenceId]);res.json({ok:true,paymentStatus:order?.order.paymentStatus||"unpaid",payments:r.rows.map(x=>({provider:x.provider,status:x.status,amountTiyin:Number(x.amount_tiyin),transactionId:x.provider_tx_id,updatedAt:x.updated_at}))})}catch(e){res.status(503).json({ok:false,error:"To‘lov holati o‘qilmadi."})}
+});
 router.post("/payme",async(req,res)=>{
  const id=req.body?.id,method=req.body?.method,params=req.body?.params||{};
  if(!pool||!process.env.PAYME_KEY)return res.status(200).json(paymeError(id,-32400,"Payme merchant integration is not configured"));
