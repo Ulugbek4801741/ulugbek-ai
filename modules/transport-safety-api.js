@@ -6,6 +6,7 @@ const {Pool}=require("pg");
 const router=express.Router();
 const pool=(process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL)?new Pool({connectionString:process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL,ssl:process.env.TRANSPORT_DATABASE_SSL==="require"||process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:3,connectionTimeoutMillis:5000}):null;
 const hash=v=>crypto.createHash("sha256").update(String(v)).digest("hex");
+const otpHash=v=>crypto.createHmac("sha256",process.env.SMS_OTP_SECRET||process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL||"ulugbek-sms-unconfigured").update(String(v)).digest("hex");
 const timingSafe=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const clean=(v,n=180)=>String(v??"").replace(/[<>\u0000-\u001f]/g," ").trim().slice(0,n);
 const normalizePhone=v=>String(v||"").replace(/[^0-9]/g,"").replace(/^0/,"998");
@@ -27,7 +28,7 @@ async function schema(){
 const smsConfigured=()=>Boolean(process.env.PLAYMOBILE_API_BASE_URL&&process.env.PLAYMOBILE_USERNAME&&process.env.PLAYMOBILE_PASSWORD&&process.env.PLAYMOBILE_SENDER);
 router.get("/status",async(_req,res)=>{
  let db=false;if(pool){try{await schema();await pool.query("SELECT 1");db=true}catch(_){}}
- res.set("Cache-Control","no-store").json({ok:true,databaseConnected:db,sms:{provider:"PlayMobile",configured:smsConfigured(),required:process.env.REQUIRE_SMS_VERIFICATION==="true"},payments:{click:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_MERCHANT_ID&&process.env.CLICK_MERCHANT_USER_ID&&process.env.CLICK_SECRET_KEY),payme:Boolean(process.env.PAYME_MERCHANT_ID&&process.env.PAYME_KEY),uzum:Boolean(process.env.UZUM_MERCHANT_ID&&process.env.UZUM_API_KEY)},driverDocuments:{automaticGovernmentVerification:false,workflow:"manual-review-required"},sos:{stored:db,emergencyNumber:"112",dispatchIntegration:false},radar:{source:"OpenStreetMap community data",authoritative:false}});
+ res.set("Cache-Control","no-store").json({ok:true,databaseConnected:db,sms:{provider:"PlayMobile",configured:smsConfigured(),required:process.env.REQUIRE_SMS_VERIFICATION==="true"},payments:{click:Boolean(process.env.CLICK_SERVICE_ID&&process.env.CLICK_MERCHANT_ID&&process.env.CLICK_MERCHANT_USER_ID&&process.env.CLICK_SECRET_KEY),payme:Boolean(process.env.PAYME_MERCHANT_ID&&process.env.PAYME_KEY),uzum:Boolean(process.env.UZUM_SERVICE_ID&&process.env.UZUM_MERCHANT_ID&&process.env.UZUM_API_USERNAME&&process.env.UZUM_API_PASSWORD)},driverDocuments:{automaticGovernmentVerification:Boolean(process.env.DRIVER_VERIFICATION_API_URL&&process.env.DRIVER_VERIFICATION_API_TOKEN),workflow:"manual-review-required-until-official-provider-contract"},sos:{stored:db,emergencyNumber:"112",dispatchIntegration:false},radar:{source:"OpenStreetMap community data",authoritative:false}});
 });
 router.post("/sms/request",requestLimit,async(req,res)=>{
  const phone=normalizePhone(req.body?.phone);
@@ -40,7 +41,7 @@ router.post("/sms/request",requestLimit,async(req,res)=>{
   const base=process.env.PLAYMOBILE_API_BASE_URL.replace(/\/+$/,"");
   const response=await fetch(base+"/send",{method:"POST",headers:{"Authorization":"Basic "+Buffer.from(process.env.PLAYMOBILE_USERNAME+":"+process.env.PLAYMOBILE_PASSWORD).toString("base64"),"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify({sms:{originator:process.env.PLAYMOBILE_SENDER,ttl:"300",content:{text:"ULUGBEK AI tasdiqlash kodi: "+code+". Kodni hech kimga bermang."}},messages:[{recipient:phone,"message-id":messageId}] }),signal:AbortSignal.timeout(12000)});
   if(!response.ok){const detail=(await response.text()).slice(0,300);console.error("PlayMobile HTTP",response.status,detail);return res.status(502).json({ok:false,error:"SMS provayderi xabarni qabul qilmadi."})}
-  await pool.query("INSERT INTO ulugbek_phone_otps(id,phone,code_hash,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '5 minutes')",[id,phone,hash(code)]);
+  await pool.query("INSERT INTO ulugbek_phone_otps(id,phone,code_hash,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '5 minutes')",[id,phone,otpHash(code)]);
   res.status(202).json({ok:true,message:"Tasdiqlash kodi SMS orqali yuborildi.",expiresInSeconds:300});
  }catch(e){console.error("SMS request failed:",e.message);res.status(503).json({ok:false,error:"SMS yuborish vaqtincha amalga oshmadi."})}
 });
@@ -52,7 +53,7 @@ router.post("/sms/verify",requestLimit,async(req,res)=>{
   if(!q.rowCount)return res.status(400).json({ok:false,error:"Kod topilmadi yoki muddati tugagan. Yangi kod so‘rang."});
   const row=q.rows[0];if(row.attempts>=5)return res.status(429).json({ok:false,error:"Urinishlar limiti tugadi. Yangi kod so‘rang."});
   await pool.query("UPDATE ulugbek_phone_otps SET attempts=attempts+1 WHERE id=$1",[row.id]);
-  if(!timingSafe(hash(code),row.code_hash))return res.status(400).json({ok:false,error:"Tasdiqlash kodi noto‘g‘ri."});
+  if(!timingSafe(otpHash(code),row.code_hash))return res.status(400).json({ok:false,error:"Tasdiqlash kodi noto‘g‘ri."});
   const token=crypto.randomBytes(32).toString("base64url");
   await pool.query("UPDATE ulugbek_phone_otps SET verified_at=NOW() WHERE id=$1",[row.id]);
   await pool.query("INSERT INTO ulugbek_phone_verifications(phone,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '24 hours')",[phone,hash(token)]);
