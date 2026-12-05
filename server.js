@@ -1118,7 +1118,7 @@ app.post("/api/images/generate", imageRateLimit, async (req, res) => {
     return res.json(remote || { ok: true, ...nativeMediaEngine.makeImage(req.body?.prompt, req.body), provider: "native-svg" });
   } catch (error) { return res.status(error.status || 502).json({ error: error.message || "Rasm yaratib bo‘lmadi." }); }
 });
-app.get("/api/videos/status", (_req, res) => {
+app.get("/api/videos/status", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   const status = await videoGenerator.healthCheck();
   res.json({
