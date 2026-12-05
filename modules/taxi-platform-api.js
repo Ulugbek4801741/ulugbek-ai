@@ -6,8 +6,6 @@ const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 const rules = require("./taxi-platform-rules");
-const phoneVerification = require("./phone-verification");
-const smsVerificationRequired = () => process.env.TAXI_SMS_TEST_MODE !== "true";
 
 const router = express.Router();
 const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "taxi-platform");
@@ -143,7 +141,7 @@ router.get("/status", async (_req, res) => {
     dispatch: "driver-offers-and-passenger-selection",
     liveGps: "driver-browser-geolocation-5s-polling", payments: "cash-direct-to-driver",
     driverIdentityVerification: "manual-private-document-review-required",
-    smsVerification: smsVerificationRequired() ? "required" : "temporarily-disabled-test-mode"
+    smsVerification: "not-used-phone-number-removed"
   });
 });
 router.get("/drivers", async (req, res) => {
@@ -153,49 +151,28 @@ router.get("/drivers", async (req, res) => {
     res.set("Cache-Control", "no-store").json({ ok: true, drivers: drivers.map(rules.publicDriver) });
   } catch (_) { fail(res, 503, "Haydovchilar ro‘yxatini yuklab bo‘lmadi."); }
 });
-router.post("/drivers/login", createLimit, async (req, res) => {
-  const phone = rules.normalizePhone(req.body?.phone);
-  const proof = req.get("x-phone-verification");
-  if (!rules.validPhone(phone)) return fail(res, 400, "Telefon raqamini to‘g‘ri kiriting.");
-  if (!await phoneVerification.isVerified(phone, proof)) return fail(res, 403, "Avval shu telefon raqamini SMS orqali tasdiqlang.");
-  try {
-    let driver = (await list("drivers")).find(item => item.phone === phone);
-    if (!driver) return fail(res, 404, "Bu raqam bilan haydovchi profili topilmadi. Birinchi marta ro‘yxatdan o‘ting.");
-    const token = crypto.randomBytes(32).toString("base64url");
-    await mutate("drivers", rows => {
-      const current = rows.find(item => item.id === driver.id);
-      if (!current) throw new Error("DRIVER_NOT_FOUND");
-      current.tokenHashes = [...new Set([...(Array.isArray(current.tokenHashes) ? current.tokenHashes : []), current.tokenHash, hash(token)].filter(Boolean))].slice(-5);
-      current.updatedAt = new Date().toISOString();
-      driver = current;
-    });
-    res.set("Cache-Control", "no-store").json({ ok: true, driver: rules.publicDriver(driver), token, message: "Mavjud haydovchi profilingizga muvaffaqiyatli kirdingiz." });
-  } catch (_) { fail(res, 503, "Haydovchi profiliga kirib bo‘lmadi. Qayta urinib ko‘ring."); }
-});
 router.post("/drivers/register", createLimit, async (req, res) => {
   const body = req.body || {};
   const name = rules.clean(body.name, 80);
-  const phone = rules.normalizePhone(body.phone);
   const city = rules.clean(body.city, 80);
   const car = rules.clean(body.car, 100);
   const plate = rules.clean(body.plate, 20).toUpperCase();
   const licenseCard = rules.clean(body.licenseCard, 50);
   const carClass = ["economy", "comfort", "business", "minivan"].includes(body.carClass) ? body.carClass : "economy";
-  if (name.length < 2 || !rules.validPhone(phone) || city.length < 2 || car.length < 2 || plate.length < 4 || licenseCard.length < 4) {
-    return fail(res, 400, "Ism, telefon, shahar, avtomobil, davlat raqami va litsenziya kartasi ma’lumotini to‘liq kiriting.");
+  if (name.length < 2 || city.length < 2 || car.length < 2 || plate.length < 4 || licenseCard.length < 4) {
+    return fail(res, 400, "Ism, shahar, avtomobil, davlat raqami va litsenziya kartasi ma’lumotini to‘liq kiriting.");
   }
   if (body.selfEmployed !== true || body.confirmLegal !== true) {
     return fail(res, 400, "Haydovchi sifatida ulanish uchun o‘zini o‘zi band qilish va amaldagi litsenziya kartasi borligini tasdiqlash zarur.");
   }
-  if (smsVerificationRequired() && !await phoneVerification.isVerified(phone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini ULUGBEK AI SMS orqali tasdiqlang.");
   try {
     const existing = await list("drivers");
-    if (existing.some(item => item.phone === phone || item.plate.toUpperCase() === plate)) {
-      return fail(res, 409, "Bu telefon raqami yoki avtomobil davlat raqami avval ro‘yxatdan o‘tgan.");
+    if (existing.some(item => String(item.plate || "").toUpperCase() === plate)) {
+      return fail(res, 409, "Bu avtomobil davlat raqami avval ro‘yxatdan o‘tgan.");
     }
     const token = crypto.randomBytes(32).toString("base64url");
     const driver = {
-      id: crypto.randomUUID(), name, phone, city, car, plate, licenseCard, carClass,
+      id: crypto.randomUUID(), name, city, car, plate, licenseCard, carClass,
       selfEmployed: true, confirmLegal: true, available: false,
       verificationStatus: "documents-required", documentsSubmittedAt: null, tokenHash: hash(token), tokenHashes: [hash(token)],
       rating: 5, completedRides: 0, createdAt: new Date().toISOString()
@@ -278,7 +255,6 @@ router.get("/driver/rides", async (req, res) => {
 router.post("/rides", createLimit, async (req, res) => {
   const checked = rules.validateRide(req.body);
   if (checked.errors.length) return fail(res, 400, checked.errors.join(" "));
-  if (smsVerificationRequired() && !await phoneVerification.isVerified(checked.ride.passengerPhone, req.get("x-phone-verification"))) return fail(res, 403, "Telefon raqamini ULUGBEK AI SMS orqali tasdiqlang.");
   try {
     const token = crypto.randomBytes(32).toString("base64url");
     const ride = {
