@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Onlayn hamyon — ULUGBEK AI</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="wallet.css">
+</head>
+<body>
+  <main class="wallet-shell">
+    <header class="wallet-header">
+      <a class="wallet-back" href="./index.html">← ULUGBEK AI</a>
+      <span class="wallet-label">MOLIYAVIY XIZMATLAR</span>
+      <h1>Onlayn hamyon</h1>
+      <p>Kriptoaktivlar va aksiyalar bilan litsenziyalangan hamkorlar orqali ishlash.</p>
+    </header>
+
+    <section class="wallet-status-card" aria-live="polite">
+      <div class="wallet-status-heading"><span class="wallet-status-dot"></span><strong id="wallet-status-title">Hamkorlar tekshirilmoqda…</strong></div>
+      <p id="wallet-status-text">Haqiqiy pul operatsiyalari faqat hamkorning litsenziyasi va texnik ulanishi tasdiqlangandan keyin ochiladi.</p>
+    </section>
+
+    <section class="wallet-grid">
+      <article class="wallet-card">
+        <div class="wallet-icon">₿</div>
+        <h2>Kriptovalyuta</h2>
+        <p>Kriptoaktivlarni sotib olish va sotish — O‘zbekistonda tegishli litsenziyaga ega provayder orqali.</p>
+        <div class="wallet-provider-state" id="crypto-state">Hamkor ulanmagan</div>
+        <a href="https://napp.uz/oz/pages/erlsp" target="_blank" rel="noopener noreferrer">NAPP litsenziyalar reyestri ↗</a>
+      </article>
+      <article class="wallet-card">
+        <div class="wallet-icon">▥</div>
+        <h2>Aksiyalar savdosi</h2>
+        <p>Aksiya sotib olish va sotish — NAPP reyestridagi investitsiya vositachisi orqali.</p>
+        <div class="wallet-provider-state" id="stocks-state">Broker ulanmagan</div>
+        <a href="https://napp.uz/oz/pages/qimmatli-qog-ozlar-bozori-professional-ishtirokchilarining-reestri" target="_blank" rel="noopener noreferrer">Professional ishtirokchilar reyestri ↗</a>
+      </article>
+    </section>
+
+    <section class="wallet-next">
+      <h2>Haqiqiy savdoni ishga tushirish bosqichi</h2>
+      <ol>
+        <li>Litsenziyali kripto-provayder va investitsiya brokeri bilan hamkorlik shartlarini kelishish.</li>
+        <li>Hamkor API hujjatlari, sandbox va webhook imzo tekshiruvini olish.</li>
+        <li>Foydalanuvchi identifikatsiyasi (KYC), AML, rozilik va xavfsizlik jarayonlarini ulash.</li>
+        <li>Depozit, yechib olish va savdoni testdan o‘tkazib, hamkor tasdig‘idan keyin yoqish.</li>
+      </ol>
+      <p class="wallet-warning">Hozircha bu sahifa tayyorlanayotgan integratsiya holatini ko‘rsatadi. Hisob ochish, pul kiritish yoki savdo bajarilmaydi. Bu yerda demo balans yoki soxta tranzaksiya yaratilmaydi.</p>
+      <button id="wallet-refresh" type="button">Holatni qayta tekshirish</button>
+    </section>
+    <footer>ULUGBEK AI · Onlayn hamyon · <span id="wallet-updated">Server bilan aloqa kutilmoqda</span></footer>
+  </main>
+  <script src="wallet.js"></script>
+</body>
+</html>
