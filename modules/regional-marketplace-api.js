@@ -340,6 +340,26 @@ router.post("/orders", createLimit, async (req, res) => {
   } catch (_) { fail(res, 503, "Buyurtma serverga saqlanmadi."); }
 });
 
+router.get("/seller/products", async (req, res) => {
+  try {
+    const seller = await sellerByToken(tokenFrom(req));
+    if (!seller) return fail(res, 401, "Sotuvchi kabinet kaliti noto‘g‘ri yoki yo‘q.");
+    const products = await readList(files.products);
+    const own = products.filter(item => item.sellerPhone === seller.phone);
+    const safeProducts = own.map(({ imageData, ...item }) => item);
+    res.set("Cache-Control", "no-store").json({
+      ok: true,
+      seller: { name: seller.name, phone: seller.phone, verified: seller.verified === true, createdAt: seller.createdAt },
+      products: safeProducts,
+      summary: {
+        totalProducts: own.length,
+        activeProducts: own.filter(item => item.status === "active").length,
+        pausedProducts: own.filter(item => item.status !== "active").length
+      }
+    });
+  } catch (_) { fail(res, 503, "Sotuvchi mahsulotlarini o‘qib bo‘lmadi."); }
+});
+
 router.get("/seller/orders", async (req, res) => {
   try {
     const seller = await sellerByToken(tokenFrom(req));
