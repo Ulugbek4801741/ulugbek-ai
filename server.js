@@ -751,6 +751,8 @@ app.post("/api/independent/answer", independentAnswerRateLimit, async (req, res)
   }
 });
 
+app.use("/api/ai/connection", require("./modules/ai-connection-api").createAiConnectionRouter());
+
 app.get("/api/ai/status", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, agentCount: 1, agentName: "ULUGBEK Universal Agent", coordinatorArchitecture: "single-coordinator-dynamic-specialists", parallelChat: universalChatOrchestrator.status(), specialistFleet: agentFleet.status(), model: singleAgent.status(), language: languageModule.status(), emotion: emotionalIntelligence.status(), ethics: ethicalReasoning.status(), conversationPipeline: conversationOrchestrator.status(), independentLanguage: languageLearningWorker.status(), mathEngine: "native-safe-arithmetic", research: "public-read-only-with-source-checks" });
