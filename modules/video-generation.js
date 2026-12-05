@@ -109,13 +109,39 @@ function createVideoGenerator({ env = process.env, fetchImpl = globalThis.fetch,
     status() {
       let endpoint = null;
       try { endpoint = endpointFrom(env); } catch (_) {}
+      const configured = Boolean(endpoint && env.VIDEO_COMFYUI_WORKFLOW);
       return {
-        enabled: Boolean(endpoint && env.VIDEO_COMFYUI_WORKFLOW),
+        enabled: configured,
+        configured,
+        reachable: false,
         provider: endpoint ? "self-hosted-comfyui" : null,
         workflowConfigured: Boolean(env.VIDEO_COMFYUI_WORKFLOW),
         requiresApiKey: false,
         model: "administrator-selected-ComfyUI-workflow"
       };
+    },
+    async healthCheck() {
+      let endpoint;
+      try { endpoint = endpointFrom(env); } catch (error) {
+        return { ...this.status(), enabled: false, reachable: false, error: error.message };
+      }
+      if (!endpoint || !env.VIDEO_COMFYUI_WORKFLOW) {
+        return { ...this.status(), enabled: false, reachable: false, error: "ComfyUI manzili yoki workflow sozlanmagan." };
+      }
+      const headers = { Accept: "application/json" };
+      if (env.VIDEO_COMFYUI_USERNAME || env.VIDEO_COMFYUI_PASSWORD) {
+        headers.Authorization = "Basic " + Buffer.from(String(env.VIDEO_COMFYUI_USERNAME || "") + ":" + String(env.VIDEO_COMFYUI_PASSWORD || "")).toString("base64");
+      }
+      try {
+        const response = await fetchImpl(endpoint + "/system_stats", {
+          headers, redirect: "error", signal: AbortSignal.timeout(5000)
+        });
+        if (!response.ok) throw new Error("ComfyUI HTTP " + response.status);
+        await response.json();
+        return { ...this.status(), enabled: true, reachable: true, error: null };
+      } catch (error) {
+        return { ...this.status(), enabled: false, reachable: false, error: String(error.message || error).slice(0, 180) };
+      }
     },
     async generate(value) {
       const promptText = validatePrompt(value);
