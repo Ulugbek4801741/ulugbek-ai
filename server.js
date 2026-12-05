@@ -1120,24 +1120,24 @@ app.post("/api/images/generate", imageRateLimit, async (req, res) => {
 });
 app.get("/api/videos/status", (_req, res) => {
   res.set("Cache-Control", "no-store");
-  const status = videoGenerator.status();
+  const status = await videoGenerator.healthCheck();
   res.json({
     ok: true,
     videoGeneration: {
       ...status,
-      enabled: status.enabled === true,
+      enabled: status.reachable === true,
       nativeFallback: false,
-      provider: status.enabled ? status.provider : null,
-      notice: status.enabled
-        ? "Haqiqiy video generator ulangan."
-        : "Haqiqiy video generator ulanmagan. ComfyUI GPU worker va workflow sozlanishi kerak."
+      provider: status.reachable ? status.provider : null,
+      notice: status.reachable
+        ? "ComfyUI GPU worker javob bermoqda."
+        : "Haqiqiy video generator hozir mavjud emas. ComfyUI GPU worker va workflow holatini tekshiring."
     }
   });
 });
 app.post("/api/videos/generate", videoRateLimit, async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    if (videoGenerator.status().enabled) {
+    if ((await videoGenerator.healthCheck()).reachable === true) {
       const generated = await videoGenerator.generate(req.body?.prompt);
       return res.json({ ok: true, ...generated, provider: "self-hosted-comfyui" });
     }
@@ -1156,9 +1156,10 @@ const videoStudioRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false,
   message: { error: "Video Studio loyiha yaratish limiti tugadi. Keyinroq urinib ko‘ring." }
 });
-app.get("/api/video-studio/status", (_req, res) => {
+app.get("/api/video-studio/status", async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  return res.json({ ok: true, ...longVideoEngine.status(), videoProvider: videoGenerator.status() });
+  const videoProvider = await videoGenerator.healthCheck();
+  return res.json({ ok: true, ...longVideoEngine.status(), videoProvider });
 });
 app.get("/api/video-studio/projects", async (_req, res) => {
   res.set("Cache-Control", "no-store");
