@@ -72,7 +72,7 @@ function unlockSpeech(){
   }catch(_){return false;}
 }
 function splitSpeech(text,max=180){
-  const sentences=String(text||"").replace(/\\s+/g," ").trim().match(/[^.!?。！？]+[.!?。！？]?/g)||[String(text||"")];
+  const sentences=String(text||"").replace(/\s+/g," ").trim().match(/[^.!?。！？]+[.!?。！？]?/g)||[String(text||"")];
   const chunks=[];let current="";
   for(const sentence of sentences){
     const s=sentence.trim();if(!s)continue;
