@@ -29,7 +29,7 @@ const DATA_DIR=path.resolve(process.env.ULUGBEK_DATA_DIR||path.join(__dirname,".
 const MAX_CORPUS_SOURCES=1200, MAX_SENTENCES=30000, MAX_TOKENS=300000, MAX_NGRAMS=90000;
 function normalizeText(value){return String(value||"").normalize("NFC").toLocaleLowerCase().replace(/[’‘ʻʼ]/g,"'").replace(/\s+/g," ").trim();}
 function tokenize(value){return normalizeText(value).match(/[\p{L}\p{M}\p{N}]+(?:'[\p{L}\p{M}\p{N}]+)*/gu)||[];}
-function splitSentences(value){return String(value||"").replace(/\r/g,"").split(/(?<=[.!?。！？])\s+|\n+/u).map(x=>x.trim()).filter(x=>x.length>=20&&x.length<=1200);}
+function splitSentences(value){return String(value||"").replace(/\r/g,"").split(/(?<=[.!?。！？])\s+|\n+/u).map(x=>x.trim()).filter(x=>x.length>=12&&x.length<=1200);}
 function detectLanguage(value,hint){
  if(LANGUAGES.has(hint)){const d=languageModule.detectLanguage(value);return {...d,code:hint,confidence:Math.max(.7,d.confidence),source:"corpus-metadata"};}
  return languageModule.detectLanguage(value);
