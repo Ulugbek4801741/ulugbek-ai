@@ -18,7 +18,8 @@ const serviceMap=[
  {key:"courses",label:"🎓 O‘quv kurslari",detail:"Kurslar, darslar, testlar va o‘qish jarayoni",group:"Ta’lim va media"},
  {key:"social",label:"👥 Ijtimoiy tarmoq",detail:"Postlar, guruhlar va xabarlar",group:"Ta’lim va media"},
  {key:"business-create",label:"🚀 Yangi biznes yaratish",detail:"G‘oyadan biznes rejasigacha",group:"Biznes xizmatlari"},
- {key:"business-automation",label:"⚙️ Biznesni avtomatlashtirish",detail:"Takroriy ish jarayonlarini rejalash",group:"Biznes xizmatlari"}
+ {key:"business-automation",label:"⚙️ Biznesni avtomatlashtirish",detail:"Takroriy ish jarayonlarini rejalash",group:"Biznes xizmatlari"},
+ {key:"wallet",label:"👛 Onlayn hamyon",detail:"Litsenziyalangan hamkorlar orqali kripto va aksiyalar",group:"Biznes xizmatlari"}
 ];
 const makeService=item=>{const b=document.createElement("button");b.type="button";b.dataset.service=item.key;b.dataset.menuItem="true";b.innerHTML="<span class=\"service-menu-icon\">"+item.label.split(" ")[0]+"</span><span class=\"service-menu-copy\"><b>"+item.label.slice(item.label.indexOf(" ")+1)+"</b><small>"+item.detail+"</small></span>";return b};
 for(const item of serviceMap){
@@ -29,7 +30,7 @@ for(const item of serviceMap){
 }
 const classify=node=>{
  const t=(node.textContent||"").toLocaleLowerCase("uz");
- if(["store","logistics","ads","taxi","business-create","business-automation"].includes(node.dataset.service))return "Biznes xizmatlari";
+ if(["store","logistics","ads","taxi","business-create","business-automation","wallet"].includes(node.dataset.service))return "Biznes xizmatlari";
  if(node.dataset.service==="courses"||node.dataset.service==="social"||t.includes("video studio")||t.includes("virtual kompyuter")||t.includes("yuklab olish"))return "Ta’lim va media";
  if(t.includes("cyber shield"))return "Xavfsizlik";
  return "AI yordamchi va vositalar";
@@ -49,6 +50,7 @@ const serviceAction=key=>{
  if(key==="taxi"){window.location.href="./taxi.html";return true}
  if(key==="courses"){window.location.href="./courses.html";return true}
  if(key==="social"){window.location.href="./social.html";return true}
+ if(key==="wallet"){window.location.href="./wallet.html";return true}
  const hub=document.getElementById("business-menu");
  const target=hub&&hub.querySelector('[data-open="'+key+'"]');
  if(target){target.click();return true}
