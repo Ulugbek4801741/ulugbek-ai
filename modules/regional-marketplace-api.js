@@ -18,8 +18,10 @@ const files = {
 let writeQueue = Promise.resolve();
 let assistant = null;
 let adminGuard = null;
-const DATABASE_URL = String(process.env.ULUGBEK_DATABASE_URL || process.env.DATABASE_URL || "").trim();
-const DATABASE_URL_SOURCE = process.env.ULUGBEK_DATABASE_URL ? "ULUGBEK_DATABASE_URL" : process.env.DATABASE_URL ? "DATABASE_URL" : null;
+const ULUGBEK_DB_URL = String(process.env.ULUGBEK_DATABASE_URL || "").trim();
+const LEGACY_DB_URL = String(process.env.DATABASE_URL || "").trim();
+const DATABASE_URL = ULUGBEK_DB_URL || LEGACY_DB_URL;
+const DATABASE_URL_SOURCE = ULUGBEK_DB_URL ? "ULUGBEK_DATABASE_URL" : LEGACY_DB_URL ? "DATABASE_URL" : null;
 function databaseSslOptions(connectionString, env = process.env) {
   if (env.DATABASE_SSL === "disable") return false;
   if (env.DATABASE_SSL === "require") return { rejectUnauthorized: false };
