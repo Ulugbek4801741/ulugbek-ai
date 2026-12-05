@@ -19,7 +19,15 @@ function apiUrl(path){
  return base+path;
 }
 function addMessage(text, role, save=true){
-  const p=document.createElement("p"); p.className="bubble "+role; p.textContent=text; messages.append(p);
+  const p=document.createElement("div"); p.className="bubble "+role;
+  const body=document.createElement("span"); body.textContent=text; p.append(body);
+  if(role==="assistant"){
+    const read=document.createElement("button"); read.type="button"; read.className="voice-read-button";
+    read.textContent="🔊 Ovozli o‘qish"; read.setAttribute("aria-label","Javobni ovoz chiqarib o‘qish");
+    read.addEventListener("click",()=>{unlockSpeech();speak(text);});
+    p.append(read);
+  }
+  messages.append(p);
   if(save){try{const items=JSON.parse(localStorage.getItem(CHAT)||"[]");items.push({text,role});localStorage.setItem(CHAT,JSON.stringify(items.slice(-80)));}catch(_){}}
   p.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
