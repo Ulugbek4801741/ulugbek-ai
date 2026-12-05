@@ -37,6 +37,24 @@ async function requestMicPermission(){
   $("permission-status").textContent="Mikrofonga ruxsat berildi. Gapirish tugmasini bosing.";
   return true;
 }
+async function speakThroughHttp(text){
+  try{
+    const response=await fetch(apiUrl("/api/voice/generate"),{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text,language:$("lang").value}),cache:"no-store"
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.ok!==true||typeof data.text!=="string"||!data.text.trim())
+      throw new Error(data.error||("HTTP ovoz xizmati HTTP "+response.status));
+    setStatus("HTTP ovoz xizmati ulandi — telefon ovozida o‘qilmoqda");
+    speak(data.text);
+    return true;
+  }catch(error){
+    setStatus("HTTP ovoz xizmati vaqtincha ishlamadi; brauzer ovoziga o‘tildi");
+    speak(text);
+    return false;
+  }
+}
 function speak(text){
   if(!("speechSynthesis" in window)){setStatus("Brauzer ovoz chiqarishni qo‘llamaydi.");return;}
   window.speechSynthesis.cancel();
@@ -66,7 +84,7 @@ async function send(text){
   lastReply=data.reply.trim();
   addMessage(lastReply,"assistant");
   setStatus(data.mode==="native-only-error"?"Server AI xatosi":"Server javobi tayyor");
-  if(document.visibilityState!=="hidden")speak(lastReply);
+  if(document.visibilityState!=="hidden")await speakThroughHttp(lastReply);
  }catch(error){
   const message=error&&error.message?error.message:"Noma’lum ulanish xatosi";
   addMessage("Server bilan aloqa amalga oshmadi: "+message,"assistant");
