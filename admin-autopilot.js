@@ -90,16 +90,27 @@ function createAdminAutopilot({ developerAgent, learningWorker, agentRuntime, no
     try {
       const developer = developerAgent.status();
       const learning = learningWorker.status();
-      const errors = [developer.lastError, learning.lastError].filter(Boolean);
+      // GitHub authentication/rate-limit failures are external configuration
+      // problems, not a crashed worker. Keep the warning visible without
+      // quarantining unrelated read-only workers.
+      const githubDependencyWarning = developer.lastError && /^(?:GITHUB_TOKEN sozlanmagan|GitHub API HTTP (?:401|403|404))/.test(developer.lastError)
+        ? "Developer Agent GitHub ulanishi sozlanmagan yoki cheklangan: " + developer.lastError
+        : null;
+      const errors = [githubDependencyWarning ? null : developer.lastError, learning.lastError].filter(Boolean);
       if (errors.length >= 2) throw new Error("Bir nechta agentda bir vaqtda xato bor.");
-      if (state.consecutiveErrors > 0 && errors.length === 0) {
+      if (errors.length) throw new Error("Agent xatosi: " + errors.join(" | "));
+      if (githubDependencyWarning) {
+        if (state.lastError !== githubDependencyWarning) event("dependency_degraded", githubDependencyWarning);
+        state.lastError = githubDependencyWarning;
         state.consecutiveErrors = 0;
-        state.lastError = null;
-        event("health_recovered", "Agentlar holati normal.");
-      } else if (errors.length) {
-        throw new Error("Agent xatosi: " + errors.join(" | "));
+      } else {
+        if (state.consecutiveErrors > 0) {
+          state.consecutiveErrors = 0;
+          state.lastError = null;
+          event("health_recovered", "Agentlar holati normal.");
+        }
+        state.lastHealthyAt = new Date(now()).toISOString();
       }
-      state.lastHealthyAt = new Date(now()).toISOString();
     } catch (error) {
       state.consecutiveErrors += 1;
       state.lastError = String(error.message || "Noma’lum watchdog xatosi").slice(0, 300);
