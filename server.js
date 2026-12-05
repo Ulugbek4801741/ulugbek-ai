@@ -1121,15 +1121,36 @@ app.post("/api/images/generate", imageRateLimit, async (req, res) => {
 app.get("/api/videos/status", (_req, res) => {
   res.set("Cache-Control", "no-store");
   const status = videoGenerator.status();
-  res.json({ ok: true, videoGeneration: { ...status, enabled: true, nativeFallback: true, provider: status.enabled ? status.provider : "native-animated-svg" } });
+  res.json({
+    ok: true,
+    videoGeneration: {
+      ...status,
+      enabled: status.enabled === true,
+      nativeFallback: false,
+      provider: status.enabled ? status.provider : null,
+      notice: status.enabled
+        ? "Haqiqiy video generator ulangan."
+        : "Haqiqiy video generator ulanmagan. ComfyUI GPU worker va workflow sozlanishi kerak."
+    }
+  });
 });
 app.post("/api/videos/generate", videoRateLimit, async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    if (videoGenerator.status().enabled) return res.json({ ok: true, ...await videoGenerator.generate(req.body?.prompt), provider: "self-hosted-comfyui" });
+    if (videoGenerator.status().enabled) {
+      const generated = await videoGenerator.generate(req.body?.prompt);
+      return res.json({ ok: true, ...generated, provider: "self-hosted-comfyui" });
+    }
     const remote = await mediaWorkerRequest("video", { prompt: req.body?.prompt });
-    return res.json(remote || { ok: true, ...nativeMediaEngine.makeVideo(req.body?.prompt), provider: "native-animated-svg" });
-  } catch (error) { return res.status(error.status || 502).json({ error: error.message || "Video yaratib bo‘lmadi." }); }
+    if (!remote || !["video/mp4", "video/webm"].includes(remote.mimeType)) {
+      const error = new Error("Haqiqiy video generator ulanmagan. ComfyUI GPU worker va video workflow sozlang; SVG demo MP4 o‘rniga berilmaydi.");
+      error.status = 503;
+      throw error;
+    }
+    return res.json({ ok: true, ...remote, provider: remote.provider || "media-worker" });
+  } catch (error) {
+    return res.status(error.status || 502).json({ error: error.message || "Video yaratib bo‘lmadi." });
+  }
 });
 const videoStudioRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false,
