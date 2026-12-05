@@ -7,7 +7,9 @@ const marketplace = require("../modules/regional-marketplace-api");
 
 test("marketplace PostgreSQL prefers the app's configured ULUGBEK_DATABASE_URL", async () => {
   const source = await fs.readFile(path.join(__dirname, "../modules/regional-marketplace-api.js"), "utf8");
-  assert.match(source, /process\.env\.ULUGBEK_DATABASE_URL \|\| process\.env\.DATABASE_URL/);
+  assert.match(source, /const DATABASE_URL = ULUGBEK_DB_URL \|\| LEGACY_DB_URL/);
+  assert.match(source, /process\.env\.ULUGBEK_DATABASE_URL/);
+  assert.match(source, /process\.env\.DATABASE_URL/);
 });
 
 test("Neon PostgreSQL connections use TLS when sslmode is omitted", () => {
