@@ -221,7 +221,7 @@ $("use-location").addEventListener("click",async()=>{
 $("ride-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.offeredFare=Number(body.offeredFare);
- if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.passengerPhone))){toast("Avval yuqorida taksi uchun telefon raqamingizni tasdiqlang.");button.disabled=false;return;}
+ 
  if(!body.scheduledAt)delete body.scheduledAt;
  body.pickupLocation=body.pickupLat&&body.pickupLng?{lat:Number(body.pickupLat),lng:Number(body.pickupLng)}:null;
  delete body.pickupLat;delete body.pickupLng;
@@ -234,15 +234,12 @@ $("ride-form").addEventListener("submit",async e=>{
  }catch(err){toast(err.message);}finally{button.disabled=false;}
 });
 $("driver-login-button").addEventListener("click",async()=>{
- const phone=accountPhone();
- if(!phone||!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(phone))){toast("Avval yuqoridagi telefon raqamini SMS orqali tasdiqlang.");return;}
  const button=$("driver-login-button");button.disabled=true;
  try{
-  const data=await api("/drivers/login",{method:"POST",token:"",body:{phone}});
-  driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
-  const phoneField=document.querySelector('#driver-form [name="phone"]');if(phoneField)phoneField.value=phone;
-  toast(data.message||"Haydovchi profilingizga kirdingiz.");
+  if(!driverToken)throw new Error("Bu qurilmada saqlangan haydovchi sessiyasi topilmadi. Birinchi marta ro‘yxatdan o‘ting.");
   await loadDriver();
+  if(!driverId)throw new Error("Haydovchi profili ochilmadi. Qayta ro‘yxatdan o‘tish o‘rniga yordamga murojaat qiling.");
+  toast("Saqlangan haydovchi profilingiz ochildi.");
  }catch(err){toast(err.message);}
  finally{button.disabled=false;}
 });
@@ -250,7 +247,7 @@ $("driver-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button[type="submit"]');button.disabled=true;
  const body=Object.fromEntries(new FormData(form).entries());body.selfEmployed=form.elements.selfEmployed.checked;body.confirmLegal=form.elements.confirmLegal.checked;
  const files={driver_license:form.elements.driverLicenseFile.files[0],vehicle_registration:form.elements.vehicleRegistrationFile.files[0],transport_license:form.elements.transportLicenseFile.files[0]};
- if(!localStorage.getItem("ulugbek-phone-verification:"+phoneDigits(body.phone))){toast("Avval yuqorida taksi uchun telefon raqamingizni tasdiqlang.");button.disabled=false;return;}
+
  try{
   const data=await api("/drivers/register",{method:"POST",token:"",body:{name:body.name,phone:body.phone,city:body.city,car:body.car,plate:body.plate,licenseCard:body.licenseCard,carClass:body.carClass,selfEmployed:body.selfEmployed,confirmLegal:body.confirmLegal}});
   driverToken=data.token;localStorage.setItem(DRIVER_KEY,driverToken);
