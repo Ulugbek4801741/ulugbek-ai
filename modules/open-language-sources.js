@@ -74,6 +74,8 @@ async function fetchTatoeba(language, options = {}) {
   const url = new URL("https://api.tatoeba.org/v1/sentences");
   url.searchParams.set("lang", config.api);
   url.searchParams.set("q", config.query);
+  // Tatoeba API v1 requires an explicit sort for sentence searches.
+  url.searchParams.set("sort", "relevance");
   url.searchParams.set("limit", String(MAX_PER_LANGUAGE));
   url.searchParams.set("showtrans", "all");
   const response = await fetchImpl(url.href, {
