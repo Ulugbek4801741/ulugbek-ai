@@ -56,35 +56,74 @@ async function speakThroughHttp(text){
   }
 }
 let speechUnlocked=false;
+let speechQueueToken=0;
 function unlockSpeech(){
-  if(!("speechSynthesis" in window)||speechUnlocked)return;
+  if(!("speechSynthesis" in window))return false;
   try{
     const synth=window.speechSynthesis;
+    synth.getVoices();
     const primer=new SpeechSynthesisUtterance(" ");
     primer.volume=0;
-    primer.onstart=()=>{speechUnlocked=true;synth.cancel();};
-    primer.onerror=()=>{synth.cancel();};
+    primer.onend=()=>{speechUnlocked=true;};
+    primer.onerror=()=>{speechUnlocked=false;};
     synth.speak(primer);
     synth.resume();
-  }catch(_){}
+    return true;
+  }catch(_){return false;}
+}
+function splitSpeech(text,max=180){
+  const sentences=String(text||"").replace(/\\s+/g," ").trim().match(/[^.!?。！？]+[.!?。！？]?/g)||[String(text||"")];
+  const chunks=[];let current="";
+  for(const sentence of sentences){
+    const s=sentence.trim();if(!s)continue;
+    if((current+" "+s).trim().length<=max){current=(current+" "+s).trim();continue;}
+    if(current)chunks.push(current);
+    if(s.length<=max){current=s;continue;}
+    let rest=s;while(rest.length>max){let cut=rest.lastIndexOf(" ",max);if(cut<40)cut=max;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim();}current=rest;
+  }
+  if(current)chunks.push(current);
+  return chunks;
 }
 function speak(text){
-  if(!("speechSynthesis" in window)){setStatus("Bu brauzer ovoz chiqarishni qo‘llamaydi. Android sozlamalarida Google matnni nutqqa aylantirish xizmatini yoqing.");return;}
-  const synth=window.speechSynthesis;
-  synth.cancel();
-  const u=new SpeechSynthesisUtterance(String(text||"").trim());
-  const lang=$("lang").value||"uz-UZ";
-  u.lang=lang;u.rate=0.95;u.volume=1;
-  try{
-    const voices=synth.getVoices();
-    const base=lang.toLowerCase().split("-")[0];
-    const match=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+"-"));
-    if(match)u.voice=match;
-  }catch(_){}
-  u.onstart=()=>{orb.classList.add("speaking");setStatus("Ovozli javob aytilmoqda…");};
-  u.onend=()=>{orb.classList.remove("speaking");setStatus("Javob tugadi.");};
-  u.onerror=(event)=>{orb.classList.remove("speaking");setStatus("Telefon TTS ovozi ishlamadi ("+(event.error||"noma’lum xato")+"). Android: Sozlamalar → Til va kiritish → Matnni nutqqa aylantirish xizmatini tekshiring.");};
-  try{synth.resume();synth.speak(u);}catch(error){setStatus("Ovoz ijrosi boshlanmadi: "+(error.message||"TTS xatosi"));}
+  if(!("speechSynthesis" in window)){setStatus("Bu brauzer ovoz chiqarishni qo‘llamaydi. Chrome va Android matnni nutqqa aylantirish xizmatini tekshiring.");return;}
+  const synth=window.speechSynthesis, token=++speechQueueToken, lang=$("lang").value||"uz-UZ";
+  const base=lang.toLowerCase().split("-")[0], chunks=splitSpeech(text);
+  if(!chunks.length)return;
+  try{synth.cancel();}catch(_){}
+  let index=0, selectedVoice=null;
+  const chooseVoice=()=>{
+    const voices=synth.getVoices()||[];
+    return voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||
+      voices.find(v=>v.lang.toLowerCase().startsWith(base+"-"))||null;
+  };
+  const begin=()=>{
+    if(token!==speechQueueToken)return;
+    selectedVoice=chooseVoice();
+    const playNext=()=>{
+      if(token!==speechQueueToken)return;
+      if(index>=chunks.length){orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");return;}
+      const u=new SpeechSynthesisUtterance(chunks[index++]);
+      u.lang=lang;u.rate=0.92;u.volume=1;
+      if(selectedVoice)u.voice=selectedVoice;
+      u.onstart=()=>{orb.classList.add("speaking");setStatus("Ovozli javob aytilmoqda ("+index+"/"+chunks.length+")…");};
+      u.onend=()=>{if(token===speechQueueToken)playNext();};
+      u.onerror=(event)=>{
+        if(token!==speechQueueToken)return;
+        orb.classList.remove("speaking");
+        setStatus("Telefon ovoz xatosi: "+(event.error||"TTS ijrosi bajarilmadi")+". Android TTS xizmatida "+lang+" ovozi mavjudligini tekshiring.");
+      };
+      try{synth.resume();synth.speak(u);}catch(error){setStatus("Ovoz ijrosi boshlanmadi: "+(error.message||"TTS xatosi"));}
+    };
+    playNext();
+  };
+  if(!speechUnlocked)unlockSpeech();
+  if(synth.getVoices().length){begin();}
+  else{
+    let finished=false;
+    const ready=()=>{if(finished||token!==speechQueueToken)return;finished=true;synth.removeEventListener("voiceschanged",ready);begin();};
+    synth.addEventListener("voiceschanged",ready);
+    setTimeout(ready,900);
+  }
 }
 async function send(text){
  const clean=String(text||"").trim();
