@@ -128,6 +128,8 @@ async function auditOnce() {
     await agentPermissions.load();
     const permissions = agentPermissions.snapshot().capabilities;
     if (!permissions.repository_read.enabled) throw new Error("Administrator repository_read ruxsatini o‘chirgan; tekshiruv to‘xtatildi.");
+    const githubTokenConfigured = Boolean(String(process.env.GITHUB_TOKEN || process.env.DEVELOPER_AGENT_GITHUB_TOKEN || "").trim());
+    if (!githubTokenConfigured) throw new Error("GITHUB_TOKEN sozlanmagan. Render’da faqat ULUGBEK AI repo uchun Contents: Read-only va Metadata: Read-only huquqli fine-grained tokenni GITHUB_TOKEN sifatida kiriting.");
     const base = "https://api.github.com/repos/" + encodeURIComponent(OWNER) + "/" + encodeURIComponent(REPO);
     const repo = await githubJson(base, controller.signal);
     const branch = await githubJson(base + "/branches/" + encodeURIComponent(BRANCH), controller.signal);
@@ -136,7 +138,7 @@ async function auditOnce() {
     const eligible = tree.tree
       .filter(item => item.type === "blob" && isEligibleFile(item.path, item.size))
       .sort((a, b) => {
-        const rank = item => /\\.(?:js|cjs|mjs)$/i.test(item.path) ? 0 : /\\.json$/i.test(item.path) ? 1 : /\\.(?:yml|yaml)$/i.test(item.path) ? 2 : 3;
+        const rank = item => /\.(?:js|cjs|mjs)$/i.test(item.path) ? 0 : /\.json$/i.test(item.path) ? 1 : /\.(?:yml|yaml)$/i.test(item.path) ? 2 : 3;
         return rank(a) - rank(b) || a.path.localeCompare(b.path);
       });
     const startAt = eligible.length ? state.scanCursor % eligible.length : 0;
@@ -230,6 +232,7 @@ function status() {
     pendingApprovals: state.proposals.filter(item => item.status === "pending_admin_review").length,
     repository: state.repository || OWNER + "/" + REPO,
     branch: state.branch || BRANCH,
+    githubTokenConfigured: Boolean(String(process.env.GITHUB_TOKEN || process.env.DEVELOPER_AGENT_GITHUB_TOKEN || "").trim()),
     headCommit: state.headCommit || null,
     executionMode: "read-only-repository-audit",
     permissionGates: "repository_read-and-code_proposals",

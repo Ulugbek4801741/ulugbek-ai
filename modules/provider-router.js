@@ -61,8 +61,14 @@ function configuration(env = process.env) {
   if (!model) return { configured: false, provider, reason: "model-name-missing", apiKeyRequired: provider !== "openai-compatible" };
   if (provider === "openai-compatible") {
     const url = validHttpUrl(endpointFor(provider, env));
-    if (!url) return { configured: false, provider, reason: "endpoint-invalid", apiKeyRequired: false };
-    return { configured: true, provider, model, endpoint: url.toString(), apiKeyRequired: false, tokenConfigured: Boolean(token) };
+    if (!url) return { configured: false, provider, reason: "endpoint-invalid", apiKeyRequired: false, tokenConfigured: Boolean(token) };
+    const localEndpoint = ["localhost", "127.0.0.1", "::1"].includes(url.hostname.toLowerCase()) || url.hostname.toLowerCase().endsWith(".localhost");
+    const apiKeyRequired = url.hostname.toLowerCase() === "api.openai.com";
+    return {
+      configured: Boolean(model) && (!apiKeyRequired || Boolean(token)),
+      provider, model, endpoint: url.toString(), apiKeyRequired,
+      tokenConfigured: Boolean(token), localEndpoint
+    };
   }
   if (provider === "gemini") return { configured: Boolean(token), provider, model, apiKeyRequired: true, tokenConfigured: Boolean(token) };
   if (provider === "anthropic") return { configured: Boolean(token), provider, model, apiKeyRequired: true, tokenConfigured: Boolean(token) };

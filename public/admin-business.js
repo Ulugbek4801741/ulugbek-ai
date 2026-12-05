@@ -31,6 +31,8 @@
       api(base + "/overview"), api(base + "/sellers"), api(base + "/products"), api(base + "/orders"), api(base + "/requests"), api("/api/marketplace/status")
     ]);
     const c = overview.counts || {};
+    const databaseLabel = system.databaseConnected ? "PostgreSQL ishlayapti" :
+      (system.databaseConfigured ? "PostgreSQL xatosi" + (system.databaseErrorCode ? " · " + system.databaseErrorCode : "") : "JSON — vaqtinchalik");
     $("business-metrics").replaceChildren(
       metric("Mahsulotlar", c.products || 0), metric("Faol mahsulotlar", c.activeProducts || 0),
       metric("Sotuvchilar", c.sellers || 0), metric("Admin ko‘rigidan o‘tgan sotuvchilar", c.verifiedSellers || 0),
@@ -38,7 +40,7 @@
       metric("Tasdiqlangan buyurtmalar", c.confirmedOrders || 0), metric("Yakunlangan buyurtmalar", c.completedOrders || 0),
       metric("Xaridor so‘rovlari", c.requests || 0), metric("Ochiq so‘rovlar", c.openRequests || 0),
       metric("Buyurtmalar qiymati", Number(overview.orderValue || 0).toLocaleString("uz-UZ") + " so‘m"),
-      metric("Ma’lumotlar ombori", system.databaseConnected ? "PostgreSQL ishlayapti" : (system.databaseConfigured ? "PostgreSQL ulanish xatosi" : "JSON — vaqtinchalik")),
+      metric("Ma’lumotlar ombori", databaseLabel),
       metric("Xaridorga email", system.emailDelivery === "configured" ? "Ulangan" : "Ulanmagan")
     );
     const sellerBox = $("business-sellers"); sellerBox.replaceChildren();

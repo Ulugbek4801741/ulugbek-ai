@@ -15,10 +15,14 @@ function metric(label, value) {
 function showDashboard(show) { $("login-card").hidden = show; $("dashboard").hidden = !show; $("status").textContent = show ? "Himoyalangan sessiya" : "Kirish talab qilinadi"; }
 async function loadOverview() {
   const data = await request("/api/admin/overview");
+  const modelInfo = data.model && typeof data.model === "object" ? data.model : {};
+  const modelName = modelInfo.model || data.modelName || "Noma’lum model";
+  const modelProvider = modelInfo.provider || data.modelProvider || "provayder noma’lum";
+  const modelLabel = data.aiConfigured ? String(modelName) + " · " + String(modelProvider) : "Ulanmagan";
   $("cards").replaceChildren(
     metric("Server ishlash vaqti", Math.floor(data.uptimeSeconds / 60) + " daqiqa"),
     metric("Node.js", data.nodeVersion),
-    metric("AI modeli", data.aiConfigured ? data.model : "Ulanmagan"),
+    metric("AI modeli", modelLabel),
     metric("Navbatdagi vazifalar", data.queuedTasks ?? 0),
     metric("Ishlayotgan vazifalar", data.runningTasks ?? 0),
     metric("Xotira (RSS)", Math.round(data.memory.rssBytes / 1024 / 1024) + " MB")

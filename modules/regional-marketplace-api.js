@@ -18,9 +18,25 @@ const files = {
 let writeQueue = Promise.resolve();
 let assistant = null;
 let adminGuard = null;
-const pool = process.env.DATABASE_URL ? new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
+const ULUGBEK_DB_URL = String(process.env.ULUGBEK_DATABASE_URL || "").trim();
+const LEGACY_DB_URL = String(process.env.DATABASE_URL || "").trim();
+const DATABASE_URL = ULUGBEK_DB_URL || LEGACY_DB_URL;
+const DATABASE_URL_SOURCE = ULUGBEK_DB_URL ? "ULUGBEK_DATABASE_URL" : LEGACY_DB_URL ? "DATABASE_URL" : null;
+function databaseSslOptions(connectionString, env = process.env) {
+  if (env.DATABASE_SSL === "disable") return false;
+  if (env.DATABASE_SSL === "require") return { rejectUnauthorized: false };
+  try {
+    const parsed = new URL(connectionString);
+    // Respect sslmode from the connection URL. Neon URLs may omit it, but still require TLS.
+    if (parsed.searchParams.has("sslmode")) return undefined;
+    if (parsed.hostname.toLowerCase().endsWith(".neon.tech")) return { rejectUnauthorized: false };
+  } catch (_) {}
+  return undefined;
+}
+const databaseSsl = DATABASE_URL ? databaseSslOptions(DATABASE_URL) : undefined;
+const pool = DATABASE_URL ? new Pool({
+  connectionString: DATABASE_URL,
+  ...(databaseSsl === undefined ? {} : { ssl: databaseSsl }),
   max: Math.max(1, Math.min(10, Number(process.env.REGIONAL_DB_POOL_MAX) || 3)),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000
@@ -211,14 +227,18 @@ router.setAdminGuard = setAdminGuard;
 router.get("/status", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   let databaseConnected = false;
+  let databaseErrorCode = null;
   if (pool) {
-    try { await pool.query("SELECT 1"); databaseConnected = true; } catch (_) {}
+    try { await pool.query("SELECT 1"); databaseConnected = true; }
+    catch (error) { databaseErrorCode = String(error.code || "CONNECTION_FAILED").slice(0, 40); }
   }
   res.json({
     ok: true, service: "regional-marketplace", version: "0.3.0",
     storage: pool ? "postgresql-jsonb" : "server-json",
     databaseConfigured: Boolean(pool),
+    databaseUrlSource: DATABASE_URL_SOURCE,
     databaseConnected,
+    databaseErrorCode,
     persistence: pool ? "postgresql" : "local-filesystem-may-reset-on-redeploy",
     payments: "cash-or-card-on-delivery-agreement-only",
     sellerAuthentication: "private-seller-access-token",
@@ -552,3 +572,4 @@ router.post("/admin/requests/:id/status", adminOnly, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.databaseSslOptions = databaseSslOptions;
