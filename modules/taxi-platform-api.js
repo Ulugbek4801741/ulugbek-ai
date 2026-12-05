@@ -60,10 +60,19 @@ async function readDisk() {
   catch (error) { if (error.code === "ENOENT") return []; throw error; }
 }
 async function list(kind) {
-  if (!pool) return (await readDisk()).filter(item => item.kind === kind).map(item => item.payload);
-  await ensureSchema();
-  const result = await pool.query("SELECT payload FROM ulugbek_taxi_records WHERE kind=$1 ORDER BY position, record_id", [kind]);
-  return result.rows.map(row => row.payload);
+  let rows;
+  if (!pool) rows = (await readDisk()).filter(item => item.kind === kind).map(item => item.payload);
+  else {
+    await ensureSchema();
+    const result = await pool.query("SELECT payload FROM ulugbek_taxi_records WHERE kind=$1 ORDER BY position, record_id", [kind]);
+    rows = result.rows.map(row => row.payload);
+  }
+  const contactField = kind === "drivers" ? "phone" : kind === "rides" ? "passengerPhone" : null;
+  if (contactField && rows.some(item => Object.prototype.hasOwnProperty.call(item, contactField))) {
+    await mutate(kind, storedRows => { for (const item of storedRows) delete item[contactField]; });
+    for (const item of rows) delete item[contactField];
+  }
+  return rows;
 }
 function mutate(kind, fn) {
   const operation = writeQueue.then(async () => {
