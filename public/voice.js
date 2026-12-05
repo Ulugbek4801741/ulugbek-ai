@@ -68,14 +68,9 @@ let speechQueueToken=0;
 function unlockSpeech(){
   if(!("speechSynthesis" in window))return false;
   try{
-    const synth=window.speechSynthesis;
-    synth.getVoices();
-    const primer=new SpeechSynthesisUtterance(" ");
-    primer.volume=0;
-    primer.onend=()=>{speechUnlocked=true;};
-    primer.onerror=()=>{speechUnlocked=false;};
-    synth.speak(primer);
-    synth.resume();
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.resume();
+    speechUnlocked=true;
     return true;
   }catch(_){return false;}
 }
@@ -154,7 +149,7 @@ async function send(text){
   lastReply=data.reply.trim();
   addMessage(lastReply,"assistant");
   setStatus(data.mode==="native-only-error"?"Server AI xatosi":"Server javobi tayyor");
-  if(document.visibilityState!=="hidden")await speakThroughHttp(lastReply);
+  setStatus("Javob tayyor. Ovoz uchun «Ovozli o‘qish» tugmasini bosing.");
  }catch(error){
   const message=error&&error.message?error.message:"Noma’lum ulanish xatosi";
   addMessage("Server bilan aloqa amalga oshmadi: "+message,"assistant");
