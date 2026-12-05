@@ -215,6 +215,8 @@ app.use(helmet({
   }
 }));
 app.use(express.json({ limit: "12mb", strict: true, type: "application/json" }));
+const telegramAgent = require("./modules/telegram-bot").createTelegramBot({ express });
+app.use("/api/telegram", telegramAgent.router);
 // Capture only failure metadata automatically; raw chat text is not stored without explicit feedback.
 app.use("/api/chat", errorLearning.middleware(), conversationMemory.middleware());
 app.use("/api/", rateLimit({
@@ -1439,6 +1441,11 @@ app.post("/api/admin/knowledge/search", requireAdmin, async (req, res) => {
 
 app.use("/api/chat", async (req, res, next) => {
   if (process.env.ULUGBEK_REQUIRE_ACCOUNT !== "true") return next();
+  const internalSecret = String(process.env.TELEGRAM_INTERNAL_SECRET || "");
+  const suppliedInternalSecret = String(req.get("x-ulugbek-telegram-internal") || "");
+  const expectedBuffer = Buffer.from(internalSecret);
+  const suppliedBuffer = Buffer.from(suppliedInternalSecret);
+  if (internalSecret && expectedBuffer.length === suppliedBuffer.length && crypto.timingSafeEqual(expectedBuffer, suppliedBuffer)) return next();
   try {
     const header = String(req.get("Authorization") || "");
     const match = header.match(/^Bearer\s+(.+)$/i);
@@ -2022,6 +2029,7 @@ if (ENABLE_BACKGROUND_WORKERS) {
 agentRuntime.startWorker().then(() => {
   const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`ULUGBEK AI serveri ${PORT}-portda ishga tushdi.`);
+    void telegramAgent.start();
     knowledgeVaultSync.start(learningWorkerForAdmin);
     if (process.env.ULUGBEK_DATABASE_URL) {
       void knowledgeStore.status()
