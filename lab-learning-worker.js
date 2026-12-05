@@ -474,8 +474,12 @@ async function cycle() {
   if ((Array.isArray(findings) ? findings.length : findings) || openWebFindings || githubResearchFindings) {
     state.lastSuccessAt = new Date().toISOString();
     state.lastError = null;
-  } else if (wikipediaError || state.lastOpenWebError || state.lastGithubResearchError) {
-    state.lastError = [wikipediaError && "Wikipedia: " + wikipediaError, state.lastOpenWebError && "Ochiq internet: " + state.lastOpenWebError, state.lastGithubResearchError && "GitHub: " + state.lastGithubResearchError]
+  } else if (wikipediaError || (state.lastOpenWebError && !/sahifada o‘rganish uchun yetarli ochiq matn topilmadi/i.test(state.lastOpenWebError)) || state.lastGithubResearchError) {
+    // A search page with no sufficiently readable text is a normal empty result,
+    // not a worker crash. Keep it in lastOpenWebError for diagnostics only.
+    const openWebFailure = state.lastOpenWebError && !/sahifada o‘rganish uchun yetarli ochiq matn topilmadi/i.test(state.lastOpenWebError)
+      ? "Ochiq internet: " + state.lastOpenWebError : null;
+    state.lastError = [wikipediaError && "Wikipedia: " + wikipediaError, openWebFailure, state.lastGithubResearchError && "GitHub: " + state.lastGithubResearchError]
       .filter(Boolean).join(" | ").slice(0, 240);
   } else {
     // Search completed but no new readable pages were found; this is not a crash.
