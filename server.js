@@ -238,9 +238,6 @@ marketplaceRouter.setAssistant(async ({ message, senderRole, order, recentMessag
   const result = await singleAgent.answer(prompt, [], context);
   return result && result.reply ? result.reply : null;
 });
-const salesDepartmentRouter = require("./modules/sales-department-api").createSalesDepartment({ requireAdmin, dataDir: ADMIN_DATA_DIR });
-app.use("/api/sales", salesDepartmentRouter);
-
 app.use("/api/marketplace", marketplaceRouter);
 const taxiPlatformRouter = require("./modules/taxi-platform-api");
 app.use("/api/taxi", taxiPlatformRouter);
@@ -303,6 +300,9 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
+const salesDepartmentRouter = require("./modules/sales-department-api").createSalesDepartment({ requireAdmin, dataDir: ADMIN_DATA_DIR });
+app.use("/api/sales", salesDepartmentRouter);
 taxiPlatformRouter.setAdminGuard(requireAdmin);
 app.get("/api/admin/mcp-connection", requireAdmin, (_req, res) => {
   const token = createMcpAccessToken(ADMIN_SESSION_SECRET);
