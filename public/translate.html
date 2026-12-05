@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>ULUGBEK AI — Tarjimon</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="translate.css">
+<script src="config.js"></script>
+<script src="translate.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="./"><span class="brand-mark">U</span><span>ULUGBEK AI</span></a>
+<a class="plain-btn" href="./">Chatga qaytish</a>
+</header>
+<main class="translate-main">
+<section class="translate-heading">
+<p class="translate-kicker">ULUGBEK AI · TIL ASBOBI</p>
+<h1>Tarjimon</h1>
+<p>Matnni o‘zbek, rus, ingliz va boshqa tillarga tarjima qiling.</p>
+<div id="translation-status" class="translation-status" role="status">Tarjima xizmati tekshirilmoqda…</div>
+</section>
+<section class="translate-card" aria-label="Tarjima oynasi">
+<div class="language-row">
+<label>Asl til
+<select id="source-language">
+<option value="auto">Avtomatik aniqlash</option>
+<option value="uz">O‘zbekcha</option>
+<option value="ru">Русский</option>
+<option value="en">English</option>
+<option value="tr">Türkçe</option>
+<option value="ar">العربية</option>
+<option value="de">Deutsch</option>
+<option value="fr">Français</option>
+<option value="es">Español</option>
+<option value="zh">中文</option>
+<option value="hi">हिन्दी</option>
+</select></label>
+<button id="swap-languages" class="swap-button" type="button" aria-label="Tillarni almashtirish" title="Tillarni almashtirish">⇄</button>
+<label>Tarjima tili
+<select id="target-language">
+<option value="uz" selected>O‘zbekcha</option>
+<option value="ru">Русский</option>
+<option value="en">English</option>
+<option value="tr">Türkçe</option>
+<option value="ar">العربية</option>
+<option value="de">Deutsch</option>
+<option value="fr">Français</option>
+<option value="es">Español</option>
+<option value="zh">中文</option>
+<option value="hi">हिन्दी</option>
+</select></label>
+</div>
+<div class="translation-columns">
+<label class="translation-pane"><span class="pane-label">Tarjima qilinadigan matn</span>
+<textarea id="source-text" maxlength="4000" rows="7" placeholder="Matnni kiriting yoki joylang…"></textarea>
+<span class="pane-footer"><span id="character-count">0 / 4000</span><button type="button" id="clear-source" class="text-button">Tozalash</button></span>
+</label>
+<label class="translation-pane result-pane"><span class="pane-label">Tarjima natijasi</span>
+<textarea id="translated-text" rows="7" readonly placeholder="Tarjima shu yerda ko‘rinadi…"></textarea>
+<span class="pane-footer"><span id="detected-language">Manba tili: —</span><span class="result-actions"><button type="button" id="speak-result" class="text-button">🔊 O‘qish</button><button type="button" id="copy-result" class="text-button">Nusxa olish</button></span></span>
+</label>
+</div>
+<div class="translate-actions">
+<button id="translate-button" class="translate-primary" type="button">Tarjima qilish</button>
+<span id="translate-message" aria-live="polite"></span>
+</div>
+<p class="translate-note">Tarjima serverdagi model provayderi mavjud bo‘lsa ishlaydi. O‘zbek tilini oflayn tarjima qilish hozircha qo‘llab-quvvatlanmaydi.</p>
+</section>
+</main>
+</body>
+</html>
