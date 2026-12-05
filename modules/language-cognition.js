@@ -79,7 +79,7 @@ function createLanguageCognition(options={}){
   const unigram=new Map(),bigram=new Map(),trigram=new Map(),docFreq=new Map(),validation=[],trainSentences=[];
   const vocabulary=new Set();let tokenCount=0;
   sentences.slice(0,MAX_SENTENCES).forEach(sentence=>{
-   const tokens=tokenize(sentence.text).slice(0,300);if(tokens.length<3)return;tokens.forEach(t=>vocabulary.add(t));
+   const tokens=tokenize(sentence.text).slice(0,300);if(tokens.length<2)return;tokens.forEach(t=>vocabulary.add(t));
    if(sentences.length>=10&&hashIndex(sentence.text)%5===0)validation.push(tokens);else trainSentences.push(tokens);
   });
   for(const tokens of trainSentences){
