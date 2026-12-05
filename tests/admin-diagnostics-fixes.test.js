@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { fetchTatoeba } = require("../modules/open-language-sources");
-const { splitSentences } = require("../modules/language-cognition");
+const { splitSentences, createLanguageCognition } = require("../modules/language-cognition");
 const { createAdminAutopilot } = require("../admin-autopilot");
 
 test("Tatoeba API v1 search includes its required sort parameter", async () => {
@@ -65,4 +65,34 @@ test("admin overview displays the model name and provider, not an object string"
 test("short Tatoeba sentences are retained for language-pattern training", () => {
   const sentences = splitSentences("Salom, yaxshimisiz? Men yaxshiman.");
   assert.deepEqual(sentences, ["Salom, yaxshimisiz?", "Men yaxshiman."]);
+});
+
+test("two-token Tatoeba sentences contribute to the local language corpus", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-language-corpus-"));
+  const engine = createLanguageCognition({ dataDir: directory });
+  try {
+    const result = await engine.trainFromEntries([
+      {
+        source: "https://tatoeba.org/en/sentences/show/1001",
+        content: "Hello there.",
+        language: "en",
+        agent: "AutonomousLanguageCorpusAgent",
+        status: "pending-review",
+        quality: "open-language-corpus-sentence-unverified"
+      },
+      {
+        source: "https://tatoeba.org/en/sentences/show/1002",
+        content: "Salom do‘stim.",
+        language: "uz",
+        agent: "AutonomousLanguageCorpusAgent",
+        status: "pending-review",
+        quality: "open-language-corpus-sentence-unverified"
+      }
+    ]);
+    assert.equal(result.addedSources, 2);
+    assert.equal(result.sentences, 2);
+    assert.deepEqual(result.languages.sort(), ["en", "uz"]);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 });
