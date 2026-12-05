@@ -300,6 +300,9 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
+const salesDepartmentRouter = require("./modules/sales-department-api").createSalesDepartment({ requireAdmin, dataDir: ADMIN_DATA_DIR });
+app.use("/api/sales", salesDepartmentRouter);
 taxiPlatformRouter.setAdminGuard(requireAdmin);
 app.get("/api/admin/mcp-connection", requireAdmin, (_req, res) => {
   const token = createMcpAccessToken(ADMIN_SESSION_SECRET);
