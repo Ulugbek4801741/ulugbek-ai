@@ -55,13 +55,36 @@ async function speakThroughHttp(text){
     return false;
   }
 }
+let speechUnlocked=false;
+function unlockSpeech(){
+  if(!("speechSynthesis" in window)||speechUnlocked)return;
+  try{
+    const synth=window.speechSynthesis;
+    const primer=new SpeechSynthesisUtterance(" ");
+    primer.volume=0;
+    primer.onstart=()=>{speechUnlocked=true;synth.cancel();};
+    primer.onerror=()=>{synth.cancel();};
+    synth.speak(primer);
+    synth.resume();
+  }catch(_){}
+}
 function speak(text){
-  if(!("speechSynthesis" in window)){setStatus("Brauzer ovoz chiqarishni qo‘llamaydi.");return;}
-  window.speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.lang=$("lang").value;u.rate=1;
-  u.onstart=()=>orb.classList.add("speaking");u.onend=()=>orb.classList.remove("speaking");
-  u.onerror=()=>{orb.classList.remove("speaking");setStatus("Ovoz chiqarilmadi; matn javobi mavjud.");};
-  window.speechSynthesis.speak(u);
+  if(!("speechSynthesis" in window)){setStatus("Bu brauzer ovoz chiqarishni qo‘llamaydi. Android sozlamalarida Google matnni nutqqa aylantirish xizmatini yoqing.");return;}
+  const synth=window.speechSynthesis;
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(String(text||"").trim());
+  const lang=$("lang").value||"uz-UZ";
+  u.lang=lang;u.rate=0.95;u.volume=1;
+  try{
+    const voices=synth.getVoices();
+    const base=lang.toLowerCase().split("-")[0];
+    const match=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+"-"));
+    if(match)u.voice=match;
+  }catch(_){}
+  u.onstart=()=>{orb.classList.add("speaking");setStatus("Ovozli javob aytilmoqda…");};
+  u.onend=()=>{orb.classList.remove("speaking");setStatus("Javob tugadi.");};
+  u.onerror=(event)=>{orb.classList.remove("speaking");setStatus("Telefon TTS ovozi ishlamadi ("+(event.error||"noma’lum xato")+"). Android: Sozlamalar → Til va kiritish → Matnni nutqqa aylantirish xizmatini tekshiring.");};
+  try{synth.resume();synth.speak(u);}catch(error){setStatus("Ovoz ijrosi boshlanmadi: "+(error.message||"TTS xatosi"));}
 }
 async function send(text){
  const clean=String(text||"").trim();
@@ -93,7 +116,7 @@ async function send(text){
   sending=false;
  }
 }
-$("form").addEventListener("submit",e=>{e.preventDefault();send($("message").value);});
+$("form").addEventListener("submit",e=>{e.preventDefault();unlockSpeech();send($("message").value);});
 $("name").addEventListener("input",()=>{$("greeting").textContent="Salom! Men "+avatarName();saveProfile();});
 $("lang").addEventListener("change",saveProfile);
 $("profile-open").addEventListener("click",()=>{$("profile-drawer").hidden=!$("profile-drawer").hidden;});
@@ -106,6 +129,7 @@ $("image").addEventListener("change",()=>{
  $("avatar-preview").src=objectUrl;$("avatar-preview").hidden=false;$("orb").querySelector(".face").hidden=true;
 });
 $("listen").addEventListener("click",async()=>{
+ unlockSpeech();
  if(!SpeechRecognition){setStatus("Ovoz tanish bu brauzerda mavjud emas. Matn yozing yoki Chrome’da HTTPS orqali oching.");return;}
  try{await requestMicPermission();}catch(e){setStatus("Mikrofon ruxsati berilmadi. Brauzer sozlamalarini tekshiring.");return;}
  if(recognizer){try{recognizer.stop();}catch(_){}}
