@@ -5,6 +5,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { fetchTatoeba } = require("../modules/open-language-sources");
+const { splitSentences } = require("../modules/language-cognition");
 const { createAdminAutopilot } = require("../admin-autopilot");
 
 test("Tatoeba API v1 search includes its required sort parameter", async () => {
@@ -58,4 +59,10 @@ test("admin overview displays the model name and provider, not an object string"
   assert.match(source, /modelInfo\.model \|\| data\.modelName/);
   assert.match(source, /String\(modelName\).*String\(modelProvider\)/);
   assert.doesNotMatch(source, /metric\("AI modeli", data\.aiConfigured \? data\.model :/);
+});
+
+
+test("short Tatoeba sentences are retained for language-pattern training", () => {
+  const sentences = splitSentences("Salom, yaxshimisiz? Men yaxshiman.");
+  assert.deepEqual(sentences, ["Salom, yaxshimisiz?", "Men yaxshiman."]);
 });
