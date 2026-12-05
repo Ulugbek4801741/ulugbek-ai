@@ -34,8 +34,8 @@
     "@ulugbek-ai/capacitor-background-location": "file:./plugins/capacitor-background-location"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3",
-    "electron": "^37.2.6",
+    "@capacitor/cli": "^9.0.0",
+    "electron": "^45.5.0",
     "electron-builder": "^26.0.12"
   },
   "build": {
