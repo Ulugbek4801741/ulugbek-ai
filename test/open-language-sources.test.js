@@ -136,3 +136,41 @@ test("Wikipedia article path respects its robots.txt /w and /api blocks without 
  assert.equal(sources.robotsPathAllowed(policy,"/w/rest.php/v1/page/Uzbekistan/with_html"),false);
  assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Uzbekistan"),false);
 });
+
+
+test("bounded response reader cancels oversized streaming bodies without buffering them", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode("123456789")); },
+    cancel() { cancelled = true; }
+  });
+  await assert.rejects(
+    sources.readResponseTextLimited({ headers: { get: () => null }, body }, 8, "Test HTML"),
+    error => error.code === "ERR_RESPONSE_TOO_LARGE" && /8 MiB/.test(error.message)
+  );
+  assert.equal(cancelled, true);
+});
+
+test("Wikipedia sync skips an oversized article and continues with later pages", async () => {
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname === "/robots.txt") {
+      return { ok: true, status: 200, text: async () => "User-agent: *\\nAllow: /wiki/" };
+    }
+    if (parsed.pathname.endsWith("/Oʻzbekiston")) {
+      return {
+        ok: true, status: 200,
+        headers: { get: name => name.toLowerCase() === "content-length" ? String(9 * 1024 * 1024) : null },
+        body: { cancel: async () => {} }
+      };
+    }
+    return {
+      ok: true, status: 200,
+      text: async () => "<main><div class=\\"mw-parser-output\\"><p>This licensed article has enough text to be retained as a safe language corpus sample and should continue after another page was too large.</p></div></main><footer><a href=\\"https://creativecommons.org/licenses/by-sa/4.0/\\">CC BY-SA 4.0</a></footer>"
+    };
+  };
+  const rows = await sources.fetchWikipediaPages("uz", { fetchImpl, minRequestGapMs: 0 });
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(row => row.licenseUrl.includes("by-sa/4.0")));
+  assert.match(sources.status().lastWikipediaError, /skipped: exceeds 8 MiB safety limit/);
+});
