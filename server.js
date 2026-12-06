@@ -471,6 +471,8 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     independentLanguageModelTrained: languageCognition.status().modelTrained,
     independentLanguageModelType: languageCognition.status().modelType,
     languageTraining: languageLearningWorker.status(),
+    languageCorpusDatabase: languageLearningWorker.status().corpusDatabase,
+    languageCorpusAdminEndpoint: "/api/admin/language-corpus/status",
     publicResearchWorker: learningWorkerForAdmin.status(),
     languageModuleReady: languageModule.status().ready,
     emotionalIntelligenceReady: emotionalIntelligence.status().ready,
