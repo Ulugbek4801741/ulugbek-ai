@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const express = require("express");
+const { spawnSync } = require("node:child_process");
 
 let server, base, dataDir, sellerToken, buyerToken, orderId;
 const sellerPhone = "+998901234567";
@@ -27,6 +28,13 @@ test.after(async () => {
   if (dataDir) await fs.rm(dataDir, { recursive: true, force: true });
 });
 
+
+test("marketplace browser script has valid JavaScript syntax", () => {
+  const script = path.join(__dirname, "../public/regional-marketplace.js");
+  const result = spawnSync(process.execPath, ["--check", script], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("marketplace status reports seller auth and email readiness", async () => {
   const response = await fetch(base + "/status");
   const data = await response.json();
@@ -43,7 +51,8 @@ test("seller can publish a product using a private seller token", async () => {
       name: "Buxoro gilami", price: 450000, category: "Uy-ro‘zg‘or",
       region: "Buxoro viloyati", district: "Kogon tumani",
       sellerName: "Sinov sotuvchi", sellerPhone,
-      sellerAccessToken: sellerToken, description: "Qo‘lda to‘qilgan gilam"
+      sellerAccessToken: sellerToken, description: "Qo‘lda to‘qilgan gilam",
+      images: ["data:image/jpeg;base64,AA=="], colors: ["Qizil", "Ko‘k"], sizes: ["M", "L"]
     })
   });
   assert.equal(created.status, 201);
@@ -53,6 +62,9 @@ test("seller can publish a product using a private seller token", async () => {
   const result = await listing.json();
   assert.equal(result.total, 1);
   assert.equal(result.products[0].id, product.id);
+  assert.deepEqual(result.products[0].colors, ["Qizil", "Ko‘k"]);
+  assert.deepEqual(result.products[0].sizes, ["M", "L"]);
+  assert.equal(result.products[0].images.length, 1);
   globalThis.testProductId = product.id;
 });
 
@@ -76,6 +88,7 @@ test("buyer order waits for seller and receives a private conversation token", a
       productId: globalThis.testProductId, buyerName: "Sinov xaridor",
       buyerPhone: "+998901112233", buyerEmail: "buyer@example.com",
       address: "Kogon tumani, markaziy ko‘cha", quantity: 2,
+      selectedColor: "Qizil", selectedSize: "L",
       paymentMethod: "cash_on_delivery"
     })
   });
@@ -84,8 +97,50 @@ test("buyer order waits for seller and receives a private conversation token", a
   assert.equal(data.order.status, "awaiting_seller");
   assert.equal(data.order.total, 900000);
   assert.equal(typeof data.buyerAccessToken, "string");
+  const orderDetails = await fetch(base + "/seller/orders", { headers: { authorization: "Bearer " + sellerToken } });
+  const orderRecord = (await orderDetails.json()).orders[0];
+  assert.equal(orderRecord.selectedColor, "Qizil");
+  assert.equal(orderRecord.selectedSize, "L");
   buyerToken = data.buyerAccessToken;
   orderId = data.order.id;
+});
+
+
+test("buyer can open a private pre-order chat and only the buyer or seller can read it", async () => {
+  const created = await fetch(base + "/conversations", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ productId: globalThis.testProductId, buyerName: "Chat xaridor", buyerPhone: "+998901112233" })
+  });
+  const data = await created.json();
+  assert.equal(created.status, 201);
+  assert.ok(data.conversation.id);
+  const buyerHeaders = { authorization: "Bearer " + data.buyerAccessToken, "content-type": "application/json" };
+  const denied = await fetch(base + "/conversations/" + data.conversation.id + "/messages", { headers: { authorization: "Bearer " + "x".repeat(64) } });
+  assert.equal(denied.status, 403);
+  const sent = await fetch(base + "/conversations/" + data.conversation.id + "/messages", {
+    method: "POST", headers: buyerHeaders, body: JSON.stringify({ message: "Assalomu alaykum, mahsulot bormi?" })
+  });
+  assert.equal(sent.status, 201);
+  const sellerInbox = await fetch(base + "/seller/conversations", { headers: { authorization: "Bearer " + sellerToken } });
+  const inbox = await sellerInbox.json();
+  assert.equal(sellerInbox.status, 200);
+  assert.equal(inbox.conversations.length, 1);
+  const sellerRead = await fetch(base + "/conversations/" + data.conversation.id + "/messages", { headers: { authorization: "Bearer " + sellerToken } });
+  assert.equal(sellerRead.status, 200);
+  assert.ok((await sellerRead.json()).messages.some(item => item.sender === "Xaridor"));
+});
+
+test("order rejects a color or size that the seller did not list", async () => {
+  const response = await fetch(base + "/orders", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      productId: globalThis.testProductId, buyerName: "Sinov xaridor",
+      buyerPhone: "+998901112233", buyerEmail: "buyer@example.com",
+      address: "Kogon tumani, markaziy ko‘cha", quantity: 1,
+      selectedColor: "Yashil", selectedSize: "L"
+    })
+  });
+  assert.equal(response.status, 400);
 });
 
 test("only seller can confirm; email is blocked until seller approval", async () => {

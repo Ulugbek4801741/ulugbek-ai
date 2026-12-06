@@ -13,7 +13,8 @@ const files = {
   requests: path.join(root, "requests.json"),
   orders: path.join(root, "orders.json"),
   sellers: path.join(root, "sellers.json"),
-  messages: path.join(root, "messages.json")
+  messages: path.join(root, "messages.json"),
+  conversations: path.join(root, "conversations.json")
 };
 let writeQueue = Promise.resolve();
 let assistant = null;
@@ -154,6 +155,13 @@ function mutateList(file, mutate) {
 function clean(value, max = 180) {
   return String(value ?? "").replace(/[<>]/g, "").trim().slice(0, max);
 }
+function optionList(value, maxItems = 12) {
+  const source = Array.isArray(value) ? value : String(value || "").split(",");
+  return [...new Set(source.map(item => clean(item, 40)).filter(Boolean))].slice(0, maxItems);
+}
+function validImageData(value) {
+  return typeof value === "string" && value.length <= 80000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+}
 function phone(value) {
   return String(value ?? "").replace(/[^\d+]/g, "").slice(0, 20);
 }
@@ -289,14 +297,18 @@ router.post("/products", createLimit, async (req, res) => {
   const sellerName = clean(body.sellerName, 80), sellerPhone = phone(body.sellerPhone);
   const region = clean(body.region, 80), district = clean(body.district, 80), category = clean(body.category, 60);
   const imageData = typeof body.imageData === "string" ? body.imageData : "";
+  const images = Array.isArray(body.images) ? body.images : [];
+  const productImages = images.length ? images : (imageData ? [imageData] : []);
+  const colors = optionList(body.colors);
+  const sizes = optionList(body.sizes);
   const sellerAccessToken = String(body.sellerAccessToken || "");
   if (name.length < 2 || !Number.isFinite(price) || price < 0 || price > 100000000000 ||
       sellerName.length < 2 || sellerPhone.replace(/\D/g, "").length < 9 ||
       !region || !district || !category || sellerAccessToken.length < 32) {
     return fail(res, 400, "Mahsulot va sotuvchi ma’lumotlarini to‘liq kiriting. Sotuvchi kabinet kaliti ham kerak.");
   }
-  if (imageData && (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageData) || imageData.length > 80000)) {
-    return fail(res, 400, "Rasm JPG, PNG yoki WEBP bo‘lishi va 60 KB dan oshmasligi kerak.");
+  if (productImages.length > 4 || productImages.some(image => !validImageData(image))) {
+    return fail(res, 400, "Ko‘pi bilan 4 ta JPG, PNG yoki WEBP rasm yuboring. Har bir rasm 60 KB dan oshmasligi kerak.");
   }
   try {
     const existing = await readList(files.sellers);
@@ -308,7 +320,8 @@ router.post("/products", createLimit, async (req, res) => {
     }
     const product = {
       id: crypto.randomUUID(), name, price: Math.round(price), description: clean(body.description, 700),
-      category, region, district, city: clean(body.city, 80), sellerName, sellerPhone, imageData,
+      category, region, district, city: clean(body.city, 80), sellerName, sellerPhone,
+      imageData: productImages[0] || "", images: productImages, colors, sizes,
       freeDelivery: body.freeDelivery === true,
       discountPrice: Number.isFinite(Number(body.discountPrice)) && Number(body.discountPrice) > 0 && Number(body.discountPrice) < price ? Math.round(Number(body.discountPrice)) : null,
       soldCount: 0, status: "active", verified: false, createdAt: new Date().toISOString()
@@ -341,17 +354,23 @@ router.post("/orders", createLimit, async (req, res) => {
   const productId = clean(body.productId, 80), buyerName = clean(body.buyerName, 80);
   const buyerPhone = phone(body.buyerPhone), buyerEmail = clean(body.buyerEmail, 160).toLowerCase();
   const address = clean(body.address, 240), quantity = Math.max(1, Math.min(99, Number(body.quantity) || 1));
+  const selectedColor = clean(body.selectedColor, 40), selectedSize = clean(body.selectedSize, 40);
   const paymentMethod = ["cash_on_delivery", "card_on_delivery"].includes(body.paymentMethod) ? body.paymentMethod : "cash_on_delivery";
   if (!validEmail(buyerEmail)) return fail(res, 400, "Buyurtma tasdiq xatini olish uchun to‘g‘ri email kiriting.");
   try {
     const products = await readList(files.products);
     const product = products.find(item => item.id === productId && item.status === "active");
     if (!product) return fail(res, 404, "Mahsulot topilmadi yoki sotuvda emas.");
+    const availableColors = optionList(product.colors);
+    const availableSizes = optionList(product.sizes);
+    if (availableColors.length && !availableColors.includes(selectedColor)) return fail(res, 400, "Mahsulot uchun mavjud ranglardan birini tanlang.");
+    if (availableSizes.length && !availableSizes.includes(selectedSize)) return fail(res, 400, "Mahsulot uchun mavjud o‘lchamlardan birini tanlang.");
     if (buyerName.length < 2 || buyerPhone.replace(/\D/g, "").length < 9 || address.length < 5) return fail(res, 400, "Ism, telefon va yetkazish manzilini to‘liq kiriting.");
     const buyerAccessToken = crypto.randomBytes(32).toString("hex");
     const order = {
       id: crypto.randomUUID(), productId, productName: product.name, sellerPhone: product.sellerPhone,
       buyerName, buyerPhone, buyerEmail, buyerTokenHash: hash(buyerAccessToken), address, quantity,
+      selectedColor, selectedSize,
       unitPrice: product.discountPrice || product.price, total: (product.discountPrice || product.price) * quantity,
       paymentMethod, status: "awaiting_seller", emailStatus: "waiting_for_seller", createdAt: new Date().toISOString()
     };
@@ -422,13 +441,111 @@ router.post("/orders/:id/email", async (req, res) => {
   } catch (_) { return fail(res, 503, "Email yuborish holatini yangilab bo‘lmadi."); }
 });
 
+
+router.post("/conversations", createLimit, async (req, res) => {
+  const body = req.body || {};
+  const productId = clean(body.productId, 80);
+  const buyerName = clean(body.buyerName, 80);
+  const buyerPhone = phone(body.buyerPhone);
+  if (!productId || buyerName.length < 2 || buyerPhone.replace(/\D/g, "").length < 9) {
+    return fail(res, 400, "Suhbat boshlash uchun mahsulot, ism va telefon raqamini kiriting.");
+  }
+  try {
+    const product = (await readList(files.products)).find(item => item.id === productId && item.status === "active");
+    if (!product) return fail(res, 404, "Mahsulot topilmadi yoki sotuvda emas.");
+    const buyerAccessToken = crypto.randomBytes(32).toString("hex");
+    const conversation = {
+      id: crypto.randomUUID(), productId, productName: product.name,
+      sellerPhone: product.sellerPhone, buyerName, buyerPhone,
+      buyerTokenHash: hash(buyerAccessToken), status: "open",
+      createdAt: new Date().toISOString()
+    };
+    await mutateList(files.conversations, list => list.unshift(conversation));
+    return res.status(201).json({
+      ok: true,
+      conversation: { id: conversation.id, productId, productName: product.name, status: conversation.status },
+      buyerAccessToken
+    });
+  } catch (_) { return fail(res, 503, "Shaxsiy suhbatni yaratib bo‘lmadi."); }
+});
+
+async function conversationAccess(conversationId, req) {
+  const token = tokenFrom(req);
+  if (!token) return null;
+  const conversations = await readList(files.conversations);
+  const conversation = conversations.find(item => item.id === conversationId);
+  if (!conversation) return null;
+  if (sameHash(conversation.buyerTokenHash, hash(token))) return { conversation, role: "buyer" };
+  const seller = await sellerByToken(token);
+  if (seller && seller.phone === conversation.sellerPhone) return { conversation, role: "seller", seller };
+  return null;
+}
+
+router.get("/seller/conversations", async (req, res) => {
+  try {
+    const seller = await sellerByToken(tokenFrom(req));
+    if (!seller) return fail(res, 401, "Sotuvchi kabinet kaliti noto‘g‘ri yoki yo‘q.");
+    const conversations = await readList(files.conversations);
+    const result = conversations
+      .filter(item => item.sellerPhone === seller.phone)
+      .map(({ buyerTokenHash, ...item }) => item);
+    return res.set("Cache-Control", "no-store").json({ ok: true, conversations: result });
+  } catch (_) { return fail(res, 503, "Sotuvchi suhbatlarini o‘qib bo‘lmadi."); }
+});
+
+router.get("/conversations/:id/messages", async (req, res) => {
+  const access = await conversationAccess(req.params.id, req);
+  if (!access) return fail(res, 403, "Bu shaxsiy suhbatga kirish ruxsati yo‘q.");
+  const messages = await readList(files.messages);
+  return res.set("Cache-Control", "no-store").json({
+    ok: true, role: access.role,
+    conversation: { id: access.conversation.id, productName: access.conversation.productName, status: access.conversation.status },
+    messages: messages.filter(item => item.conversationId === req.params.id).slice(-80)
+  });
+});
+
+router.post("/conversations/:id/messages", async (req, res) => {
+  const access = await conversationAccess(req.params.id, req);
+  if (!access) return fail(res, 403, "Bu shaxsiy suhbatga xabar yuborish ruxsati yo‘q.");
+  const message = clean(req.body?.message, 1200);
+  if (!message) return fail(res, 400, "Xabar bo‘sh bo‘lmasligi kerak.");
+  const entry = {
+    id: crypto.randomUUID(), conversationId: req.params.id,
+    role: access.role, sender: access.role === "buyer" ? "Xaridor" : "Sotuvchi",
+    message, createdAt: new Date().toISOString()
+  };
+  try {
+    await mutateList(files.messages, list => list.push(entry));
+    let assistantReply = null;
+    if (assistant) {
+      try {
+        assistantReply = await assistant({
+          message, senderRole: access.role,
+          order: { productName: access.conversation.productName, status: "pre-order-chat", total: null, paymentMethod: null },
+          recentMessages: (await readList(files.messages)).filter(item => item.conversationId === req.params.id).slice(-12)
+        });
+      } catch (_) {}
+    }
+    let aiEntry = null;
+    if (assistantReply) {
+      aiEntry = {
+        id: crypto.randomUUID(), conversationId: req.params.id, role: "assistant",
+        sender: "ULUGBEK AI yordamchisi", message: clean(assistantReply, 1800),
+        createdAt: new Date().toISOString()
+      };
+      await mutateList(files.messages, list => list.push(aiEntry));
+    }
+    return res.status(201).json({ ok: true, message: entry, assistant: aiEntry, assistantAvailable: Boolean(assistant) });
+  } catch (_) { return fail(res, 503, "Xabar shaxsiy suhbatga saqlanmadi."); }
+});
+
 router.get("/orders/:id/messages", async (req, res) => {
   const access = await orderAccess(req.params.id, req);
   if (!access) return fail(res, 403, "Bu suhbatga kirish ruxsati yo‘q.");
   const messages = await readList(files.messages);
   res.set("Cache-Control", "no-store").json({
     ok: true, role: access.role,
-    order: { id: access.order.id, productName: access.order.productName, status: access.order.status, total: access.order.total },
+    order: { id: access.order.id, productName: access.order.productName, status: access.order.status, total: access.order.total, quantity: access.order.quantity, selectedColor: access.order.selectedColor, selectedSize: access.order.selectedSize },
     messages: messages.filter(m => m.orderId === req.params.id).slice(-80)
   });
 });
