@@ -34,7 +34,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("training/output/uzbek-continued-pretrain"))
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--max-length", type=int, default=1024)
-    parser.add_argument("--max-steps", type=int, default=-1)
+    parser.add_argument("--max-steps", type=int, default=200, help="Short bounded run for free notebook sessions")
+    parser.add_argument("--save-steps", type=int, default=50)
+    parser.add_argument("--resume-from-checkpoint", default=None, help="Checkpoint directory restored from durable Google Drive storage")
     return parser.parse_args()
 
 
@@ -97,10 +99,12 @@ def main() -> None:
         gradient_accumulation_steps=16,
         learning_rate=1e-4,
         warmup_ratio=0.03,
-        logging_steps=20,
-        eval_strategy="epoch",
-        save_strategy="epoch",
-        save_total_limit=2,
+        logging_steps=10,
+        eval_strategy="steps",
+        eval_steps=args.save_steps,
+        save_strategy="steps",
+        save_steps=args.save_steps,
+        save_total_limit=3,
         bf16=torch.cuda.is_bf16_supported(),
         fp16=not torch.cuda.is_bf16_supported(),
         gradient_checkpointing=True,
@@ -116,7 +120,7 @@ def main() -> None:
         eval_dataset=tokenized["validation"],
         data_collator=collator,
     )
-    trainer.train()
+    trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
     adapter_dir = args.output / "adapter"
     trainer.save_model(str(adapter_dir))
     tokenizer.save_pretrained(str(adapter_dir))
