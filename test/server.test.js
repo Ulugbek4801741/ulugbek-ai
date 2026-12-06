@@ -251,15 +251,19 @@ test("API smoke tests", async (t) => {
       assert.equal(status.maxAttempts, 5);
     });
 
-    await t.test("local administrator PIN creates a protected one-hour session", async () => {
+    await t.test("local administrator PIN creates a protected one-hour device-bound session", async () => {
+      const deviceStatus = await fetch(`${baseUrl}/api/admin/status`);
+      const deviceCookie = (deviceStatus.headers.get("set-cookie") || "").split(";")[0];
+      assert.match(deviceCookie, /^ulugbek_admin_device=/);
       const login = await fetch(`${baseUrl}/api/admin/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Cookie: deviceCookie },
         body: JSON.stringify({ code: "ci-test-admin-code" })
       });
       assert.equal(login.status, 200);
-      const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
-      assert.match(cookie, /^ulugbek_admin=/);
+      const sessionCookie = (login.headers.get("set-cookie") || "").split(";")[0];
+      assert.match(sessionCookie, /^ulugbek_admin=/);
+      const cookie = deviceCookie + "; " + sessionCookie;
       const overview = await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: cookie } });
       assert.equal(overview.status, 200);
       const change = await fetch(`${baseUrl}/api/admin/change-code`, {
