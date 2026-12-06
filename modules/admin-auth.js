@@ -251,7 +251,6 @@ function createAdminAuth(options = {}) {
       return { ok:false,status:locked?429:401,remainingAttempts:Math.max(0,maxAttempts-current.count),
         error:locked?"5 ta noto‘g‘ri urinishdan keyin qurilma 1 soatga bloklandi.":"Bu bosqichdagi maxfiy kod noto‘g‘ri. 1-bosqichdan qayta boshlang.",reset:true };
     }
-    current.count=0; current.lockUntil=0; attempts.set(key,current);
     if (step < 10) {
       loginProgress.set(key,{nextStep:step+1,startedAt:progress.startedAt});
       await persist();
