@@ -72,13 +72,13 @@ function makePlan(intent,terms,evidenceCount){
 }
 function createLanguageCognition(options={}){
  const dataDir=path.resolve(options.dataDir||DATA_DIR), corpusFile=path.join(dataDir,"language-cognition-corpus.json"), modelFile=path.join(dataDir,"language-cognition-model.json");
- let model=null, writeQueue=Promise.resolve();
+ let model=null, writeQueue=Promise.resolve(),persistedModelHash=null;
  async function readJson(file,fallback){try{return JSON.parse(await fs.readFile(file,"utf8"));}catch(e){if(e.code==="ENOENT")return fallback;throw e;}}
  async function atomicWrite(file,value){
   writeQueue=writeQueue.catch(()=>{}).then(async()=>{await fs.mkdir(dataDir,{recursive:true});const temp=file+".tmp";await fs.writeFile(temp,JSON.stringify(value),{mode:0o600});await fs.rename(temp,file);});
   return writeQueue;
  }
- async function initialize(){if(languageCorpusStore.isConfigured()){const saved=await languageCorpusStore.loadModel();if(saved){model=saved;return status();}}model=await readJson(modelFile,null);return status();}
+ async function initialize(){if(languageCorpusStore.isConfigured()){const saved=await languageCorpusStore.loadModel();if(saved){model=saved;persistedModelHash=crypto.createHash("sha256").update(JSON.stringify({...saved,trainedAt:null})).digest("hex");return status();}}model=await readJson(modelFile,null);return status();}
  function languageStats(sentences){
   const unigram=new Map(),bigram=new Map(),trigram=new Map(),docFreq=new Map(),validation=[],trainSentences=[];
   const vocabulary=new Set();let tokenCount=0;
@@ -146,7 +146,7 @@ function createLanguageCognition(options={}){
   model={schemaVersion:2,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,trainingSentenceCount:trainingRows.length,trainingDistribution,languages,
    safety:"Approved and crawler-candidate public text is used only for statistical language patterns; unreviewed facts are never auto-approved for factual chat answers.",neuralWeightsTrained:false};
   await atomicWrite(modelFile,model);
-  if(languageCorpusStore.isConfigured())await languageCorpusStore.saveModel(model);
+  if(languageCorpusStore.isConfigured()){const fingerprint=crypto.createHash("sha256").update(JSON.stringify({...model,trainedAt:null})).digest("hex");if(fingerprint!==persistedModelHash){await languageCorpusStore.saveModel(model);persistedModelHash=fingerprint;}}
   return{addedSources:additions.length,corpusSources:next.length,sentences:all.length,trainingSentences:trainingRows.length,trainingDistribution,languages:Object.keys(languages),modelType:model.modelType,neuralWeightsTrained:false,
    validation:Object.fromEntries(Object.entries(languages).map(([code,data])=>[code,data.validation]))};
  }
