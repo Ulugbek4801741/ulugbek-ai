@@ -113,3 +113,10 @@ test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",asy
  assert.equal(en.length,50);
  assert.equal(ru.length,30);
 });
+
+test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
+ const policy="User-agent: *\\nDisallow: /api/\\nAllow: /api/rest_v1/\\nCrawl-delay: 3\\nUser-agent: AnotherBot\\nCrawl-delay: 20";
+ assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Test"),true);
+ assert.equal(sources.robotsPathAllowed(policy,"/api/private"),false);
+ assert.equal(sources.robotsCrawlDelayMs(policy),3000);
+});
