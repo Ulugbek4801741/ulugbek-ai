@@ -1,26 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-function getAdminDeviceId() {
-  const storageKey = "ulugbek_admin_device_id";
-  try {
-    let id = localStorage.getItem(storageKey);
-    if (!/^[a-f0-9-]{36}$/i.test(id || "")) {
-      if (typeof crypto.randomUUID === "function") {
-        id = crypto.randomUUID();
-      } else {
-        const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, "0")).join("");
-        id = hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-4" + hex.slice(13, 16) + "-a" + hex.slice(17, 20) + "-" + hex.slice(20, 32);
-      }
-      localStorage.setItem(storageKey, id);
-    }
-    return id;
-  } catch (_) {
-    return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "temporary-device";
-  }
-}
-const ADMIN_DEVICE_ID = getAdminDeviceId();
 async function request(path, options = {}) {
-  const response = await fetch(path, { ...options, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Admin-Device": ADMIN_DEVICE_ID, ...(options.headers || {}) } });
+  const response = await fetch(path, { ...options, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "So‘rov bajarilmadi.");
   return body;
