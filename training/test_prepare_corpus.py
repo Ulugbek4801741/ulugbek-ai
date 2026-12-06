@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from training.prepare_corpus import normalize_text, stable_hash, write_jsonl
+from training.prepare_corpus import combine_fields, normalize_text, stable_hash, write_jsonl
 
 
 class CorpusPreparationTests(unittest.TestCase):
@@ -17,6 +17,17 @@ class CorpusPreparationTests(unittest.TestCase):
 
     def test_hash_is_stable_and_case_insensitive(self):
         self.assertEqual(stable_hash("Salom"), stable_hash("salom"))
+
+    def test_combine_question_and_answer_fields(self):
+        result = combine_fields({
+            "question": "Sun’iy intellekt nima?",
+            "text": "Sun’iy intellekt — mashinalarning aqlli vazifalarni bajarish qobiliyati."
+        }, ["question", "text"])
+        self.assertIn("Savol: Sun’iy intellekt nima?", result)
+        self.assertIn("Javob: Sun’iy intellekt", result)
+
+    def test_combine_fields_omits_empty_values(self):
+        self.assertEqual(combine_fields({"question": "", "text": "Javob"}, ["question", "text"]), "Javob: Javob")
 
     def test_jsonl_writer_writes_utf8_records(self):
         with tempfile.TemporaryDirectory() as folder:
