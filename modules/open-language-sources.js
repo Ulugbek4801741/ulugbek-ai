@@ -17,7 +17,7 @@ const LANGUAGE_CONFIG = [
   { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста"], name: "Русский", share: 15, maxSentences: 30 }
 ];
 const SOURCE_CATALOG = [
-  { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "CC BY 2.0 FR (verify sentence attribution)", mode: "api-sync", factualUse: false },
+  { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "Tatoeba text: CC BY 2.0 FR by default; CC0 1.0 where the sentence API reports it", mode: "api-sync", factualUse: false },
   { id: "universal-dependencies", name: "Universal Dependencies", kind: "annotated-grammar-treebanks", url: "https://universaldependencies.org/", languages: ["uz","en","ru"], license: "Each treebank has its own license; check before importing", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "opus", name: "OPUS", kind: "parallel-corpora", url: "https://opus.nlpl.eu/", languages: ["uz","en","ru"], license: "Varies by constituent corpus; check each corpus license", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "leipzig-corpora", name: "Leipzig Corpora Collection", kind: "monolingual-corpora", url: "https://corpora.uni-leipzig.de/", languages: ["uz","en","ru"], license: "Check dataset-specific terms before download", mode: "catalog-only-until-license-checked", factualUse: false },
@@ -41,6 +41,10 @@ function safeSentence(item, language) {
   const id = String(item?.id || item?.sentence_id || "").replace(/[^0-9]/g, "");
   if (!id) return null;
   const username = clean(item?.owner?.username || item?.user?.username || item?.username || "Tatoeba contributor", 100);
+  const rawLicense = item?.license?.name || item?.license?.title || item?.license || "";
+  const isCc0 = /CC0|public domain/i.test(String(rawLicense));
+  const license = isCc0 ? "CC0 1.0" : "CC BY 2.0 FR";
+  const licenseUrl = isCc0 ? "https://creativecommons.org/publicdomain/zero/1.0/" : "https://creativecommons.org/licenses/by/2.0/fr/";
   return {
     id: crypto.createHash("sha256").update("tatoeba:" + id + ":" + language).digest("hex"),
     title: "Tatoeba " + language.toUpperCase() + " sentence #" + id,
@@ -50,8 +54,8 @@ function safeSentence(item, language) {
     agent: "AutonomousLanguageCorpusAgent",
     status: "pending-review",
     quality: "open-language-corpus-sentence-unverified",
-    license: "CC BY 2.0 FR",
-    licenseUrl: "https://creativecommons.org/licenses/by/2.0/fr/",
+    license,
+    licenseUrl,
     author: username,
     attribution: username,
     factualUseAllowed: false,
@@ -288,7 +292,7 @@ function status() {
     lastCounts,
     running,
     lastError,
-    rightsPolicy: "Tatoeba attribution is preserved. Wikipedia REST pages are accepted only when the current page endpoint reports CC BY-SA 3.0/4.0 and robots.txt permits the with_html path. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. Wikipedia REST pages are accepted only when the current page endpoint reports CC BY-SA 3.0/4.0 and robots.txt permits the with_html path. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }
