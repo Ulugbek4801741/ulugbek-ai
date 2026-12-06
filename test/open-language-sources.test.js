@@ -36,7 +36,11 @@ test("sync imports bounded open sentences for all three languages as review-pend
   const calls = [];
   const fetchImpl = async url => {
     calls.push(url);
-    const lang = new URL(url).searchParams.get("lang");
+    const parsed = new URL(url);
+    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\\nAllow: /w/rest.php/\\nAllow: /api/rest_v1/" };
+    if (parsed.pathname.startsWith("/w/rest.php/")) return { ok: true, status: 200, text: async () => JSON.stringify({ title: "Unlicensed test page", license: { url: "https://example.org/license", title: "Unknown" } }) };
+    if (parsed.pathname.startsWith("/api/rest_v1/")) return { ok: true, status: 200, text: async () => JSON.stringify({ extract: "A sufficiently long Wikipedia summary used only as a mocked test response and not imported without a verified page license." }) };
+    const lang = parsed.searchParams.get("lang");
     const row = lang === "uzb" ? { id: 101, text: "Salom, bu o‘zbek tilidagi ochiq namuna gapidir." } :
       lang === "eng" ? { id: 202, text: "Hello, this is an open example sentence in English." } :
       { id: 303, text: "Привет, это открытое примерное предложение на русском языке." };
@@ -45,7 +49,8 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.length, 18);
+    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
+    assert.ok(calls.some(url => url.includes("/w/rest.php/v1/page/")));
     assert.deepEqual([...new Set(calls.map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
@@ -81,4 +86,17 @@ test("short open corpus sentences enter the language-pattern model, not factual 
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test("Wikipedia REST summaries are imported only when per-page CC BY-SA metadata is present",async()=>{
+ const fetchImpl=async url=>{
+  const parsed=new URL(url);
+  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\\nAllow: /w/rest.php/\\nAllow: /api/rest_v1/"};
+  if(parsed.pathname.startsWith("/w/rest.php/"))return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",license:{url:"https://creativecommons.org/licenses/by-sa/4.0/",title:"CC BY-SA 4.0"},latest:{timestamp:"2026-01-01T00:00:00Z"}})};
+  return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",extract:"Uzbekistan is a country in Central Asia. This long sample summary is used for the licensed corpus test and contains enough text for language pattern processing.",content_urls:{desktop:{page:"https://en.wikipedia.org/wiki/Uzbekistan"}}})};
+ };
+ const rows=await sources.fetchWikipediaPages("en",{fetchImpl,minRequestGapMs:0});
+ assert.equal(rows.length,3);
+ assert.ok(rows.every(row=>row.licenseUrl.includes("by-sa/4.0")&&row.status==="pending-review"&&row.factualUseAllowed===false));
+ assert.ok(rows.every(row=>row.attribution.includes("Wikimedia contributors")));
 });
