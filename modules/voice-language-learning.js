@@ -9,7 +9,7 @@ const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
 const LANGUAGES = new Set(["uz", "en", "ru"]);
 
 function normalize(value) {
-  return String(value || "").normalize("NFC").replace(/\\s+/g, " ").trim();
+  return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim();
 }
 async function readEntries() {
   try {
@@ -27,10 +27,10 @@ async function saveTranscript(input = {}) {
   const content = normalize(input.text);
   if (content.length < 40) throw Object.assign(new Error("Ovozli matn kamida 40 belgidan iborat bo‘lishi kerak."), { statusCode: 400 });
   if (content.length > 4000) throw Object.assign(new Error("Ovozli matn 4000 belgidan oshmasligi kerak."), { statusCode: 413 });
-  if (/(?:<script|javascript:|\\b(?:api[_ -]?key|password|secret token)\\b)/iu.test(content)) {
+  if (/(?:<script|javascript:|\b(?:api[_ -]?key|password|secret token)\b)/iu.test(content)) {
     throw Object.assign(new Error("Maxfiy yoki faol kodga o‘xshash matn o‘quv bazasiga qabul qilinmadi."), { statusCode: 400 });
   }
-  const digest = crypto.createHash("sha256").update(language + "\\n" + content.toLocaleLowerCase()).digest("hex");
+  const digest = crypto.createHash("sha256").update(language + "\n" + content.toLocaleLowerCase()).digest("hex");
   const source = "user://voice/" + digest;
   const entries = await readEntries();
   if (entries.some(item => item && item.source === source)) {
