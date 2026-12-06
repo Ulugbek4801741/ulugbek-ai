@@ -131,17 +131,22 @@ function parseRobotsGroups(text) {
 function matchingRobotsGroups(groups) {
   const product="ulugbek-ai-language-corpus";
   const matches=groups.filter(group=>group.agents.some(agent=>{
-    const token=String(agent||"").split(/[\\/\\s]/u)[0];
+    const token=String(agent||"").toLowerCase().split("/",1)[0].split(" ")[0];
     return token&&product.startsWith(token);
   }));
   return matches.length?matches:groups.filter(group=>group.agents.includes("*"));
 }
 function robotsPatternMatches(pattern,targetPath) {
   const anchored=pattern.endsWith("$");
-  const body=anchored?pattern.slice(0,-1):pattern;
-  const escapeChar=ch=>"\\^$.*+?()[]{}|".includes(ch)?"\\"+ch:ch;
-  const escaped=body.split("*").map(part=>Array.from(part).map(escapeChar).join("")).join(".*");
-  return new RegExp("^"+escaped+(anchored?"$":"")).test(targetPath);
+  const parts=(anchored?pattern.slice(0,-1):pattern).split("*");
+  let position=0;
+  for(let index=0;index<parts.length;index++){
+    const part=parts[index];
+    const found=targetPath.indexOf(part,position);
+    if(found<0||(index===0&&found!==0))return false;
+    position=found+part.length;
+  }
+  return !anchored||position===targetPath.length;
 }
 function robotsPathAllowed(text,targetPath) {
   const groups=matchingRobotsGroups(parseRobotsGroups(text));
