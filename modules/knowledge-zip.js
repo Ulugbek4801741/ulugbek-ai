@@ -156,7 +156,7 @@ async function importKnowledgeZip(buffer, knowledgeStore, languageCognition) {
           imported.push({ name, documentId: saved.documentId, chunks: saved.chunks });
           // ZIP text is user-supplied language material: train only statistical
           // Uzbek/English/Russian patterns, never factual retrieval or executable code.
-          if (languageCognition && typeof languageCognition.trainFromEntries === "function") {
+          if (languageCognition && typeof languageCognition.trainFromEntries === "function" && [".txt", ".md", ".markdown", ".csv"].includes(ext)) {
             learningEntries.push({
               title: name.split("/").pop().slice(0, 300),
               source: "user://zip/" + archiveHash + "/" + name,
