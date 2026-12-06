@@ -122,6 +122,47 @@ async function fetchTatoeba(language, options = {}) {
 }
 
 function wait(ms) { return new Promise(resolve => setTimeout(resolve, Math.max(0, ms))); }
+
+const MAX_WIKIPEDIA_HTML_BYTES = 8 * 1024 * 1024;
+async function readResponseTextLimited(response, maxBytes, label = "Response") {
+  const declaredLength = Number(response.headers?.get?.("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    try { await response.body?.cancel?.(); } catch (_) {}
+    const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+    error.code = "ERR_RESPONSE_TOO_LARGE";
+    throw error;
+  }
+  if (response.body?.getReader) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let output = "";
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > maxBytes) {
+          try { await reader.cancel(); } catch (_) {}
+          const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+          error.code = "ERR_RESPONSE_TOO_LARGE";
+          throw error;
+        }
+        output += decoder.decode(part.value, { stream: true });
+      }
+      return output + decoder.decode();
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+    }
+  }
+  const raw = await response.text();
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+    error.code = "ERR_RESPONSE_TOO_LARGE";
+    throw error;
+  }
+  return raw;
+}
 function parseRobotsGroups(text) {
   const groups=[];let group=null;
   for(const raw of String(text||"").split(/\r?\n/)){
@@ -179,8 +220,7 @@ async function wikiRequest(url, fetchImpl, minGapMs) {
   wikiRequest.lastAt=Date.now();
   if(response.status===403||response.status===429)throw new Error("Wikimedia HTTP "+response.status+"; requests paused");
   if(!response.ok)throw new Error("Wikimedia HTTP "+response.status);
-  const raw=await response.text();
-  if(Buffer.byteLength(raw,"utf8")>1000000)throw new Error("Wikimedia response too large");
+  const raw=await readResponseTextLimited(response, 1_000_000, "Wikimedia response");
   return isRobots?raw:JSON.parse(raw);
 }
 async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
@@ -205,9 +245,7 @@ async function wikiHtmlRequest(url,fetchImpl,minGapMs) {
   wikiRequest.lastAt=Date.now();
   if(response.status===403||response.status===429)throw new Error("Wikimedia HTTP "+response.status+"; requests paused");
   if(!response.ok)throw new Error("Wikimedia HTTP "+response.status);
-  const html=await response.text();
-  if(Buffer.byteLength(html,"utf8")>1000000)throw new Error("Wikimedia HTML response too large");
-  return html;
+  return readResponseTextLimited(response, MAX_WIKIPEDIA_HTML_BYTES, "Wikimedia HTML");
 }
 function extractWikipediaLicense(html) {
   const matches=[...String(html||"").matchAll(/href=["']((?:https?:)?\/\/creativecommons\.org\/licenses\/by-sa\/(3\.0|4\.0)\/?[^"']*)["']/gi)];
@@ -242,7 +280,6 @@ async function fetchWikipediaPages(language, options={}) {
   const fetchImpl=options.fetchImpl||globalThis.fetch;
   const minGapMs=Number.isFinite(options.minRequestGapMs)?Math.max(0,options.minRequestGapMs):1000;
   const host=language+".wikipedia.org",rows=[];
-  lastWikipediaError = null;
   for(const title of WIKIPEDIA_TITLES[language]){
     const encoded=encodeURIComponent(title).replace(/%20/g,"_");
     const articlePath="/wiki/"+encoded;
@@ -280,6 +317,7 @@ async function sync(options = {}) {
   if (running) return status();
   if (!options.force && lastSyncAt && Date.now() - Date.parse(lastSyncAt) < REFRESH_MS) return status();
   running = true;
+  lastWikipediaError = null;
   try {
     const fetchImpl = options.fetchImpl || globalThis.fetch;
     const current = await readKnowledge(options.knowledgeFile || KNOWLEDGE_FILE);
@@ -297,7 +335,7 @@ async function sync(options = {}) {
         const wikiRows = await fetchWikipediaPages(config.code, { fetchImpl });
         lastWikipediaSyncAt = new Date().toISOString();
         lastWikipediaFetched += wikiRows.length;
-        if (lastWikipediaError) errors.push(config.code + " Wikipedia HTML: " + lastWikipediaError);
+        if (lastWikipediaError && !lastWikipediaError.startsWith("Wikimedia HTML skipped:")) errors.push(config.code + " Wikipedia HTML: " + lastWikipediaError);
         for (const row of wikiRows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Wikipedia REST: " + String(error.message || error).slice(0, 100)); }
       lastCounts[config.code] = count;
@@ -335,4 +373,4 @@ function status() {
     attributionRequired: true
   };
 }
-module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, robotsPathAllowed, robotsCrawlDelayMs, extractWikipediaLicense, cleanWikiHtml, SOURCE_CATALOG, LANGUAGE_CONFIG };
+module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, readResponseTextLimited, robotsPathAllowed, robotsCrawlDelayMs, extractWikipediaLicense, cleanWikiHtml, SOURCE_CATALOG, LANGUAGE_CONFIG };
