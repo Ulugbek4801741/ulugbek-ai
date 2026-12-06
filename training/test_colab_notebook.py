@@ -23,6 +23,22 @@ class ColabNotebookTests(unittest.TestCase):
         self.assertIn("--resume-from-checkpoint", source)
         self.assertIn("adapter_model.safetensors", source)
 
+    def test_notebook_is_configured_for_pinned_uzbek_qa_corpus(self):
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook.get("cells", [])
+            if cell.get("cell_type") == "code"
+        )
+        self.assertIn("islomov/rubai-text-s60m", source)
+        self.assertIn("DATASET_REVISION = 'ab34130'", source)
+        self.assertIn("TEXT_FIELDS = ['question', 'text']", source)
+        self.assertIn("CC-BY-4.0", source)
+        self.assertIn("creativecommons.org/licenses/by/4.0/", source)
+        self.assertIn("'--text-fields', *TEXT_FIELDS", source)
+        self.assertIn("MAX_DOCS = 1140910", source)
+        self.assertIn("MAX_STEPS = 500", source)
+
 
 if __name__ == "__main__":
     unittest.main()
