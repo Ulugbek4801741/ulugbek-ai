@@ -508,7 +508,7 @@ function status() {
     ],
     sourceAllowlist: ["api.tatoeba.org","uz.wikipedia.org","en.wikipedia.org","ru.wikipedia.org"],
     genericPublicHttpsWeb: false,
-    sourceStrategy: "publisher-provided-open-language-corpus-apis-with-per-page-license-checks",
+    sourceStrategy: "robots-compliant-open-corpus-apis-and-article-html-with-license-checks",
     openWebPagesSaved: state.openWebSaved,
     lastOpenWebAt: state.lastOpenWebAt,
     lastOpenWebError: state.lastOpenWebError,
