@@ -31,7 +31,7 @@ function validateRide(input = {}) {
   };
   const errors = [];
   if (ride.passengerName.length < 2) errors.push("Yo‘lovchi ismini kiriting.");
-  if (!/^\\+998\\d{9}$/.test(ride.passengerPhone)) errors.push("O‘zbekiston telefon raqamini +998 formatida kiriting.");
+  if (!/^\+998\d{9}$/.test(ride.passengerPhone)) errors.push("O‘zbekiston telefon raqamini +998 formatida kiriting.");
   if (ride.city.length < 2) errors.push("Shaharni kiriting.");
   if (ride.pickup.length < 3) errors.push("Qayerdan borishni kiriting.");
   if (ride.destination.length < 3) errors.push("Qayerga borishni kiriting.");
