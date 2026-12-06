@@ -337,7 +337,7 @@ function ensurePinSetupPanel() {
   pinSetupPanel.append(first,confirm,button,message);
   $("dashboard").prepend(pinSetupPanel);
   button.addEventListener("click",async()=>{
-    if(!/^\\d{4}$/.test(first.value)||first.value!==confirm.value){message.textContent="PIN aynan 4 raqam bo‘lsin va ikkala maydon bir xil bo‘lsin.";return;}
+    if(!/^\d{4}$/.test(first.value)||first.value!==confirm.value){message.textContent="PIN aynan 4 raqam bo‘lsin va ikkala maydon bir xil bo‘lsin.";return;}
     button.disabled=true; message.textContent="PIN xavfsiz saqlanmoqda…";
     try {
       await request("/api/admin/pin/setup",{method:"POST",body:JSON.stringify({pin:first.value})});
