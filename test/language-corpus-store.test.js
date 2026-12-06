@@ -14,3 +14,10 @@ test("corpus store splits and bounds multilingual sentences",()=>{
 test("corpus store requires the dedicated Neon URL before database writes",async()=>{
  if(!store.isConfigured()) await assert.rejects(()=>store.ensureSchema(),/ULUGBEK_DATABASE_URL/);
 });
+
+test("corpus review queue requires Neon and only accepts explicit admin decisions",async()=>{
+ assert.rejects(()=>store.listPendingSources(10),/ULUGBEK_DATABASE_URL/);
+ await assert.rejects(()=>store.reviewSource("bad-id","approve"),/identifikatori/);
+ await assert.rejects(()=>store.reviewSource("a".repeat(64),"delete"),/approve yoki reject/);
+ if(!store.isConfigured())await assert.rejects(()=>store.reviewSource("a".repeat(64),"approve"),/ULUGBEK_DATABASE_URL/);
+});
