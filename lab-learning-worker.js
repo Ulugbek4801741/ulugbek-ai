@@ -7,6 +7,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { readPublicPage, normalizePublicUrl } = require("./modules/public-web-reader");
 const { buildKnowledgeEntries } = require("./modules/github-research-memory");
+const openLanguageSources = require("./modules/open-language-sources");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "data"));
 const FILE = path.join(DATA_DIR, "knowledge.json");
@@ -442,52 +443,30 @@ async function cycle() {
   inFlight = true;
   state.running = true;
   state.lastCycleAt = new Date().toISOString();
-
-  // Har siklda bitta til tanlanadi; Wikipedia va umumiy ochiq internetdan
-  // cheklangan miqdorda sahifa olinadi. HTTP so‘rovlari ketma-ket bajariladi.
-  const language = LANGUAGE_PLAN[cursor++ % LANGUAGE_PLAN.length];
-  const topics = TOPICS[language];
-  const topic = topics[topicCursors[language]++ % topics.length];
   try {
-    let findings = 0;
-    let openWebFindings = 0;
-    let githubResearchFindings = 0;
-  let wikipediaError = null;
-  state.lastOpenWebError = null;
-
-  // Wikipedia and general public-web research are independent fallbacks.
-  // A robots.txt denial on one site must never prevent trying other public sources.
-  try {
-    findings = await researchQuestion(topic, language);
+    // Use the publisher-provided Tatoeba API for sentence collection.
+    // Wikipedia's /w/api.php and generic search-engine pages are not crawled:
+    // their robots policies may disallow automated access.
+    const corpus = await openLanguageSources.sync();
+    const syncKey = corpus.lastSyncAt || null;
+    if (syncKey && syncKey !== state.lastCorpusSyncAt) {
+      state.lastCorpusSyncAt = syncKey;
+      const added = Math.max(0, Number(corpus.lastAdded) || 0);
+      state.saved += added;
+      state.openWebSaved += added;
+      if (added > 0) state.lastSuccessAt = syncKey;
+    }
+    state.cycles += 1;
+    state.lastTopic = "Tatoeba multilingual sentence corpus";
+    state.lastLanguage = "uz,en,ru";
+    state.lastOpenWebAt = corpus.lastSyncAt || state.lastOpenWebAt;
+    state.lastOpenWebError = corpus.lastError || null;
+    state.lastError = corpus.lastError || null;
   } catch (error) {
-    wikipediaError = clean(error.name === "AbortError" ? "Wikipedia so‘rovi vaqti tugadi." : error.message, 180);
-  }
-  try {
-    openWebFindings = await researchOpenWeb(topic, language);
-  } catch (error) {
-    state.lastOpenWebError = clean(error.name === "AbortError" ? "Ochiq internet qidiruvi vaqti tugadi." : error.message, 180);
-  }
-  // This worker is restricted to Uzbek, English and Russian language-learning material.
-  // General GitHub code/release-note research is deliberately disabled.
-  githubResearchFindings = 0;
-
-  state.cycles += 1;
-  state.lastTopic = topic;
-  state.lastLanguage = language;
-  if ((Array.isArray(findings) ? findings.length : findings) || openWebFindings || githubResearchFindings) {
-    state.lastSuccessAt = new Date().toISOString();
-    state.lastError = null;
-  } else if (wikipediaError || (state.lastOpenWebError && !/sahifada o‘rganish uchun yetarli ochiq matn topilmadi/i.test(state.lastOpenWebError)) || state.lastGithubResearchError) {
-    // A search page with no sufficiently readable text is a normal empty result,
-    // not a worker crash. Keep it in lastOpenWebError for diagnostics only.
-    const openWebFailure = state.lastOpenWebError && !/sahifada o‘rganish uchun yetarli ochiq matn topilmadi/i.test(state.lastOpenWebError)
-      ? "Ochiq internet: " + state.lastOpenWebError : null;
-    state.lastError = [wikipediaError && "Wikipedia: " + wikipediaError, openWebFailure, state.lastGithubResearchError && "GitHub: " + state.lastGithubResearchError]
-      .filter(Boolean).join(" | ").slice(0, 240);
-  } else {
-    // Search completed but no new readable pages were found; this is not a crash.
-    state.lastError = null;
-  }
+    state.lastError = clean(error.name === "AbortError"
+      ? "Ochiq til korpusi so‘rovi vaqti tugadi."
+      : error.message, 240);
+    state.lastOpenWebError = state.lastError;
   } finally {
     inFlight = false;
     if (state.enabled && !stopRequested) {
@@ -497,6 +476,7 @@ async function cycle() {
     }
   }
 }
+
 function start() {
   if (state.enabled && (state.running || timer || inFlight)) return status();
   stopRequested = false;
@@ -526,8 +506,9 @@ function status() {
       { language: "en", name: "Ingliz", sharePercent: 25 },
       { language: "ru", name: "Rus", sharePercent: 15 }
     ],
-    sourceAllowlist: [...ALLOWED_WIKIPEDIA_HOSTS],
-    genericPublicHttpsWeb: true,
+    sourceAllowlist: ["api.tatoeba.org"],
+    genericPublicHttpsWeb: false,
+    sourceStrategy: "publisher-provided-open-language-corpus-api",
     openWebPagesSaved: state.openWebSaved,
     lastOpenWebAt: state.lastOpenWebAt,
     lastOpenWebError: state.lastOpenWebError,
@@ -547,13 +528,13 @@ function status() {
     obeysCrawlDelay: true,
     pausesOnHttp403Or429: true,
     neverBypassesBlocks: true,
-    mode: "continuous-multilingual-public-read-only-knowledge-retrieval-with-github-research-memory",
+    mode: "continuous-multilingual-open-corpus-sync",
     writesToExternalSites: false,
     executesDownloadedCode: false,
     chatUsesOnlyApprovedKnowledge: true,
     modelWeightsRetrained: false,
     uptimeGuarantee: "host-process-and-persistent-storage-dependent",
-    note: "Har siklda o‘zbek, ingliz yoki rus mavzusi bo‘yicha Wikipedia va umumiy ochiq HTTPS internet qidiriladi. Har 15 daqiqada litsenziyasi ruxsatli GitHub research memory hisobotidan README va release notes andozalari olinadi. Olingan yozuvlar pending-review holatida; faqat til andozalariga ishlatiladi, fakt sifatida tasdiqlanmaydi va chatga bevosita berilmaydi. Bu neyron model vaznlarini o‘qitmaydi."
+    note: "Matnlar Tatoeba API orqali soatiga ko‘pi bilan bir marta olinadi; CC BY 2.0 FR litsenziyasi va muallif attributioni yozuvlarda saqlanadi. Olingan gaplar pending-review holatida va faqat til andozalarini o‘rganishga mo‘ljallangan; fakt sifatida avtomatik tasdiqlanmaydi. Bu neyron model vaznlarini o‘qitmaydi."
   };
 }
 async function searchKnowledge(query, limit = 5) {
