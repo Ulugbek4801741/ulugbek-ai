@@ -17,6 +17,7 @@ function validFare(value) {
 function validateRide(input = {}) {
   const ride = {
     passengerName: clean(input.passengerName, 80),
+    passengerPhone: clean(input.passengerPhone, 30).replace(/[\s()-]/g, ""),
     city: clean(input.city, 80),
     pickup: clean(input.pickup, 220),
     destination: clean(input.destination, 220),
@@ -30,6 +31,7 @@ function validateRide(input = {}) {
   };
   const errors = [];
   if (ride.passengerName.length < 2) errors.push("Yo‘lovchi ismini kiriting.");
+  if (!/^\+998\d{9}$/.test(ride.passengerPhone)) errors.push("O‘zbekiston telefon raqamini +998 formatida kiriting.");
   if (ride.city.length < 2) errors.push("Shaharni kiriting.");
   if (ride.pickup.length < 3) errors.push("Qayerdan borishni kiriting.");
   if (ride.destination.length < 3) errors.push("Qayerga borishni kiriting.");

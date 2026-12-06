@@ -67,3 +67,25 @@ test("ZIP import rejects a traversal member before ingesting any file", async ()
   const store = { ingest: async () => { throw new Error("must not be called"); } };
   await assert.rejects(() => importKnowledgeZip(zip, store), /(?:xavfli fayl yo‘li|invalid relative path)/);
 });
+
+
+test("ZIP import sends supported natural-language text to the independent language trainer", async t => {
+  const zip = await makeZip([["uzbek.txt", [
+    "O‘zbek tili boy va qadimiy tillardan biridir. Tilni o‘rganish uchun ko‘p mashq qilish kerak.",
+    "Yangi so‘zlarni o‘qish, yozish va gaplarda ishlatish foydali. Grammatik qoidalarni muntazam takrorlash kerak.",
+    "Har bir inson o‘z ona tilini qadrlashi va boshqa tillarni ham hurmat qilishi lozim."
+  ].join(" ").repeat(4)]]);
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { createLanguageCognition } = require("../modules/language-cognition");
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-zip-train-"));
+  t.after(async () => fs.rm(dataDir, { recursive: true, force: true }));
+  const trainer = createLanguageCognition({ dataDir });
+  const store = { ingest: async () => ({ documentId: "zip-doc", chunks: 1 }) };
+  const result = await importKnowledgeZip(zip, store, trainer);
+  assert.equal(result.importedFiles, 1);
+  assert.equal(result.languageTraining.addedSources, 1);
+  assert.equal(trainer.status().corpusSources, 1);
+  assert.equal(trainer.status().factualAutoApproval, false);
+});

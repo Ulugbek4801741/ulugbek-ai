@@ -118,3 +118,35 @@ test("watchdog recovery waits for the developer audit before checking health", a
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("watchdog clears the old GitHub dependency warning after the public audit recovers", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-watchdog-dependency-"));
+  const storePath = path.join(dir, "state.json");
+  let devError = "GITHUB_TOKEN sozlanmagan. Public repo audit tokenless mode.";
+  const watchdog = createAdminAutopilot({
+    developerAgent: {
+      status: () => ({ enabled: true, running: false, lastError: devError }),
+      stop: () => {},
+      start: async () => ({})
+    },
+    learningWorker: {
+      status: () => ({ enabled: true, running: false, lastError: null }),
+      stop: () => {},
+      start: () => ({})
+    },
+    agentRuntime: { listTasks: () => [] },
+    storePath
+  });
+  try {
+    const degraded = await watchdog.start();
+    assert.match(degraded.lastError, /Developer Agent GitHub ulanishi/);
+    devError = null;
+    const recovered = await watchdog.checkOnce();
+    assert.equal(recovered.lastError, null);
+    assert.ok(recovered.lastHealthyAt);
+    await watchdog.stop();
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

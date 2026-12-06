@@ -1389,7 +1389,7 @@ app.post("/api/admin/knowledge/import.zip", requireAdmin,
       return res.status(400).json({ error: "Yaroqli ZIP fayl yuboring (PK imzosi tekshirilmadi)." });
     }
     try {
-      const result = await knowledgeZip.importKnowledgeZip(req.body, knowledgeStore);
+      const result = await knowledgeZip.importKnowledgeZip(req.body, knowledgeStore, languageCognition);
       return res.status(201).json(result);
     } catch (error) {
       return res.status(error.statusCode || 422).json({ error: error.message || "ZIP bilim omboriga import qilinmadi." });

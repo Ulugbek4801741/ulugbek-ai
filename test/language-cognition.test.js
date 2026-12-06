@@ -109,3 +109,10 @@ test("autonomous crawler candidates train language patterns without factual appr
  assert.equal(engine.status().factualAutoApproval,false);
  assert.equal(engine.status().unreviewedTextUsedOnlyForLanguagePatterns,true);
 });
+
+
+test("ZIP training provenance is accepted only from the dedicated ZIP importer", () => {
+ const local="user://zip/abc123/uzbek.txt";
+ assert.equal(trustedSource(local,{agent:"ZipLanguageTrainingAgent",quality:"zip-language-training-corpus"}),true);
+ assert.equal(trustedSource(local,{agent:"OtherAgent",quality:"zip-language-training-corpus"}),false);
+});

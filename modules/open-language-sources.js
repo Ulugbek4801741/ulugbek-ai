@@ -6,12 +6,12 @@ const crypto = require("node:crypto");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
-const REFRESH_MS = 6 * 60 * 60 * 1000;
-const MAX_PER_LANGUAGE = 20;
+const REFRESH_MS = 60 * 60 * 1000;
+const MAX_PER_LANGUAGE = 60;
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", query: "salom", name: "O‘zbekcha", share: 60 },
-  { code: "en", api: "eng", query: "hello", name: "English", share: 25 },
-  { code: "ru", api: "rus", query: "привет", name: "Русский", share: 15 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun"], name: "O‘zbekcha", share: 60 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today"], name: "English", share: 25 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня"], name: "Русский", share: 15 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "CC BY 2.0 FR (verify sentence attribution)", mode: "api-sync", factualUse: false },
@@ -71,26 +71,39 @@ async function fetchTatoeba(language, options = {}) {
   const config = LANGUAGE_CONFIG.find(item => item.code === language);
   if (!config) throw new Error("Unsupported language");
   const fetchImpl = options.fetchImpl || globalThis.fetch;
-  const url = new URL("https://api.tatoeba.org/v1/sentences");
-  url.searchParams.set("lang", config.api);
-  url.searchParams.set("q", config.query);
-  // Tatoeba API v1 requires an explicit sort for sentence searches.
-  url.searchParams.set("sort", "relevance");
-  url.searchParams.set("limit", String(MAX_PER_LANGUAGE));
-  url.searchParams.set("showtrans", "all");
-  const response = await fetchImpl(url.href, {
-    headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
-    redirect: "error",
-    signal: AbortSignal.timeout(12000)
-  });
-  if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
-  const raw = await response.text();
-  if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
-  const payload = JSON.parse(raw);
-  const rows = Array.isArray(payload.data) ? payload.data :
-    Array.isArray(payload.results) ? payload.results :
-    Array.isArray(payload.sentences) ? payload.sentences : [];
-  return rows.map(item => safeSentence(item, language)).filter(Boolean).slice(0, MAX_PER_LANGUAGE);
+  const queries = Array.isArray(config.queries) && config.queries.length ? config.queries : [config.query].filter(Boolean);
+  const collected = [];
+  const seen = new Set();
+  for (const query of queries) {
+    const url = new URL("https://api.tatoeba.org/v1/sentences");
+    url.searchParams.set("lang", config.api);
+    url.searchParams.set("q", query);
+    // Tatoeba API v1 requires an explicit sort for sentence searches.
+    url.searchParams.set("sort", "relevance");
+    url.searchParams.set("limit", "20");
+    url.searchParams.set("showtrans", "all");
+    const response = await fetchImpl(url.href, {
+      headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
+      redirect: "error",
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
+    const raw = await response.text();
+    if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
+    const payload = JSON.parse(raw);
+    const rows = Array.isArray(payload.data) ? payload.data :
+      Array.isArray(payload.results) ? payload.results :
+      Array.isArray(payload.sentences) ? payload.sentences : [];
+    for (const item of rows) {
+      const row = safeSentence(item, language);
+      if (!row || seen.has(row.id)) continue;
+      seen.add(row.id);
+      collected.push(row);
+      if (collected.length >= MAX_PER_LANGUAGE) break;
+    }
+    if (collected.length >= MAX_PER_LANGUAGE) break;
+  }
+  return collected;
 }
 async function sync(options = {}) {
   if (running) return status();
@@ -136,7 +149,7 @@ function status() {
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
-    syncIntervalHours: 6,
+    syncIntervalHours: 1,
     lastSyncAt,
     lastAdded,
     lastCounts,
