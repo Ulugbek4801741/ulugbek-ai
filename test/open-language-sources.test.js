@@ -56,7 +56,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
-    assert.equal(sources.status().maxSentencesPerLanguage, 120);
+    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:120},{language:"en",limit:50},{language:"ru",limit:30}]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
