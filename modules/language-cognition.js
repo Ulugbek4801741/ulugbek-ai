@@ -110,11 +110,11 @@ function createLanguageCognition(options={}){
    // may also contribute statistical language patterns, but never factual retrieval.
    const reviewed=entry?.status==="approved";
    const crawlerCandidate=entry?.status==="pending-review"&&
-    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","AutonomousWikipediaRestCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)&&
-    ["public-encyclopedia-summary-unverified","public-web-page-unverified","permissive-license-open-source-project-notes","open-language-corpus-sentence-unverified","open-wikipedia-rest-summary-unverified","zip-language-training-corpus"].includes(entry.quality);
+    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)&&
+    ["public-encyclopedia-summary-unverified","public-web-page-unverified","permissive-license-open-source-project-notes","open-language-corpus-sentence-unverified","open-wikipedia-article-html-unverified","zip-language-training-corpus"].includes(entry.quality);
    if(!entry||(!reviewed&&!crawlerCandidate)||!trustedSource(entry.source,entry)||known.has(entry.source))continue;
    const text=String(entry.content||"").replace(/\s+/g," ").trim().slice(0,4000);
-   const minimumTextLength=["AutonomousLanguageCorpusAgent","AutonomousWikipediaRestCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)?12:160;
+   const minimumTextLength=["AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)?12:160;
    if(text.length<minimumTextLength||/(?:<script|javascript:|\b(?:api[_ -]?key|password|secret token)\b)/iu.test(text))continue;
    const detected=detectLanguage(text,entry.language),language=LANGUAGES.has(detected.code)?detected.code:"unknown";if(language==="unknown")continue;
    additions.push({id:crypto.randomUUID(),source:entry.source,title:String(entry.title||"Nomsiz manba").slice(0,180),language,text,
