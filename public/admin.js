@@ -29,6 +29,46 @@ async function loadOverview() {
   );
   $("details").textContent = JSON.stringify(data, null, 2);
 }
+async function loadLanguageCorpusReview() {
+  const [statusData,queueData]=await Promise.all([
+    request("/api/admin/language-corpus/status"),
+    request("/api/admin/language-corpus/review-queue")
+  ]);
+  const corpus=statusData.corpus||{};
+  $("language-corpus-review-summary").replaceChildren(
+    metric("Manbalar",corpus.sources??0),
+    metric("Takrorlanmaydigan gaplar",corpus.unique_sentences??0),
+    metric("Tekshiruvdagi fakt manbalari",corpus.pending_factual_review_sources??0),
+    metric("Tasdiqlangan fakt manbalari",corpus.approved_factual_sources??0)
+  );
+  const list=$("language-corpus-review-queue");
+  list.replaceChildren();
+  const items=Array.isArray(queueData.items)?queueData.items:[];
+  if(!items.length){list.textContent="Hozircha administrator ko‘rigini kutayotgan Wikipedia manbasi yo‘q.";return;}
+  for(const item of items){
+    const card=document.createElement("article");card.className="task-card";
+    addText(card,"strong",String(item.title||"Nomsiz manba")+" · "+String(item.language||""));
+    addText(card,"small",String(item.author||item.attribution||"Muallif ko‘rsatilmagan")+" · "+String(item.license||"Litsenziya noma’lum"));
+    const source=document.createElement("a");source.href=String(item.source||"");source.textContent="Asl maqolani ochish";source.target="_blank";source.rel="noopener noreferrer";card.append(source);
+    if(item.licenseUrl&&/^https:\/\//i.test(item.licenseUrl)){const license=document.createElement("a");license.href=item.licenseUrl;license.textContent="Litsenziyani ko‘rish";license.target="_blank";license.rel="noopener noreferrer";card.append(license);}
+    addText(card,"p",String(item.content||"").slice(0,650)+(String(item.content||"").length>650?"…":""));
+    const actions=document.createElement("div");actions.className="task-actions";
+    const approve=document.createElement("button");approve.textContent="Tasdiqlash va qidiruvga qo‘shish";
+    const reject=document.createElement("button");reject.className="secondary";reject.textContent="Rad etish";
+    approve.addEventListener("click",async()=>{
+      approve.disabled=true;reject.disabled=true;
+      try{const result=await request("/api/admin/language-corpus/review",{method:"POST",body:JSON.stringify({sourceId:item.sourceId,decision:"approve"})});$("language-corpus-review-message").textContent=result.note||"Manba tasdiqlandi.";await loadLanguageCorpusReview();}
+      catch(error){$("language-corpus-review-message").textContent=error.message;approve.disabled=false;reject.disabled=false;}
+    });
+    reject.addEventListener("click",async()=>{
+      if(!window.confirm("Ushbu manbani rad etasizmi?"))return;
+      approve.disabled=true;reject.disabled=true;
+      try{const result=await request("/api/admin/language-corpus/review",{method:"POST",body:JSON.stringify({sourceId:item.sourceId,decision:"reject"})});$("language-corpus-review-message").textContent=result.note||"Manba rad etildi.";await loadLanguageCorpusReview();}
+      catch(error){$("language-corpus-review-message").textContent=error.message;approve.disabled=false;reject.disabled=false;}
+    });
+    actions.append(approve,reject);card.append(actions);list.append(card);
+  }
+}
 async function loadAutopilot() {
   const data = await request("/api/admin/autopilot/status");
   const status = data.autopilot || {};
@@ -256,7 +296,7 @@ async function checkSession() {
     if (status.authenticated) {
       showDashboard(true);
       document.dispatchEvent(new Event("admin-session-ready"));
-      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot()]);
+      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview()]);
     } else {
       showDashboard(false);
     }
@@ -313,6 +353,7 @@ $("change-code-form").addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+$("language-corpus-refresh").addEventListener("click", () => loadLanguageCorpusReview().catch(error => { $("language-corpus-review-message").textContent = error.message; }));
 $("permissions-refresh").addEventListener("click", () => loadAgentPermissions().catch(error => { $("permissions-message").textContent = error.message; }));
 $("permissions-save").addEventListener("click", saveAgentPermissions);
 $("logout").addEventListener("click", async () => { try { await request("/api/admin/logout", { method: "POST", body: "{}" }); } finally { showDashboard(false); } });
@@ -361,7 +402,7 @@ checkSession();
 setInterval(() => {
   if (!$("dashboard").hidden) {
     request("/api/admin/status").then(data => { if (!data.authenticated) { showDashboard(false); $("login-error").textContent = "Administrator sessiyasi tugadi. Qayta kiring."; } }).catch(() => showDashboard(false));
-    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {});
+    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {}); loadLanguageCorpusReview().catch(() => {});
   }
 }, 10000);
 
