@@ -1,5 +1,5 @@
 "use strict";
-const fs=require("node:fs/promises"),path=require("node:path");
+const fs=require("node:fs/promises"),path=require("node:path"),crypto=require("node:crypto");
 const languageCognition=require("./language-cognition");
 const openLanguageSources=require("./open-language-sources");
 const languageCorpusStore=require("./language-corpus-store");
