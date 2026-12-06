@@ -68,6 +68,8 @@ def main() -> None:
         raise SystemExit("Invalid document limits.")
     if not args.license_url.startswith("https://"):
         raise SystemExit("--license-url must be HTTPS.")
+    if not args.attribution.strip() or not args.license_id.strip():
+        raise SystemExit("--license-id and --attribution must be non-empty.")
     try:
         from datasets import load_dataset
     except ImportError as exc:
@@ -76,41 +78,45 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     stream = load_dataset(args.dataset, split=args.split, revision=args.dataset_revision, streaming=True)
     seen: set[str] = set()
-    train_rows: list[dict[str, Any]] = []
-    validation_rows: list[dict[str, Any]] = []
-    scanned = rejected = duplicates = 0
+    scanned = rejected = duplicates = train_count = validation_count = 0
     collected_at = datetime.now(timezone.utc).isoformat()
+    train_path = args.output_dir / "train.jsonl"
+    validation_path = args.output_dir / "validation.jsonl"
 
-    for item in stream:
-        if scanned >= args.max_docs:
-            break
-        scanned += 1
-        raw = item.get(args.text_field, "") if isinstance(item, dict) else ""
-        text = normalize_text(raw)
-        if len(text) < args.min_chars or len(text) > args.max_chars:
-            rejected += 1
-            continue
-        digest = stable_hash(text)
-        if digest in seen:
-            duplicates += 1
-            continue
-        seen.add(digest)
-        row = {
-            "text": text,
-            "source_dataset": args.dataset,
-            "source_revision": args.dataset_revision,
-            "source_license": args.license_id,
-            "source_license_url": args.license_url,
-            "attribution": args.attribution,
-            "content_sha256": digest,
-            "collected_at": collected_at,
-        }
-        # Stable split: the same text always remains in the same split.
-        target = validation_rows if int(digest[:8], 16) % 100 < 5 else train_rows
-        target.append(row)
+    # Write each accepted record immediately; do not hold large document bodies in RAM.
+    with train_path.open("w", encoding="utf-8") as train_file, validation_path.open("w", encoding="utf-8") as validation_file:
+        for item in stream:
+            if scanned >= args.max_docs:
+                break
+            scanned += 1
+            raw = item.get(args.text_field, "") if isinstance(item, dict) else ""
+            text = normalize_text(raw)
+            if len(text) < args.min_chars or len(text) > args.max_chars:
+                rejected += 1
+                continue
+            digest = stable_hash(text)
+            if digest in seen:
+                duplicates += 1
+                continue
+            seen.add(digest)
+            row = {
+                "text": text,
+                "source_dataset": args.dataset,
+                "source_revision": args.dataset_revision,
+                "source_license": args.license_id,
+                "source_license_url": args.license_url,
+                "attribution": args.attribution,
+                "content_sha256": digest,
+                "collected_at": collected_at,
+            }
+            # Stable split: the same text always remains in the same split.
+            if int(digest[:8], 16) % 100 < 5:
+                validation_file.write(json.dumps(row, ensure_ascii=False) + "\n")
+                validation_count += 1
+            else:
+                train_file.write(json.dumps(row, ensure_ascii=False) + "\n")
+                train_count += 1
 
-    train_count = write_jsonl(args.output_dir / "train.jsonl", train_rows)
-    validation_count = write_jsonl(args.output_dir / "validation.jsonl", validation_rows)
     manifest = {
         "dataset": args.dataset,
         "revision": args.dataset_revision,
