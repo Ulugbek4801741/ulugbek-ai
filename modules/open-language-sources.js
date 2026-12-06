@@ -41,8 +41,11 @@ function safeSentence(item, language) {
   const id = String(item?.id || item?.sentence_id || "").replace(/[^0-9]/g, "");
   if (!id) return null;
   const username = clean(item?.owner?.username || item?.user?.username || item?.username || "Tatoeba contributor", 100);
-  const rawLicense = item?.license?.name || item?.license?.title || item?.license || "";
-  const isCc0 = /CC0|public domain/i.test(String(rawLicense));
+  const rawLicense = item?.license?.name || item?.license?.title || item?.license?.label || item?.license?.url || item?.license || "";
+  const licenseText = String(rawLicense);
+  const isCc0 = /CC0|public domain|publicdomain\\/zero\\/1\\.0/i.test(licenseText);
+  const isCcBy = /CC.?BY|creativecommons\\.org\\/licenses\\/by\\/2\\.0\\/fr|attribution 2\\.0 france/i.test(licenseText);
+  if (rawLicense && !isCc0 && !isCcBy) return null;
   const license = isCc0 ? "CC0 1.0" : "CC BY 2.0 FR";
   const licenseUrl = isCc0 ? "https://creativecommons.org/publicdomain/zero/1.0/" : "https://creativecommons.org/licenses/by/2.0/fr/";
   return {
