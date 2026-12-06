@@ -37,7 +37,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
   const fetchImpl = async url => {
     calls.push(url);
     const parsed = new URL(url);
-    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\\nAllow: /w/rest.php/\\nAllow: /api/rest_v1/" };
+    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /w/rest.php/\nAllow: /api/rest_v1/" };
     if (parsed.pathname.startsWith("/w/rest.php/")) return { ok: true, status: 200, text: async () => JSON.stringify({ title: "Unlicensed test page", license: { url: "https://example.org/license", title: "Unknown" } }) };
     if (parsed.pathname.startsWith("/api/rest_v1/")) return { ok: true, status: 200, text: async () => JSON.stringify({ extract: "A sufficiently long Wikipedia summary used only as a mocked test response and not imported without a verified page license." }) };
     const lang = parsed.searchParams.get("lang");
@@ -91,7 +91,7 @@ test("short open corpus sentences enter the language-pattern model, not factual 
 test("Wikipedia REST summaries are imported only when per-page CC BY-SA metadata is present",async()=>{
  const fetchImpl=async url=>{
   const parsed=new URL(url);
-  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\\nAllow: /w/rest.php/\\nAllow: /api/rest_v1/"};
+  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\nAllow: /w/rest.php/\nAllow: /api/rest_v1/"};
   if(parsed.pathname.startsWith("/w/rest.php/"))return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",license:{url:"https://creativecommons.org/licenses/by-sa/4.0/",title:"CC BY-SA 4.0"},latest:{timestamp:"2026-01-01T00:00:00Z"}})};
   return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",extract:"Uzbekistan is a country in Central Asia. This long sample summary is used for the licensed corpus test and contains enough text for language pattern processing.",content_urls:{desktop:{page:"https://en.wikipedia.org/wiki/Uzbekistan"}}})};
  };
