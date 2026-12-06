@@ -34,6 +34,7 @@ const conversationMemory = require("./modules/conversation-memory");
 const userPreferences = require("./modules/user-preferences").createUserPreferences();
 const researchCache = require("./modules/research-cache");
 const knowledgeStore = require("./modules/knowledge-store");
+const languageCorpusStore = require("./modules/language-corpus-store");
 const knowledgeZip = require("./modules/knowledge-zip");
 const knowledgeVaultSync = require("./modules/knowledge-vault-sync");
 const publicWebReader = require("./modules/public-web-reader");
@@ -470,6 +471,8 @@ app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     independentLanguageModelTrained: languageCognition.status().modelTrained,
     independentLanguageModelType: languageCognition.status().modelType,
     languageTraining: languageLearningWorker.status(),
+    languageCorpusDatabase: languageLearningWorker.status().corpusDatabase,
+    languageCorpusAdminEndpoint: "/api/admin/language-corpus/status",
     publicResearchWorker: learningWorkerForAdmin.status(),
     languageModuleReady: languageModule.status().ready,
     emotionalIntelligenceReady: emotionalIntelligence.status().ready,
@@ -1430,11 +1433,22 @@ app.post("/api/admin/knowledge/read-url", requireAdmin, async (req, res) => {
     return res.status(error.statusCode || 422).json({ error: error.message || "Ochiq sahifa bilim omboriga qo‘shilmadi." });
   }
 });
+app.get("/api/admin/language-corpus/status", requireAdmin, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try { return res.json({ ok: true, corpus: await languageCorpusStore.status(), languageModel: languageCognition.status() }); }
+  catch (_) { return res.status(503).json({ ok: false, error: "Til korpusi holatini o‘qib bo‘lmadi." }); }
+});
 app.post("/api/admin/knowledge/search", requireAdmin, async (req, res) => {
   const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
   if (query.length < 2 || query.length > 1000) return res.status(400).json({ error: "Qidiruv 2–1000 belgi bo‘lishi kerak." });
-  try { return res.json({ ok: true, results: await knowledgeStore.search(query, req.body?.limit || 6) }); }
-  catch (_) { return res.status(503).json({ error: "Bilim qidiruvi bajarilmadi." }); }
+  try {
+    const limit = req.body?.limit || 6;
+    const [stored, corpus] = await Promise.all([
+      knowledgeStore.search(query, limit),
+      languageCorpusStore.searchApproved(query, limit).catch(() => [])
+    ]);
+    return res.json({ ok: true, results: [...stored, ...corpus].slice(0, Math.max(1, Math.min(Number(limit) || 6, 12))) });
+  } catch (_) { return res.status(503).json({ error: "Bilim qidiruvi bajarilmadi." }); }
 });
 
 app.use("/api/chat", async (req, res, next) => {
@@ -1585,6 +1599,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   let localKnowledge = [];
   let cachedKnowledge = [];
   let storedKnowledge = [];
+  let corpusKnowledge = [];
   try {
     [localKnowledge, cachedKnowledge, storedKnowledge] = await Promise.all([
       // Keep the approved learning corpus small on Render Free. Full BM25
@@ -1595,7 +1610,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       researchCache.search(conversationMessage, 3),
       process.env.ENABLE_HEAVY_KNOWLEDGE_SEARCH === "true"
         ? knowledgeStore.search(conversationMessage, 3)
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      languageCorpusStore.searchApproved(conversationMessage, 3).catch(() => [])
     ]);
   } catch (_) {}
   // Search the public web when the local approved knowledge and persistent research cache
@@ -1605,7 +1621,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   // against this exact user question before either fallback generation or synthesis.
   const relevantLocalKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, localKnowledge);
   const relevantCachedKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, cachedKnowledge);
-  const relevantStoredKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, storedKnowledge);
+  const relevantStoredKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, [...storedKnowledge, ...corpusKnowledge]);
+  const knowledgeSources = relevantStoredKnowledge.map(item => ({ title: String(item.title || "Saqlangan bilim").slice(0,220), source: String(item.source || "").slice(0,1200), language: String(item.language || "auto"), author: String(item.author || item.attribution || "").slice(0,200), license: String(item.license || "").slice(0,200), licenseUrl: String(item.licenseUrl || "").slice(0,1000) })).filter(item => item.source);
   // Current-information questions must not fall back to old local or cached facts.
   const localCandidate = searchIntent.currentInfo ? null : nativeBrain.buildLocalReply(
     conversationMessage,
@@ -1625,7 +1642,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       webSearchUsed: false,
       synthesisModelConfigured: singleAgent.status().configured,
       detectedLanguage: languageModule.detectLanguage(message),
-      cognition
+      cognition,
+      knowledgeSources
     });
   }
   // Only greetings, thanks and plain arithmetic stay local. Every other question or task triggers fresh public research.
@@ -1906,6 +1924,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         pageRead: item.pageRead === true,
         host: String(item.host || "").slice(0, 180)
       })),
+      knowledgeSources: searchIntent.currentInfo ? [] : knowledgeSources,
       jobSearchUsed: searchIntent.isJobSearch,
       platformSearch: searchIntent.platforms,
       synthesisModelConfigured: singleAgent.status().configured,
@@ -1924,7 +1943,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       const modelAnswer = await singleAgent.answer(conversationMessage, entries.slice(0, 5), conversationContext);
       return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 5), conversationContext);
     };
-    let learned = [...localKnowledge, ...cachedKnowledge].slice(0, 8);
+    let learned = [...relevantLocalKnowledge, ...relevantCachedKnowledge, ...relevantStoredKnowledge].slice(0, 8);
     const parallel = taskRouting.category === "conversation"
       ? { used: false, reason: "trivial-conversation" }
       : await universalChatOrchestrator.run({
@@ -1955,6 +1974,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       parallelChat: universalChatOrchestrator.status(),
       reasoning: result.reasoning,
       knowledgeUsed: learned.length,
+      knowledgeSources: searchIntent.currentInfo ? [] : knowledgeSources,
       webResearchUsed,
       learning: nativeBrain.status(),
       cognition,

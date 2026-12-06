@@ -20,6 +20,7 @@ test("Tatoeba sentences retain attribution and are never factual auto-approval",
   const row = sources.safeSentence({ id: 123, text: "Salom, siz bugun qanday yordam bera olasiz?", owner: { username: "sample-user" } }, "uz");
   assert.equal(row.status, "pending-review");
   assert.equal(row.license, "CC BY 2.0 FR");
+  assert.equal(row.licenseUrl, "https://creativecommons.org/licenses/by/2.0/fr/");
   assert.equal(row.attribution, "sample-user");
   assert.equal(row.factualUseAllowed, false);
   assert.match(row.source, /tatoeba\.org/);
@@ -28,6 +29,7 @@ test("Tatoeba sentences retain attribution and are never factual auto-approval",
 test("invalid or unidentifiable Tatoeba rows are rejected", () => {
   assert.equal(sources.safeSentence({ id: 0, text: "This is a sufficiently long sentence." }, "en"), null);
   assert.equal(sources.safeSentence({ id: 42, text: "short" }, "en"), null);
+  assert.equal(sources.safeSentence({ id: 43, text: "This sentence has a non-compatible license and must be excluded.", license: { name: "CC BY-NC" } }, "en"), null);
 });
 
 test("sync imports bounded open sentences for all three languages as review-pending data", async () => {
@@ -36,7 +38,10 @@ test("sync imports bounded open sentences for all three languages as review-pend
   const calls = [];
   const fetchImpl = async url => {
     calls.push(url);
-    const lang = new URL(url).searchParams.get("lang");
+    const parsed = new URL(url);
+    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /wiki/" };
+    if (parsed.pathname.startsWith("/wiki/")) return { ok: true, status: 200, text: async () => "<main><div class=\"mw-parser-output\"><p>Unlicensed article body that is long enough for language pattern tests but has no license footer link.</p></div></main>" };
+    const lang = parsed.searchParams.get("lang");
     const row = lang === "uzb" ? { id: 101, text: "Salom, bu o‘zbek tilidagi ochiq namuna gapidir." } :
       lang === "eng" ? { id: 202, text: "Hello, this is an open example sentence in English." } :
       { id: 303, text: "Привет, это открытое примерное предложение на русском языке." };
@@ -45,13 +50,14 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.length, 18);
-    assert.deepEqual([...new Set(calls.map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
+    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
+    assert.ok(calls.some(url => new URL(url).pathname.startsWith("/wiki/")));
+    assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
-    assert.equal(sources.status().maxSentencesPerLanguage, 120);
+    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:120},{language:"en",limit:50},{language:"ru",limit:30}]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -81,4 +87,52 @@ test("short open corpus sentences enter the language-pattern model, not factual 
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test("Wikipedia article HTML is imported only when its footer declares CC BY-SA",async()=>{
+ const fetchImpl=async url=>{
+  const parsed=new URL(url);
+  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\nAllow: /wiki/"};
+  return{ok:true,status:200,text:async()=>"<main><div class=\"mw-parser-output\"><p>Uzbekistan is a country in Central Asia. This long sample article body is used for the licensed corpus test and contains enough text for language pattern processing.</p></div></main><footer>Text is available under <a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">Creative Commons Attribution-ShareAlike 4.0 License</a>.</footer>"};
+
+ };
+ const rows=await sources.fetchWikipediaPages("en",{fetchImpl,minRequestGapMs:0});
+ assert.equal(rows.length,3);
+ assert.ok(rows.every(row=>row.licenseUrl.includes("by-sa/4.0")&&row.status==="pending-review"&&row.factualUseAllowed===false));
+ assert.ok(rows.every(row=>row.attribution.includes("Wikimedia contributors")));
+});
+
+test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",async()=>{
+ const fetchImpl=async url=>{
+  const q=new URL(url).searchParams.get("q")||"x";
+  const base=Array.from(q).reduce((sum,ch)=>sum+ch.charCodeAt(0),0)*100;
+  const rows=Array.from({length:20},(_,i)=>({id:String(base+i),text:"This is a sufficiently long corpus sentence for the quota test "+q+" "+i+"."}));
+  return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
+ };
+ const [uz,en,ru]=await Promise.all(["uz","en","ru"].map(language=>sources.fetchTatoeba(language,{fetchImpl})));
+ assert.equal(uz.length,120);
+ assert.equal(en.length,50);
+ assert.equal(ru.length,30);
+});
+
+test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
+ const policy="User-agent: *\nDisallow: /api/\nAllow: /api/rest_v1/\nCrawl-delay: 3\nUser-agent: AnotherBot\nCrawl-delay: 20";
+ assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Test"),true);
+ assert.equal(sources.robotsPathAllowed(policy,"/api/private"),false);
+ assert.equal(sources.robotsPathAllowed("User-agent: *\nDisallow: /api/*/secret","/api/rest_v1/secret"),false);
+ assert.equal(sources.robotsCrawlDelayMs(policy),3000);
+});
+
+test("Tatoeba preserves sentence-level CC0 licensing when the API provides it",()=>{
+ const row=sources.safeSentence({id:987,text:"This sentence is explicitly released into the public domain.",license:{name:"CC0 1.0"},owner:{username:"cc0-author"}},"en");
+ assert.equal(row.license,"CC0 1.0");
+ assert.equal(row.licenseUrl,"https://creativecommons.org/publicdomain/zero/1.0/");
+ assert.equal(row.author,"cc0-author");
+});
+
+test("Wikipedia article path respects its robots.txt /w and /api blocks without bypassing them",()=>{
+ const policy="User-agent: *\nDisallow: /w/\nDisallow: /api/\nDisallow: /wiki/Special:";
+ assert.equal(sources.robotsPathAllowed(policy,"/wiki/Uzbekistan"),true);
+ assert.equal(sources.robotsPathAllowed(policy,"/w/rest.php/v1/page/Uzbekistan/with_html"),false);
+ assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Uzbekistan"),false);
 });

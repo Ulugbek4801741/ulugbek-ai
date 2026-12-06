@@ -1,6 +1,7 @@
 "use strict";
 const fs=require("node:fs/promises"), path=require("node:path"), crypto=require("node:crypto");
 const languageModule=require("./language-module");
+const languageCorpusStore=require("./language-corpus-store");
 const LANGUAGES=new Set(["uz","en","ru","tr","kk"]);
 const SOURCE_HOSTS=new Set(["uz.wikipedia.org","en.wikipedia.org","ru.wikipedia.org"]);
 const STOPWORDS={
@@ -71,13 +72,13 @@ function makePlan(intent,terms,evidenceCount){
 }
 function createLanguageCognition(options={}){
  const dataDir=path.resolve(options.dataDir||DATA_DIR), corpusFile=path.join(dataDir,"language-cognition-corpus.json"), modelFile=path.join(dataDir,"language-cognition-model.json");
- let model=null, writeQueue=Promise.resolve();
+ let model=null, writeQueue=Promise.resolve(),persistedModelHash=null;
  async function readJson(file,fallback){try{return JSON.parse(await fs.readFile(file,"utf8"));}catch(e){if(e.code==="ENOENT")return fallback;throw e;}}
  async function atomicWrite(file,value){
   writeQueue=writeQueue.catch(()=>{}).then(async()=>{await fs.mkdir(dataDir,{recursive:true});const temp=file+".tmp";await fs.writeFile(temp,JSON.stringify(value),{mode:0o600});await fs.rename(temp,file);});
   return writeQueue;
  }
- async function initialize(){model=await readJson(modelFile,null);return status();}
+ async function initialize(){if(languageCorpusStore.isConfigured()){const saved=await languageCorpusStore.loadModel();if(saved){model=saved;persistedModelHash=crypto.createHash("sha256").update(JSON.stringify({...saved,trainedAt:null})).digest("hex");return status();}}model=await readJson(modelFile,null);return status();}
  function languageStats(sentences){
   const unigram=new Map(),bigram=new Map(),trigram=new Map(),docFreq=new Map(),validation=[],trainSentences=[];
   const vocabulary=new Set();let tokenCount=0;
@@ -109,26 +110,50 @@ function createLanguageCognition(options={}){
    // may also contribute statistical language patterns, but never factual retrieval.
    const reviewed=entry?.status==="approved";
    const crawlerCandidate=entry?.status==="pending-review"&&
-    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)&&
-    ["public-encyclopedia-summary-unverified","public-web-page-unverified","permissive-license-open-source-project-notes","open-language-corpus-sentence-unverified","zip-language-training-corpus"].includes(entry.quality);
+    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)&&
+    ["public-encyclopedia-summary-unverified","public-web-page-unverified","permissive-license-open-source-project-notes","open-language-corpus-sentence-unverified","open-wikipedia-article-html-unverified","zip-language-training-corpus"].includes(entry.quality);
    if(!entry||(!reviewed&&!crawlerCandidate)||!trustedSource(entry.source,entry)||known.has(entry.source))continue;
    const text=String(entry.content||"").replace(/\s+/g," ").trim().slice(0,4000);
-   const minimumTextLength=["AutonomousLanguageCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)?12:160;
+   const minimumTextLength=["AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)?12:160;
    if(text.length<minimumTextLength||/(?:<script|javascript:|\b(?:api[_ -]?key|password|secret token)\b)/iu.test(text))continue;
    const detected=detectLanguage(text,entry.language),language=LANGUAGES.has(detected.code)?detected.code:"unknown";if(language==="unknown")continue;
    additions.push({id:crypto.randomUUID(),source:entry.source,title:String(entry.title||"Nomsiz manba").slice(0,180),language,text,
     sourceReviewStatus:entry.status,trainingScope:reviewed?"reviewed-language-patterns-only":entry.agent==="ZipLanguageTrainingAgent"?"user-uploaded-language-patterns-only":"unverified-language-patterns-only",
-    sourceAgent:entry.agent||null,sourceLicense:entry.license||null,
+    sourceAgent:entry.agent||null,sourceLicense:entry.license||null,sourceLicenseUrl:entry.licenseUrl||null,
     factualUseAllowed:false,collectedAt:entry.createdAt||new Date().toISOString()});
    known.add(entry.source);if(corpus.length+additions.length>=MAX_CORPUS_SOURCES)break;
   }
   const next=[...corpus,...additions].slice(-MAX_CORPUS_SOURCES);if(additions.length)await atomicWrite(corpusFile,next);
-  const all=[];for(const item of next){for(const sentence of splitSentences(item.text)){all.push({language:item.language,text:sentence});if(all.length>=MAX_SENTENCES)break;}if(all.length>=MAX_SENTENCES)break;}
-  const languages={};for(const code of LANGUAGES){const rows=all.filter(x=>x.language===code);if(rows.length)languages[code]=languageStats(rows);}
-  model={schemaVersion:1,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,languages,
+  const uniqueSentences=new Map();
+  for(const item of next){for(const sentence of splitSentences(item.text)){
+   const key=item.language+"\\n"+normalizeText(sentence);
+   if(!uniqueSentences.has(key))uniqueSentences.set(key,{language:item.language,text:sentence});
+   if(uniqueSentences.size>=MAX_SENTENCES)break;
+  }if(uniqueSentences.size>=MAX_SENTENCES)break;}
+  const all=[...uniqueSentences.values()];
+  const groups={uz:all.filter(x=>x.language==="uz"),en:all.filter(x=>x.language==="en"),ru:all.filter(x=>x.language==="ru")};
+  let trainingRows=all;
+  let trainingDistribution={mode:"available-data",target:{uz:60,en:25,ru:15},actual:{}};
+  if(groups.uz.length&&groups.en.length&&groups.ru.length){
+   const total=Math.floor(Math.min(groups.uz.length/0.60,groups.en.length/0.25,groups.ru.length/0.15));
+   const exact={uz:total*0.60,en:total*0.25,ru:total*0.15};
+   const quotas={uz:Math.floor(exact.uz),en:Math.floor(exact.en),ru:Math.floor(exact.ru)};
+   let remaining=total-Object.values(quotas).reduce((sum,value)=>sum+value,0);
+   for(const code of ["uz","en","ru"].sort((a,b)=>(exact[b]-Math.floor(exact[b]))-(exact[a]-Math.floor(exact[a])))){
+    if(remaining>0&&quotas[code]<groups[code].length){quotas[code]++;remaining--;}
+   }
+   const selected=[];
+   for(const code of ["uz","en","ru"]){const sorted=groups[code].slice().sort((a,b)=>hashIndex(code+"\\n"+a.text)-hashIndex(code+"\\n"+b.text));selected.push(...sorted.slice(0,quotas[code]));}
+   if(selected.length)trainingRows=selected;
+   const actual=Object.fromEntries(["uz","en","ru"].map(code=>[code,trainingRows.filter(x=>x.language===code).length]));
+   trainingDistribution={mode:"balanced-deduplicated-sampling",target:{uz:60,en:25,ru:15},actual,actualPercent:Object.fromEntries(["uz","en","ru"].map(code=>[code,Number((actual[code]/trainingRows.length*100).toFixed(2))])),uniqueCorpusSentences:all.length};
+  }
+  const languages={};for(const code of LANGUAGES){const rows=trainingRows.filter(x=>x.language===code);if(rows.length)languages[code]=languageStats(rows);}
+  model={schemaVersion:2,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,trainingSentenceCount:trainingRows.length,trainingDistribution,languages,
    safety:"Approved and crawler-candidate public text is used only for statistical language patterns; unreviewed facts are never auto-approved for factual chat answers.",neuralWeightsTrained:false};
   await atomicWrite(modelFile,model);
-  return{addedSources:additions.length,corpusSources:next.length,sentences:all.length,languages:Object.keys(languages),modelType:model.modelType,neuralWeightsTrained:false,
+  if(languageCorpusStore.isConfigured()){const fingerprint=crypto.createHash("sha256").update(JSON.stringify({...model,trainedAt:null})).digest("hex");if(fingerprint!==persistedModelHash){await languageCorpusStore.saveModel(model);persistedModelHash=fingerprint;}}
+  return{addedSources:additions.length,corpusSources:next.length,sentences:all.length,trainingSentences:trainingRows.length,trainingDistribution,languages:Object.keys(languages),modelType:model.modelType,neuralWeightsTrained:false,
    validation:Object.fromEntries(Object.entries(languages).map(([code,data])=>[code,data.validation]))};
  }
  function concepts(text,language){
@@ -164,9 +189,9 @@ function createLanguageCognition(options={}){
   const languages=model?.languages||{},trained=Boolean(model?.sourceCount>0&&model?.sentenceCount>0);return{ready:true,module:"ulugbek-independent-language-cognition",modelType:trained?model.modelType:"not-trained-yet",modelTrained:trained,trainingMode:"incremental-local-word-ngram-from-allowlisted-public-corpus",
    selfTrainingEnabled:true,internetSourceWorker:"lab-learning-worker",corpusSources:model?.sourceCount||0,sentenceCount:model?.sentenceCount||0,
    languages:Object.fromEntries(Object.entries(languages).map(([code,d])=>[code,{vocabularySize:d.vocabularySize,tokenCount:d.tokenCount,sentenceCount:d.sentenceCount,predictionReady:d.suggestionsReady,validation:d.validation}])),
-   neuralWeightsTrained:false,factualAutoApproval:false,unreviewedTextUsedOnlyForLanguagePatterns:true,persistence:"server-side-json-atomic-write",dataDirectory:path.basename(dataDir)};
+   neuralWeightsTrained:false,factualAutoApproval:false,unreviewedTextUsedOnlyForLanguagePatterns:true,persistence:languageCorpusStore.isConfigured()?"neon-postgresql-model-with-local-cache":"server-side-json-atomic-write",trainingDistribution:model?.trainingDistribution||null,trainingSentenceCount:model?.trainingSentenceCount||0,dataDirectory:path.basename(dataDir)};
  }
- return{initialize,trainFromEntries,analyze,concepts,scoreText,rankEvidence,suggestNextWords,status};
+ return{initialize,trainFromEntries,analyze,concepts,scoreText,rankEvidence,suggestNextWords,status,exportModel:()=>model,restoreModel:value=>{model=value;return status();}};
 }
 const defaultEngine=createLanguageCognition();
 module.exports={createLanguageCognition,tokenize,splitSentences,stemToken,trustedSource,intentOf,...defaultEngine};

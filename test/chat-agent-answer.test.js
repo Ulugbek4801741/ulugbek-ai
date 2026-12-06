@@ -57,3 +57,17 @@ test("runs specialist agents without requiring a hosted model key", async () => 
   assert.equal(result.lifecycle, "ephemeral-agents-deleted-after-task");
   assert.equal(fleet.status().activeAgents, 0);
 });
+
+test("chat retrieves saved knowledge and passes source attribution to the answer provider",async()=>{
+ let seenEntries=[],seenContext=null;
+ const answer=createChatAgentAnswer({
+  singleAgent:{answer:async(_prompt,entries,context)=>{seenEntries=entries;seenContext=context;return{reply:"Javob manbalarga tayandi."};}},
+  searchKnowledge:async()=>[{title:"Saqlangan hujjat",source:"https://example.org/doc",language:"uz",content:"Saqlangan dalil."}],
+  searchApprovedKnowledge:async()=>[{title:"Tasdiqlangan manba",source:"https://example.org/approved",language:"en",author:"Editor",license:"CC BY-SA 4.0",content:"Tasdiqlangan dalil."}]
+ });
+ const result=await answer("Foydalanuvchi topshirig'i: O‘zbekiston haqida nima bilasan?",[],{sessionId:"test"});
+ assert.equal(seenEntries.length,2);
+ assert.equal(seenContext.knowledgeEvidence.length,2);
+ assert.equal(result.knowledgeSources.length,2);
+ assert.ok(result.knowledgeSources.some(item=>item.source==="https://example.org/approved"));
+});
