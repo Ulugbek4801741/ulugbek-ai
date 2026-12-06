@@ -152,12 +152,13 @@ test("bounded response reader cancels oversized streaming bodies without bufferi
 });
 
 test("Wikipedia sync skips an oversized article and continues with later pages", async () => {
+  let articleRequests = 0;
   const fetchImpl = async url => {
     const parsed = new URL(url);
     if (parsed.pathname === "/robots.txt") {
       return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /wiki/" };
     }
-    if (parsed.pathname.endsWith("/Oʻzbekiston")) {
+    if (parsed.pathname.startsWith("/wiki/") && articleRequests++ === 0) {
       return {
         ok: true, status: 200,
         headers: { get: name => name.toLowerCase() === "content-length" ? String(9 * 1024 * 1024) : null },
