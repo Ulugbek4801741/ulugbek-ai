@@ -11,10 +11,10 @@ const { buildKnowledgeEntries } = require("./modules/github-research-memory");
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "data"));
 const FILE = path.join(DATA_DIR, "knowledge.json");
 const STATE_FILE = path.join(DATA_DIR, "learning-worker-state.json");
-const INTERVAL_MS = Math.max(60_000, Number(process.env.LEARNING_INTERVAL_MS) || 60_000);
+const INTERVAL_MS = Math.max(15_000, Number(process.env.LEARNING_INTERVAL_MS) || 15_000);
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
-const MAX_KNOWLEDGE_ITEMS = 2000;
+const MAX_KNOWLEDGE_ITEMS = 5000;
 const GITHUB_RESEARCH_MEMORY_URL = "https://raw.githubusercontent.com/Ulugbek4801741/ulugbek-ai/autonomous-research-memory/memory/latest.json";
 const GITHUB_RESEARCH_REFRESH_MS = 15 * 60 * 1000;
 
@@ -458,7 +458,7 @@ async function cycle() {
   // Wikipedia and general public-web research are independent fallbacks.
   // A robots.txt denial on one site must never prevent trying other public sources.
   try {
-    findings = await researchQuestion(topic);
+    findings = await researchQuestion(topic, language);
   } catch (error) {
     wikipediaError = clean(error.name === "AbortError" ? "Wikipedia so‘rovi vaqti tugadi." : error.message, 180);
   }
@@ -517,9 +517,10 @@ function stop() {
 function status() {
   return {
     ...state,
-    intervalMinutes: Math.round(INTERVAL_MS / 60_000),
+    intervalMinutes: Math.ceil(INTERVAL_MS / 60_000),
+    intervalSeconds: Math.round(INTERVAL_MS / 1000),
     parallelLanguages: 1,
-    maxCandidatesPerCycle: 6,
+    maxCandidatesPerCycle: 7,
     languagePriority: [
       { language: "uz", name: "O‘zbek", sharePercent: 60 },
       { language: "en", name: "Ingliz", sharePercent: 25 },
@@ -567,10 +568,11 @@ async function searchKnowledge(query, limit = 5) {
   }).filter(item => item.score > 0 && item.status === "approved")
     .sort((a, b) => b.score - a.score).slice(0, Math.max(1, Math.min(10, limit)));
 }
-async function researchQuestion(query) {
+async function researchQuestion(query, requestedLanguage = null) {
   const question = clean(query, 500);
   if (!question || question.length < 3) return [];
-  const languages = ["uz", "en", "ru"];
+  const languages = requestedLanguage ? [requestedLanguage] : ["uz", "en", "ru"];
+  if (languages.some(language => !Object.hasOwn(TOPICS, language))) throw new Error("Qo‘llab-quvvatlanmaydigan til.");
   const current = await readKnowledge();
   const known = new Set(current.map(item => item.source).filter(Boolean));
   const collected = [];
@@ -587,10 +589,10 @@ async function researchQuestion(query) {
       const searchUrl = new URL(base + "/w/api.php");
       searchUrl.search = new URLSearchParams({
         action: "query", list: "search", srsearch: question,
-        srlimit: "2", format: "json"
+        srlimit: "5", format: "json"
       }).toString();
       const payload = await fetchPublicJson(searchUrl.href, controller.signal);
-      const hits = Array.isArray(payload?.query?.search) ? payload.query.search.slice(0, 2) : [];
+      const hits = Array.isArray(payload?.query?.search) ? payload.query.search.slice(0, 5) : [];
       for (const hit of hits) {
         if (stopRequested) break;
         const title = clean(hit.title, 180);
