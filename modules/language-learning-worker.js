@@ -15,7 +15,7 @@ async function cycle(options={}){
  finally{running=false;if(started&&!stopped)timer=setTimeout(cycle,INTERVAL_MS);}
 }
 function start(){if(started&&!stopped)return status();stopped=false;started=true;startedAt=startedAt||new Date().toISOString();void cycle();return status();}
-function runOnce(){return cycle({force:true});}
+function runOnce(){if(timer)clearTimeout(timer);timer=null;return cycle({force:true});}
 function stop(){stopped=true;started=false;if(timer)clearTimeout(timer);timer=null;}
 function status(){return{enabled:started&&!stopped,started,running,startedAt,lastRunAt,lastResult,lastError,corpusDatabase:lastDatabaseSync,intervalMinutes:Math.round(INTERVAL_MS/60000),openSources:openLanguageSources.status(),...languageCognition.status()};}
 module.exports={start,stop,cycle,runOnce,status};
