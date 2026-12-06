@@ -331,6 +331,79 @@ router.post("/products", createLimit, async (req, res) => {
   } catch (_) { fail(res, 503, "Mahsulot serverga saqlanmadi. Server xotirasi yoki diskini tekshirish kerak."); }
 });
 
+
+router.get("/seller/products", async (req, res) => {
+  try {
+    const seller = await sellerByToken(tokenFrom(req));
+    if (!seller) return fail(res, 401, "Sotuvchi kabinet kaliti noto‘g‘ri yoki yo‘q.");
+    const products = await readList(files.products);
+    const own = products.filter(item => item.sellerPhone === seller.phone && item.status !== "deleted")
+      .map(item => ({ ...item, imageData: undefined, images: (item.images || []).length }));
+    res.set("Cache-Control", "no-store").json({ ok: true, products: own });
+  } catch (_) { fail(res, 503, "Sotuvchi mahsulotlarini o‘qib bo‘lmadi."); }
+});
+
+router.patch("/products/:id", async (req, res) => {
+  const seller = await sellerByToken(tokenFrom(req));
+  if (!seller) return fail(res, 401, "Sotuvchi kabinet kaliti noto‘g‘ri yoki yo‘q.");
+  const body = req.body || {};
+  const name = clean(body.name, 100), price = Number(body.price);
+  if (body.name !== undefined && name.length < 2) return fail(res, 400, "Mahsulot nomini to‘g‘ri kiriting.");
+  if (body.price !== undefined && (!Number.isFinite(price) || price < 0 || price > 100000000000)) return fail(res, 400, "Mahsulot narxi noto‘g‘ri.");
+  if (body.images !== undefined && (!Array.isArray(body.images) || body.images.length > 4 || body.images.some(image => !validImageData(image)))) {
+    return fail(res, 400, "Ko‘pi bilan 4 ta to‘g‘ri JPG, PNG yoki WEBP rasm yuboring.");
+  }
+  try {
+    const result = await mutateList(files.products, list => {
+      const item = list.find(value => value.id === req.params.id);
+      if (!item) return { error: "not-found" };
+      if (item.sellerPhone !== seller.phone) return { error: "forbidden" };
+      if (item.status === "deleted") return { error: "deleted" };
+      if (body.name !== undefined) item.name = name;
+      if (body.price !== undefined) item.price = Math.round(price);
+      if (body.description !== undefined) item.description = clean(body.description, 700);
+      if (body.category !== undefined) item.category = clean(body.category, 60);
+      if (body.region !== undefined) item.region = clean(body.region, 80);
+      if (body.district !== undefined) item.district = clean(body.district, 80);
+      if (body.city !== undefined) item.city = clean(body.city, 80);
+      if (body.colors !== undefined) item.colors = optionList(body.colors);
+      if (body.sizes !== undefined) item.sizes = optionList(body.sizes);
+      if (body.freeDelivery !== undefined) item.freeDelivery = body.freeDelivery === true;
+      if (body.discountPrice !== undefined) {
+        const discount = Number(body.discountPrice);
+        item.discountPrice = Number.isFinite(discount) && discount > 0 && discount < item.price ? Math.round(discount) : null;
+      }
+      if (body.images !== undefined) { item.images = body.images; item.imageData = body.images[0] || ""; }
+      item.updatedAt = new Date().toISOString();
+      return { product: { ...item, imageData: undefined } };
+    });
+    if (result.error === "not-found") return fail(res, 404, "Mahsulot topilmadi.");
+    if (result.error === "forbidden") return fail(res, 403, "Boshqa sotuvchining mahsulotini o‘zgartira olmaysiz.");
+    if (result.error === "deleted") return fail(res, 409, "O‘chirilgan mahsulotni tahrirlab bo‘lmaydi.");
+    return res.json({ ok: true, product: result.product });
+  } catch (_) { return fail(res, 503, "Mahsulot o‘zgarishlarini saqlab bo‘lmadi."); }
+});
+
+router.delete("/products/:id", async (req, res) => {
+  const seller = await sellerByToken(tokenFrom(req));
+  if (!seller) return fail(res, 401, "Sotuvchi kabinet kaliti noto‘g‘ri yoki yo‘q.");
+  try {
+    const result = await mutateList(files.products, list => {
+      const item = list.find(value => value.id === req.params.id);
+      if (!item) return { error: "not-found" };
+      if (item.sellerPhone !== seller.phone) return { error: "forbidden" };
+      if (item.status === "deleted") return { error: "deleted" };
+      item.status = "deleted";
+      item.deletedAt = new Date().toISOString();
+      return { ok: true };
+    });
+    if (result.error === "not-found") return fail(res, 404, "Mahsulot topilmadi.");
+    if (result.error === "forbidden") return fail(res, 403, "Boshqa sotuvchining mahsulotini o‘chira olmaysiz.");
+    if (result.error === "deleted") return fail(res, 409, "Mahsulot avval o‘chirilgan.");
+    return res.json({ ok: true, deleted: true });
+  } catch (_) { return fail(res, 503, "Mahsulotni o‘chirib bo‘lmadi."); }
+});
+
 router.post("/requests", createLimit, async (req, res) => {
   const body = req.body || {};
   const request = {
