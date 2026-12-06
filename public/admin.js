@@ -299,24 +299,75 @@ async function loadDeveloperAgent() {
   if (agent.lastError) $("developer-message").textContent = "Oxirgi xato: " + agent.lastError;
 }
 
+
+let pinLoginForm;
+let pinLoginInput;
+let pinSetupPanel;
+function ensurePinLoginForm() {
+  if (pinLoginForm) return;
+  pinLoginForm = document.createElement("form");
+  pinLoginForm.id = "pin-login-form";
+  pinLoginForm.className = "panel";
+  pinLoginForm.innerHTML = '<p class="eyebrow">10 KUNLIK QURILMA RUXSATI</p><h2>PIN-kod bilan kirish</h2><p class="muted">Administrator PIN-kodini kiriting. 10 kun ichida faol kirish bo‘lsa, muddat yangilanadi.</p>';
+  const label=document.createElement("label"); label.textContent="4 xonali PIN-kod";
+  pinLoginInput=document.createElement("input"); pinLoginInput.type="password"; pinLoginInput.inputMode="numeric";
+  pinLoginInput.autocomplete="current-password"; pinLoginInput.maxLength=4; pinLoginInput.pattern="[0-9]{4}";
+  pinLoginInput.required=true; pinLoginInput.placeholder="••••";
+  const button=document.createElement("button"); button.type="submit"; button.textContent="PIN bilan kirish";
+  const message=document.createElement("p"); message.id="pin-login-message"; message.className="error"; message.setAttribute("aria-live","polite");
+  pinLoginForm.append(label,pinLoginInput,button,message);
+  $("login-card").append(pinLoginForm);
+  pinLoginForm.addEventListener("submit",async event=>{
+    event.preventDefault(); button.disabled=true; message.textContent="PIN tekshirilmoqda…";
+    try {
+      await request("/api/admin/pin/login",{method:"POST",body:JSON.stringify({pin:pinLoginInput.value})});
+      pinLoginInput.value=""; message.textContent=""; await checkSession();
+    } catch(error) { pinLoginInput.value=""; message.textContent=error.message; }
+    finally { button.disabled=false; }
+  });
+}
+function ensurePinSetupPanel() {
+  if (pinSetupPanel) return;
+  pinSetupPanel=document.createElement("section"); pinSetupPanel.className="panel";
+  pinSetupPanel.innerHTML='<p class="eyebrow">10 KUNLIK XAVFSIZ ESLAB QOLISH</p><h2>4 xonali PIN-kod yarating</h2><p class="muted">Bu qurilmada 10 kun davomida 10 ta maxfiy kodni qayta kiritmasdan PIN orqali kirishingiz mumkin. 10 kun davomida kirmasangiz, PIN eslab qolish ruxsati tugaydi.</p>';
+  const first=document.createElement("input"); first.type="password"; first.inputMode="numeric"; first.maxLength=4; first.pattern="[0-9]{4}"; first.required=true; first.placeholder="Yangi 4 xonali PIN";
+  const confirm=document.createElement("input"); confirm.type="password"; confirm.inputMode="numeric"; confirm.maxLength=4; confirm.pattern="[0-9]{4}"; confirm.required=true; confirm.placeholder="PIN-kodni takrorlang";
+  const button=document.createElement("button"); button.type="button"; button.textContent="PIN-kodni saqlash";
+  const message=document.createElement("p"); message.className="error";
+  pinSetupPanel.append(first,confirm,button,message);
+  $("dashboard").prepend(pinSetupPanel);
+  button.addEventListener("click",async()=>{
+    if(!/^\\d{4}$/.test(first.value)||first.value!==confirm.value){message.textContent="PIN aynan 4 raqam bo‘lsin va ikkala maydon bir xil bo‘lsin.";return;}
+    button.disabled=true; message.textContent="PIN xavfsiz saqlanmoqda…";
+    try {
+      await request("/api/admin/pin/setup",{method:"POST",body:JSON.stringify({pin:first.value})});
+      first.value="";confirm.value="";message.textContent="PIN saqlandi. Ushbu qurilma 10 kun eslab qolinadi.";pinSetupPanel.hidden=true;
+    } catch(error){message.textContent=error.message;}
+    finally{button.disabled=false;}
+  });
+}
 async function checkSession() {
   try {
     const status = await request("/api/admin/status");
+    ensurePinLoginForm(); ensurePinSetupPanel();
     if (!status.configured) {
-      showDashboard(false);
-      $("login-error").textContent = "Serverda ADMIN_ACCESS_CODE va ADMIN_SESSION_SECRET maxfiy sozlamalari kiritilmagan.";
+      showDashboard(false); $("login-form").hidden=true; pinLoginForm.hidden=true;
+      $("login-error").textContent = "Serverda 10 ta ADMIN_ACCESS_CODES va ADMIN_SESSION_SECRET maxfiy sozlamalari to‘g‘ri kiritilmagan.";
       return;
     }
     if (status.authenticated) {
       showDashboard(true);
+      pinSetupPanel.hidden = status.pinRemembered === true;
       document.dispatchEvent(new Event("admin-session-ready"));
       await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview(), loadLanguageLearningStatus()]);
     } else {
       showDashboard(false);
+      $("login-form").hidden = status.pinRemembered === true;
+      pinLoginForm.hidden = status.pinRemembered !== true;
+      $("login-error").textContent = "";
     }
   } catch (_) {
-    showDashboard(false);
-    $("status").textContent = "Backend server talab qilinadi";
+    showDashboard(false); $("status").textContent = "Backend server talab qilinadi";
   }
 }
 function buildCodeInputs(containerId, prefix, heading) {
