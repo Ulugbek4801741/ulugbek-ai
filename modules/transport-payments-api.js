@@ -4,7 +4,7 @@ const crypto=require("node:crypto");
 const {Pool}=require("pg");
 const router=express.Router();
 const dbUrl=process.env.TRANSPORT_DATABASE_URL||process.env.DATABASE_URL;
-const pool=dbUrl?new Pool({connectionString:dbUrl,ssl:process.env.TRANSPORT_DATABASE_SSL==="require"?{rejectUnauthorized:true}:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:3,connectionTimeoutMillis:5000}):null;
+const pool=dbUrl?new Pool({connectionString:require("./postgres-connection").normalizePostgresConnectionString(dbUrl),ssl:process.env.TRANSPORT_DATABASE_SSL==="require"?{rejectUnauthorized:true}:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:3,connectionTimeoutMillis:5000}):null;
 const sha=v=>crypto.createHash("sha256").update(String(v)).digest("hex");
 const md5=v=>crypto.createHash("md5").update(String(v)).digest("hex");
 const equal=(a,b)=>{const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return x.length===y.length&&crypto.timingSafeEqual(x,y)};

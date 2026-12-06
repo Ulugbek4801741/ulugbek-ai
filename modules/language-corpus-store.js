@@ -9,7 +9,7 @@ let pool = null, schemaPromise = null, lastError = null;
 function getPool() {
   if (!DATABASE_URL) return null;
   if (!pool) {
-    pool = new Pool({ connectionString: DATABASE_URL, max: 2, connectionTimeoutMillis: 7000, idleTimeoutMillis: 10000, keepAlive: true });
+    pool = new Pool({ connectionString: require("./postgres-connection").normalizePostgresConnectionString(DATABASE_URL), max: 2, connectionTimeoutMillis: 7000, idleTimeoutMillis: 10000, keepAlive: true });
     pool.on("error", error => { lastError = String(error.message || error).slice(0, 180); });
   }
   return pool;

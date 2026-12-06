@@ -37,7 +37,7 @@ async function loadLanguageCorpusReview() {
   const corpus=statusData.corpus||{};
   $("language-corpus-review-summary").replaceChildren(
     metric("Manbalar",corpus.sources??0),
-    metric("Takrorlanmaydigan gaplar",corpus.unique_sentences??0),
+    metric("Ombordagi noyob gaplar (PostgreSQL)",corpus.unique_sentences??0),
     metric("Tekshiruvdagi fakt manbalari",corpus.pending_factual_review_sources??0),
     metric("Tasdiqlangan fakt manbalari",corpus.approved_factual_sources??0)
   );
@@ -77,6 +77,7 @@ async function loadLanguageLearningStatus() {
     metric("Til modeli", model),
     metric("Korpus manbalari", training.corpusSources ?? training.sourceCount ?? "—"),
     metric("O‘rganilgan gaplar", training.sentenceCount ?? "—"),
+    metric("Modelga ajratilgan o‘quv gaplari", training.trainingSentenceCount ?? "—"),
     metric("Oxirgi o‘qitish", training.lastRunAt ? new Date(training.lastRunAt).toLocaleString() : "—"),
     metric("Neyron vaznlar", training.neuralWeightsTrained ? "O‘qitilgan" : "Hali o‘qitilmagan"),
     metric("Ishchi holati", training.running ? "Ishlamoqda" : (training.enabled ? "Faol" : "To‘xtagan"))
