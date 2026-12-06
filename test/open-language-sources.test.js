@@ -100,3 +100,15 @@ test("Wikipedia REST summaries are imported only when per-page CC BY-SA metadata
  assert.ok(rows.every(row=>row.licenseUrl.includes("by-sa/4.0")&&row.status==="pending-review"&&row.factualUseAllowed===false));
  assert.ok(rows.every(row=>row.attribution.includes("Wikimedia contributors")));
 });
+
+test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",async()=>{
+ const fetchImpl=async url=>{
+  const q=new URL(url).searchParams.get("q")||"x";
+  const rows=Array.from({length:20},(_,i)=>({id:String(q)+"-"+i,text:"This is a sufficiently long corpus sentence for the quota test "+q+" "+i+"."}));
+  return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
+ };
+ const [uz,en,ru]=await Promise.all(["uz","en","ru"].map(language=>sources.fetchTatoeba(language,{fetchImpl})));
+ assert.equal(uz.length,120);
+ assert.equal(en.length,50);
+ assert.equal(ru.length,30);
+});
