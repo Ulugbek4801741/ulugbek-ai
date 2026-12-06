@@ -380,17 +380,42 @@ function buildCodeInputs(containerId, prefix, heading) {
   }
   return inputs;
 }
-const loginCodeInputs=buildCodeInputs("admin-login-codes","admin-code","Maxfiy bosqich");
 const currentCodeInputs=buildCodeInputs("current-admin-codes","current-admin-code","Joriy kod");
 const newCodeInputs=buildCodeInputs("new-admin-codes","new-admin-code","Yangi kod");
 const confirmCodeInputs=buildCodeInputs("confirm-admin-codes","confirm-admin-code","Tasdiqlash kodi");
+let loginStepNumber=1;
+let loginStepInput;
+function renderLoginStep() {
+  const host=$("admin-login-codes"); host.replaceChildren();
+  const label=document.createElement("label"); label.htmlFor="admin-login-step-code";
+  label.textContent="Maxfiy bosqich "+loginStepNumber+" / 10";
+  loginStepInput=document.createElement("input"); loginStepInput.id="admin-login-step-code";
+  loginStepInput.type="password"; loginStepInput.autocomplete="off"; loginStepInput.maxLength=256;
+  loginStepInput.required=true; loginStepInput.placeholder=" "+loginStepNumber+"-maxfiy kod";
+  loginStepInput.setAttribute("aria-label",label.textContent);
+  const progress=document.createElement("p"); progress.className="hint";
+  progress.textContent="To‘g‘ri kod kiritilgach keyingi bosqich oynasi ochiladi.";
+  host.append(label,loginStepInput,progress);
+  $("login-submit").textContent=loginStepNumber===10?"10-bosqichni tasdiqlash":"Keyingi bosqich";
+  loginStepInput.focus();
+}
+renderLoginStep();
 $("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault(); const button=$("login-submit"); button.disabled=true; $("login-error").textContent="10 ta kod tekshirilmoqda…";
+  event.preventDefault();
+  const button=$("login-submit"); button.disabled=true;
+  $("login-error").textContent=loginStepNumber+"-bosqich tekshirilmoqda…";
   try {
-    await request("/api/admin/login",{method:"POST",body:JSON.stringify({codes:loginCodeInputs.map(input=>input.value)})});
-    loginCodeInputs.forEach(input=>input.value=""); $("login-error").textContent=""; await checkSession();
-  } catch(error) { loginCodeInputs.forEach(input=>input.value=""); $("login-error").textContent=error.message; }
-  finally { button.disabled=false; }
+    const result=await request("/api/admin/login-step",{method:"POST",body:JSON.stringify({step:loginStepNumber,code:loginStepInput.value})});
+    loginStepInput.value="";
+    if(result.completed){$("login-error").textContent="";loginStepNumber=1;await checkSession();return;}
+    loginStepNumber=result.nextStep;
+    $("login-error").textContent="To‘g‘ri! "+(loginStepNumber)+"-bosqich ochildi.";
+    renderLoginStep();
+  } catch(error) {
+    loginStepNumber=1;
+    $("login-error").textContent=error.message+" Barcha bosqichlar boshidan boshlanadi.";
+    renderLoginStep();
+  } finally {button.disabled=false;}
 });
 $("change-code-form").addEventListener("submit", async (event) => {
   event.preventDefault();

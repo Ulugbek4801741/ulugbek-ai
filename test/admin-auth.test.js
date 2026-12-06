@@ -127,3 +127,27 @@ test("PIN must be exactly four digits and five wrong PIN attempts lock the devic
   for(let i=0;i<5;i++) await auth.loginWithPin({pin:"0000",rememberToken:remembered.token,identifier:"pin-device"});
   assert.equal((await auth.loginWithPin({pin:"7391",rememberToken:remembered.token,identifier:"pin-device"})).status,429);
 });
+
+test("ten admin codes are verified one screen at a time in strict order", async () => {
+  const codes=Array.from({length:10},(_,i)=>"sequential-stage-"+(i+1)+"-secret-2026");
+  const auth=createAdminAuth({accessCodes:codes,sessionSecret:secret});
+  const first=await auth.loginStep({code:codes[0],step:1,identifier:"step-device"});
+  assert.deepEqual({ok:first.ok,completed:first.completed,nextStep:first.nextStep},{ok:true,completed:false,nextStep:2});
+  const skipped=await auth.loginStep({code:codes[2],step:3,identifier:"step-device"});
+  assert.equal(skipped.ok,false);
+  assert.equal(skipped.status,409);
+  let result;
+  for(let step=1;step<=10;step++) result=await auth.loginStep({code:codes[step-1],step,identifier:"step-device"});
+  assert.equal(result.ok,true);
+  assert.equal(result.completed,true);
+  assert.equal(auth.verifySession(result.token,"step-device"),true);
+});
+test("a wrong sequential admin code resets progress and counts toward lockout", async () => {
+  const codes=Array.from({length:10},(_,i)=>"sequential-lock-"+(i+1)+"-secret-2026");
+  const auth=createAdminAuth({accessCodes:codes,sessionSecret:secret});
+  await auth.loginStep({code:codes[0],step:1,identifier:"step-lock"});
+  const wrong=await auth.loginStep({code:"incorrect-stage-two",step:2,identifier:"step-lock"});
+  assert.equal(wrong.ok,false);
+  assert.equal(wrong.reset,true);
+  assert.equal((await auth.loginStep({code:codes[1],step:2,identifier:"step-lock"})).status,409);
+});
