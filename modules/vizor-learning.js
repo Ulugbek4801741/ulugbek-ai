@@ -58,8 +58,8 @@ function createVizorLearning(options = {}) {
   const secret = String(options.sessionSecret || process.env.SOCIAL_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || "");
   const databaseUrl = String(options.databaseUrl || process.env.VIZOR_DATABASE_URL || "");
   const pool = databaseUrl ? new Pool({
-    connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: false },
+    connectionString: require("./postgres-connection").normalizePostgresConnectionString(databaseUrl),
+    ssl: { rejectUnauthorized: true },
     max: 5,
     idleTimeoutMillis: 10000,
     connectionTimeoutMillis: 8000
