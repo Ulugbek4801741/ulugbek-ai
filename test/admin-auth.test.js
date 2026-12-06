@@ -102,3 +102,28 @@ test("ten passcodes are changed as a complete set and persisted as scrypt hashes
     assert.equal(JSON.stringify(stored).includes(next[0]),false);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });
+
+test("four-digit PIN is remembered for ten days and expires after inactivity", async () => {
+  let now = 1_800_000_000_000;
+  const codes = Array.from({length:10},(_,i)=>"admin-stage-"+(i+1)+"-secret-2026");
+  const auth = createAdminAuth({accessCodes:codes,sessionSecret:secret,now:()=>now});
+  const remembered = auth.createPinRememberToken({pin:"4826",identifier:"device-pin"});
+  assert.equal(remembered.ok,true);
+  assert.equal(auth.pinRemembered(remembered.token,"device-pin"),true);
+  const login = await auth.loginWithPin({pin:"4826",rememberToken:remembered.token,identifier:"device-pin"});
+  assert.equal(login.ok,true);
+  assert.equal(auth.verifySession(login.token,"device-pin"),true);
+  assert.equal(auth.pinRemembered(login.rememberToken,"device-pin"),true);
+  now += 10*24*60*60*1000 + 1;
+  assert.equal(auth.pinRemembered(login.rememberToken,"device-pin"),false);
+  assert.equal((await auth.loginWithPin({pin:"4826",rememberToken:login.rememberToken,identifier:"device-pin"})).ok,false);
+});
+test("PIN must be exactly four digits and five wrong PIN attempts lock the device", async () => {
+  let now = 1_800_000_000_000;
+  const codes = Array.from({length:10},(_,i)=>"admin-stage-"+(i+1)+"-secret-2026");
+  const auth = createAdminAuth({accessCodes:codes,sessionSecret:secret,now:()=>now});
+  assert.equal(auth.createPinRememberToken({pin:"123",identifier:"pin-device"}).ok,false);
+  const remembered=auth.createPinRememberToken({pin:"7391",identifier:"pin-device"});
+  for(let i=0;i<5;i++) await auth.loginWithPin({pin:"0000",rememberToken:remembered.token,identifier:"pin-device"});
+  assert.equal((await auth.loginWithPin({pin:"7391",rememberToken:remembered.token,identifier:"pin-device"})).status,429);
+});
