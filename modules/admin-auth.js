@@ -71,7 +71,7 @@ function createAdminAuth(options = {}) {
     const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
     return encoded + "." + signature;
   }
-  function verifySession(token) {
+  function verifySession(token, identifier) {
     if (!configured() || typeof token !== "string") return false;
     const parts = token.split(".");
     if (parts.length !== 2) return false;
