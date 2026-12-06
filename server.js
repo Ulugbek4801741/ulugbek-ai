@@ -1433,6 +1433,26 @@ app.post("/api/admin/knowledge/read-url", requireAdmin, async (req, res) => {
     return res.status(error.statusCode || 422).json({ error: error.message || "Ochiq sahifa bilim omboriga qo‘shilmadi." });
   }
 });
+app.get("/api/admin/language-corpus/review-queue", requireAdmin, async (_req, res) => {
+  try {
+    const items = await languageCorpusStore.listPendingSources(30);
+    res.set("Cache-Control", "no-store");
+    res.json({ ok:true, items });
+  } catch (error) {
+    res.status(503).json({ ok:false, error:String(error.message||error).slice(0,180) });
+  }
+});
+app.post("/api/admin/language-corpus/review", requireAdmin, async (req, res) => {
+  try {
+    const sourceId=String(req.body?.sourceId||"");
+    const decision=String(req.body?.decision||"");
+    const item=await languageCorpusStore.reviewSource(sourceId,decision);
+    res.set("Cache-Control","no-store");
+    res.json({ ok:true, item, note:decision==="approve"?"Manba administrator tomonidan tasdiqlandi.":"Manba rad etildi." });
+  } catch (error) {
+    res.status(400).json({ ok:false, error:String(error.message||error).slice(0,180) });
+  }
+});
 app.get("/api/admin/language-corpus/status", requireAdmin, async (_req, res) => {
   res.set("Cache-Control", "no-store");
   try { return res.json({ ok: true, corpus: await languageCorpusStore.status(), languageModel: languageCognition.status() }); }
