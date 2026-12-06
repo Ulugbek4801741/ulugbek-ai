@@ -59,6 +59,7 @@ async function persistEntries(entries) {
       );
       const persistedSourceId = sourceResult.rows[0].source_id;
       if (sourceResult.rows[0].inserted) sourcesInserted++;
+      await client.query("DELETE FROM ulugbek_language_sentence_sources WHERE source_id=$1", [persistedSourceId]);
       for (const sentence of splitSentences(content)) {
         const sentenceHash = sha(language + "\n" + normalize(sentence));
         const tokenCount = (sentence.match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -68,6 +69,7 @@ async function persistEntries(entries) {
         linksInserted += link.rowCount;
       }
     }
+    await client.query("DELETE FROM ulugbek_language_corpus_sentences s WHERE NOT EXISTS (SELECT 1 FROM ulugbek_language_sentence_sources ss WHERE ss.sentence_hash=s.sentence_hash)");
     await client.query("COMMIT");
     lastError = null;
     return { ok: true, sourcesInserted, sentencesInserted, provenanceLinksInserted: linksInserted };
