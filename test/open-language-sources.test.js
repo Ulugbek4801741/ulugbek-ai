@@ -118,5 +118,6 @@ test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
  const policy="User-agent: *\\nDisallow: /api/\\nAllow: /api/rest_v1/\\nCrawl-delay: 3\\nUser-agent: AnotherBot\\nCrawl-delay: 20";
  assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Test"),true);
  assert.equal(sources.robotsPathAllowed(policy,"/api/private"),false);
+ assert.equal(sources.robotsPathAllowed("User-agent: *\\nDisallow: /api/*/secret","/api/rest_v1/secret"),false);
  assert.equal(sources.robotsCrawlDelayMs(policy),3000);
 });
