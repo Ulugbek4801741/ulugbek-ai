@@ -200,3 +200,41 @@ test("marketplace separates buyer and seller profile workspaces", async () => {
   assert.match(script, /seller\/conversations/);
   assert.match(script, /market-profile-role/);
 });
+
+
+test("seller can edit and delete only their own products", async () => {
+  const otherToken = "c".repeat(64);
+  const other = await fetch(base + "/products", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Boshqa sotuvchi mahsuloti", price: 1000, category: "Elektronika",
+      region: "Buxoro viloyati", district: "Buxoro tumani",
+      sellerName: "Boshqa sotuvchi", sellerPhone: "+998907654321",
+      sellerAccessToken: otherToken
+    })
+  });
+  assert.equal(other.status, 201);
+  const ownList = await fetch(base + "/seller/products", { headers: { authorization: "Bearer " + sellerToken } });
+  assert.equal(ownList.status, 200);
+  assert.ok((await ownList.json()).products.some(item => item.id === globalThis.testProductId));
+
+  const denied = await fetch(base + "/products/" + globalThis.testProductId, {
+    method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + otherToken },
+    body: JSON.stringify({ price: 1 })
+  });
+  assert.equal(denied.status, 403);
+
+  const updated = await fetch(base + "/products/" + globalThis.testProductId, {
+    method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + sellerToken },
+    body: JSON.stringify({ name: "Yangilangan Buxoro gilami", price: 500000, description: "Yangi tavsif", colors: ["Oq"] })
+  });
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).product.price, 500000);
+
+  const removed = await fetch(base + "/products/" + globalThis.testProductId, {
+    method: "DELETE", headers: { authorization: "Bearer " + sellerToken }
+  });
+  assert.equal(removed.status, 200);
+  const catalog = await fetch(base + "/products");
+  assert.ok(!(await catalog.json()).products.some(item => item.id === globalThis.testProductId));
+});
