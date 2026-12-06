@@ -77,3 +77,28 @@ test("admin login fails closed when server secrets are missing or too short", as
   assert.equal(auth.configured(), false);
   assert.equal((await auth.login({ code: "anything", identifier: "device" })).status, 503);
 });
+
+test("ten independent passcodes must all match in the correct order", async () => {
+  const codes=Array.from({length:10},(_,i)=>"test-stage-"+(i+1)+"-secret-2026");
+  const auth=createAdminAuth({accessCodes:codes,sessionSecret:secret});
+  const wrong=codes.slice(); wrong[6]="wrong-stage-seven-secret";
+  assert.equal((await auth.login({codes:wrong,identifier:"device-10"})).ok,false);
+  const valid=await auth.login({codes,identifier:"device-10"});
+  assert.equal(valid.ok,true);
+  assert.equal(auth.verifySession(valid.token,"device-10"),true);
+});
+test("ten passcodes are changed as a complete set and persisted as scrypt hashes", async () => {
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),"ulugbek-admin-ten-codes-"));
+  const storePath=path.join(dir,"auth.json");
+  const current=Array.from({length:10},(_,i)=>"current-stage-"+(i+1)+"-secret");
+  const next=Array.from({length:10},(_,i)=>"new-stage-"+(i+1)+"-secret-2026");
+  try {
+    const auth=createAdminAuth({accessCodes:current,sessionSecret:secret,storePath});
+    assert.equal((await auth.changeCodes({currentCodes:current,newCodes:next})).ok,true);
+    const restarted=createAdminAuth({accessCodes:current,sessionSecret:secret,storePath});
+    assert.equal((await restarted.login({codes:next,identifier:"device"})).ok,true);
+    const stored=JSON.parse(await fs.readFile(storePath,"utf8"));
+    assert.equal(stored.codes.length,10);
+    assert.equal(JSON.stringify(stored).includes(next[0]),false);
+  } finally { await fs.rm(dir,{recursive:true,force:true}); }
+});
