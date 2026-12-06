@@ -116,7 +116,7 @@ async function fetchTatoeba(language, options = {}) {
 function wait(ms) { return new Promise(resolve => setTimeout(resolve, Math.max(0, ms))); }
 function parseRobotsGroups(text) {
   const groups=[];let group=null;
-  for(const raw of String(text||"").split(/\\r?\\n/)){
+  for(const raw of String(text||"").split(/\r?\n/)){
     const line=raw.split("#",1)[0].trim();if(!line||!line.includes(":"))continue;
     const at=line.indexOf(":"),key=line.slice(0,at).trim().toLowerCase(),value=line.slice(at+1).trim();
     if(key==="user-agent"){
@@ -193,13 +193,13 @@ function cleanWikiHtml(value,max=12000) {
     .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"')
     .replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
     .replace(/&ndash;/gi,"–").replace(/&mdash;/gi,"—").replace(/&hellip;/gi,"…")
-    .replace(/&#(\\d+);/g,(_,n)=>{const code=Number(n);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";})
+    .replace(/&#(\d+);/g,(_,n)=>{const code=Number(n);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";})
     .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const code=parseInt(n,16);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";});
-  const html=String(value||"").replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi," ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi," ")
-    .replace(/<!--([\\s\\S]*?)-->/g," ")
-    .replace(/<\\/(?:p|div|li|h[1-6]|section|article|br|tr)>/gi,"\\n");
-  return decode(html.replace(/<[^>]*>/g," ")).replace(/\\s+/g," ").trim().slice(0,max);
+  const html=String(value||"").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ")
+    .replace(/<!--([\s\S]*?)-->/g," ")
+    .replace(/<\/(?:p|div|li|h[1-6]|section|article|br|tr)>/gi,"\n");
+  return decode(html.replace(/<[^>]*>/g," ")).replace(/\s+/g," ").trim().slice(0,max);
 }
 async function fetchWikipediaPages(language, options={}) {
   if(!WIKIPEDIA_TITLES[language])return [];
@@ -213,7 +213,7 @@ async function fetchWikipediaPages(language, options={}) {
       if(!await wikipediaRobotsAllows(host,pagePath,fetchImpl,minGapMs))continue;
       const page=await wikiRequest("https://"+host+pagePath,fetchImpl,minGapMs);
       const rawLicenseUrl=String(page?.license?.url||"");
-      if(!/creativecommons\\.org\\/licenses\\/by-sa\\/(?:3\\.0|4\\.0)/i.test(rawLicenseUrl))continue;
+      if(!/creativecommons\.org\/licenses\/by-sa\/(?:3\.0|4\.0)/i.test(rawLicenseUrl))continue;
       const licenseUrl=rawLicenseUrl.startsWith("//")?"https:"+rawLicenseUrl:rawLicenseUrl;
       const content=cleanWikiHtml(page?.html||"",12000);
       if(content.length<80)continue;
