@@ -1,6 +1,7 @@
 "use strict";
 const fs=require("node:fs/promises"), path=require("node:path"), crypto=require("node:crypto");
 const languageModule=require("./language-module");
+const languageCorpusStore=require("./language-corpus-store");
 const LANGUAGES=new Set(["uz","en","ru","tr","kk"]);
 const SOURCE_HOSTS=new Set(["uz.wikipedia.org","en.wikipedia.org","ru.wikipedia.org"]);
 const STOPWORDS={
@@ -77,7 +78,7 @@ function createLanguageCognition(options={}){
   writeQueue=writeQueue.catch(()=>{}).then(async()=>{await fs.mkdir(dataDir,{recursive:true});const temp=file+".tmp";await fs.writeFile(temp,JSON.stringify(value),{mode:0o600});await fs.rename(temp,file);});
   return writeQueue;
  }
- async function initialize(){model=await readJson(modelFile,null);return status();}
+ async function initialize(){if(languageCorpusStore.isConfigured()){const saved=await languageCorpusStore.loadModel();if(saved){model=saved;return status();}}model=await readJson(modelFile,null);return status();}
  function languageStats(sentences){
   const unigram=new Map(),bigram=new Map(),trigram=new Map(),docFreq=new Map(),validation=[],trainSentences=[];
   const vocabulary=new Set();let tokenCount=0;
@@ -123,12 +124,30 @@ function createLanguageCognition(options={}){
    known.add(entry.source);if(corpus.length+additions.length>=MAX_CORPUS_SOURCES)break;
   }
   const next=[...corpus,...additions].slice(-MAX_CORPUS_SOURCES);if(additions.length)await atomicWrite(corpusFile,next);
-  const all=[];for(const item of next){for(const sentence of splitSentences(item.text)){all.push({language:item.language,text:sentence});if(all.length>=MAX_SENTENCES)break;}if(all.length>=MAX_SENTENCES)break;}
-  const languages={};for(const code of LANGUAGES){const rows=all.filter(x=>x.language===code);if(rows.length)languages[code]=languageStats(rows);}
-  model={schemaVersion:1,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,languages,
+  const uniqueSentences=new Map();
+  for(const item of next){for(const sentence of splitSentences(item.text)){
+   const key=item.language+"\\n"+normalizeText(sentence);
+   if(!uniqueSentences.has(key))uniqueSentences.set(key,{language:item.language,text:sentence});
+   if(uniqueSentences.size>=MAX_SENTENCES)break;
+  }if(uniqueSentences.size>=MAX_SENTENCES)break;}
+  const all=[...uniqueSentences.values()];
+  const groups={uz:all.filter(x=>x.language==="uz"),en:all.filter(x=>x.language==="en"),ru:all.filter(x=>x.language==="ru")};
+  let trainingRows=all;
+  let trainingDistribution={mode:"available-data",target:{uz:60,en:25,ru:15},actual:{}};
+  if(groups.uz.length&&groups.en.length&&groups.ru.length){
+   const total=Math.floor(Math.min(groups.uz.length/0.60,groups.en.length/0.25,groups.ru.length/0.15));
+   const quotas={uz:Math.min(groups.uz.length,Math.floor(total*0.60)),en:Math.min(groups.en.length,Math.floor(total*0.25)),ru:Math.min(groups.ru.length,total-Math.floor(total*0.60)-Math.floor(total*0.25))};
+   const selected=[];
+   for(const code of ["uz","en","ru"]){const sorted=groups[code].slice().sort((a,b)=>hashIndex(code+"\\n"+a.text)-hashIndex(code+"\\n"+b.text));selected.push(...sorted.slice(0,quotas[code]));}
+   if(selected.length)trainingRows=selected;
+   trainingDistribution={mode:"balanced-deduplicated-sampling",target:{uz:60,en:25,ru:15},actual:Object.fromEntries(["uz","en","ru"].map(code=>[code,trainingRows.filter(x=>x.language===code).length])),uniqueCorpusSentences:all.length};
+  }
+  const languages={};for(const code of LANGUAGES){const rows=trainingRows.filter(x=>x.language===code);if(rows.length)languages[code]=languageStats(rows);}
+  model={schemaVersion:2,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,trainingSentenceCount:trainingRows.length,trainingDistribution,languages,
    safety:"Approved and crawler-candidate public text is used only for statistical language patterns; unreviewed facts are never auto-approved for factual chat answers.",neuralWeightsTrained:false};
   await atomicWrite(modelFile,model);
-  return{addedSources:additions.length,corpusSources:next.length,sentences:all.length,languages:Object.keys(languages),modelType:model.modelType,neuralWeightsTrained:false,
+  if(languageCorpusStore.isConfigured())await languageCorpusStore.saveModel(model);
+  return{addedSources:additions.length,corpusSources:next.length,sentences:all.length,trainingSentences:trainingRows.length,trainingDistribution,languages:Object.keys(languages),modelType:model.modelType,neuralWeightsTrained:false,
    validation:Object.fromEntries(Object.entries(languages).map(([code,data])=>[code,data.validation]))};
  }
  function concepts(text,language){
@@ -164,9 +183,9 @@ function createLanguageCognition(options={}){
   const languages=model?.languages||{},trained=Boolean(model?.sourceCount>0&&model?.sentenceCount>0);return{ready:true,module:"ulugbek-independent-language-cognition",modelType:trained?model.modelType:"not-trained-yet",modelTrained:trained,trainingMode:"incremental-local-word-ngram-from-allowlisted-public-corpus",
    selfTrainingEnabled:true,internetSourceWorker:"lab-learning-worker",corpusSources:model?.sourceCount||0,sentenceCount:model?.sentenceCount||0,
    languages:Object.fromEntries(Object.entries(languages).map(([code,d])=>[code,{vocabularySize:d.vocabularySize,tokenCount:d.tokenCount,sentenceCount:d.sentenceCount,predictionReady:d.suggestionsReady,validation:d.validation}])),
-   neuralWeightsTrained:false,factualAutoApproval:false,unreviewedTextUsedOnlyForLanguagePatterns:true,persistence:"server-side-json-atomic-write",dataDirectory:path.basename(dataDir)};
+   neuralWeightsTrained:false,factualAutoApproval:false,unreviewedTextUsedOnlyForLanguagePatterns:true,persistence:languageCorpusStore.isConfigured()?"neon-postgresql-model-with-local-cache":"server-side-json-atomic-write",trainingDistribution:model?.trainingDistribution||null,trainingSentenceCount:model?.trainingSentenceCount||0,dataDirectory:path.basename(dataDir)};
  }
- return{initialize,trainFromEntries,analyze,concepts,scoreText,rankEvidence,suggestNextWords,status};
+ return{initialize,trainFromEntries,analyze,concepts,scoreText,rankEvidence,suggestNextWords,status,exportModel:()=>model,restoreModel:value=>{model=value;return status();}};
 }
 const defaultEngine=createLanguageCognition();
 module.exports={createLanguageCognition,tokenize,splitSentences,stemToken,trustedSource,intentOf,...defaultEngine};
