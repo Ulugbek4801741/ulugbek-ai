@@ -28,6 +28,8 @@ let lastError = null;
 let lastAdded = 0;
 let running = false;
 let lastCounts = { uz: 0, en: 0, ru: 0 };
+let lastWikipediaSyncAt = null;
+let lastWikipediaFetched = 0;
 
 function clean(value, max = 1200) {
   return String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&")
@@ -243,6 +245,7 @@ async function sync(options = {}) {
     const known = new Set(current.map(item => item?.source).filter(Boolean));
     const additions = [];
     const errors = [];
+    lastWikipediaFetched = 0;
     for (const config of LANGUAGE_CONFIG) {
       let count = 0;
       try {
@@ -251,6 +254,8 @@ async function sync(options = {}) {
       } catch (error) { errors.push(config.code + " Tatoeba: " + String(error.message || error).slice(0, 100)); }
       try {
         const wikiRows = await fetchWikipediaPages(config.code, { fetchImpl });
+        lastWikipediaSyncAt = new Date().toISOString();
+        lastWikipediaFetched += wikiRows.length;
         for (const row of wikiRows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Wikipedia REST: " + String(error.message || error).slice(0, 100)); }
       lastCounts[config.code] = count;
@@ -268,7 +273,10 @@ function status() {
   return {
     ready: true,
     module: "ulugbek-open-language-sources",
-    connectedSources: ["tatoeba", "wikipedia-rest"],
+    connectedSources: lastWikipediaFetched > 0 ? ["tatoeba", "wikipedia-rest"] : ["tatoeba"],
+    configuredSources: ["wikipedia-rest"],
+    lastWikipediaSyncAt,
+    lastWikipediaFetched,
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
