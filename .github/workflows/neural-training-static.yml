@@ -17,3 +17,5 @@ jobs:
         run: python -m unittest training.test_prepare_corpus
       - name: Compile training scripts
         run: python -m py_compile training/prepare_corpus.py training/continue_pretrain_lora.py training/train_lora.py
+      - name: Ensure maintenance checks target only the designated production service
+        run: '! grep -n "ulugbek-ai2.onrender.com" .github/workflows/autonomous-maintenance.yml'
