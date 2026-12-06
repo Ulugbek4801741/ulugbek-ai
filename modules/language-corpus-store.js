@@ -51,7 +51,8 @@ async function persistEntries(entries) {
       const source = String(entry?.source || "").trim();
       const content = String(entry?.content || "").replace(/\s+/g, " ").trim().slice(0, 12000);
       const language = String(entry?.language || "").toLowerCase();
-      if (!/^https:\/\//i.test(source) || source.length > 2000 || !LANGUAGES.has(language) || content.length < 12) continue;
+      const consentedVoice = /^user:\/\/voice\/[a-f0-9]{64}$/i.test(source) && entry?.agent === "UserVoiceLanguageLearningAgent" && entry?.quality === "user-consented-voice-transcript" && entry?.status === "pending-review";
+      if ((!/^https:\/\//i.test(source) && !consentedVoice) || source.length > 2000 || !LANGUAGES.has(language) || content.length < 12) continue;
       const sourceId = sha(source), contentHash = sha(normalize(content));
       const parsedDate = new Date(entry.createdAt || Date.now());
       const collectedAt = Number.isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();

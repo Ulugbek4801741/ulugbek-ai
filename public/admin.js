@@ -77,10 +77,17 @@ async function loadLanguageLearningStatus() {
     metric("Til modeli", model),
     metric("Korpus manbalari", training.corpusSources ?? training.sourceCount ?? "—"),
     metric("O‘rganilgan gaplar", training.sentenceCount ?? "—"),
+    metric("O‘zbekcha lug‘at birliklari", training.languages?.uz?.vocabularySize ?? 0),
+    metric("Inglizcha lug‘at birliklari", training.languages?.en?.vocabularySize ?? 0),
+    metric("Ruscha lug‘at birliklari", training.languages?.ru?.vocabularySize ?? 0),
     metric("Modelga ajratilgan o‘quv gaplari", training.trainingSentenceCount ?? "—"),
     metric("Oxirgi o‘qitish", training.lastRunAt ? new Date(training.lastRunAt).toLocaleString() : "—"),
     metric("Neyron vaznlar", training.neuralWeightsTrained ? "O‘qitilgan" : "Hali o‘qitilmagan"),
-    metric("Ishchi holati", training.running ? "Ishlamoqda" : (training.enabled ? "Faol" : "To‘xtagan"))
+    metric("Fon o‘rganuvchi", training.enabled ? (training.running ? "Ishlamoqda" : "Faol") : "To‘xtagan"),
+    metric("Oxirgi xato", training.lastError || "Yo‘q"),
+    metric("YouTube audio ASR", data.youtube?.audioTranscription ? "Mavjud" : "Subtitr bilan cheklangan"),
+    metric("Brauzer nutqni tanish", (window.SpeechRecognition || window.webkitSpeechRecognition) ? "Mavjud" : "Qo‘llanmaydi"),
+    metric("Ovoz chiqarish", window.speechSynthesis ? "Mavjud" : "Qo‘llanmaydi")
   );
 }
 async function loadAutopilot() {
@@ -445,6 +452,71 @@ $("youtube-learning-form").addEventListener("submit", async event => {
       "Videodars qo‘shildi. Til: " + result.language + ". Litsenziya: " + result.license + ". Matn " + result.characters + " belgi. Fakt sifatida tasdiqlanmagan.";
     await loadLanguageLearningStatus();
   } catch (error) { $("youtube-learning-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+
+let voiceRecognition = null;
+let voiceListening = false;
+const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
+function voiceLocale() { return ({ uz: "uz-UZ", en: "en-US", ru: "ru-RU" })[$("voice-learning-language").value] || "uz-UZ"; }
+$("voice-learning-start").addEventListener("click", () => {
+  if (!SpeechRecognitionApi) { $("voice-learning-message").textContent = "Bu brauzer nutqni tanishni qo‘llamaydi. Chrome brauzeridan foydalaning yoki matnni qo‘lda kiriting."; return; }
+  try {
+    if (!voiceRecognition) {
+      voiceRecognition = new SpeechRecognitionApi();
+      voiceRecognition.continuous = true;
+      voiceRecognition.interimResults = false;
+      voiceRecognition.maxAlternatives = 1;
+      voiceRecognition.onresult = event => {
+        let added = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) added += event.results[i][0].transcript + " ";
+        const field = $("voice-learning-transcript");
+        field.value = (field.value + " " + added).trim().slice(0, 4000);
+      };
+      voiceRecognition.onerror = event => { $("voice-learning-message").textContent = "Nutqni tanish xatosi: " + event.error + ". Matnni tekshirib, kerak bo‘lsa qo‘lda kiriting."; };
+      voiceRecognition.onend = () => {
+        voiceListening = false;
+        $("voice-learning-start").disabled = false;
+        $("voice-learning-stop").disabled = true;
+      };
+    }
+    voiceRecognition.lang = voiceLocale();
+    voiceRecognition.start();
+    voiceListening = true;
+    $("voice-learning-start").disabled = true;
+    $("voice-learning-stop").disabled = false;
+    $("voice-learning-message").textContent = "Mikrofon tinglamoqda. Gapiring…";
+  } catch (error) { $("voice-learning-message").textContent = error.message || "Mikrofonni ishga tushirib bo‘lmadi."; }
+});
+$("voice-learning-stop").addEventListener("click", () => {
+  voiceListening = false;
+  try { voiceRecognition?.stop(); } catch (_) {}
+  $("voice-learning-start").disabled = false;
+  $("voice-learning-stop").disabled = true;
+  $("voice-learning-message").textContent = "Nutqni yozib olish to‘xtatildi. Matnni tekshiring.";
+});
+$("voice-learning-speak").addEventListener("click", () => {
+  const text = $("voice-learning-transcript").value.trim();
+  if (!text) { $("voice-learning-message").textContent = "Avval matn kiriting yoki mikrofon orqali gapiring."; return; }
+  if (!window.speechSynthesis) { $("voice-learning-message").textContent = "Bu brauzer ovoz chiqarishni qo‘llamaydi."; return; }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voiceLocale();
+  utterance.rate = 0.9;
+  window.speechSynthesis.speak(utterance);
+  $("voice-learning-message").textContent = "Brauzer matnni ovoz chiqarib o‘qimoqda.";
+});
+$("voice-learning-save").addEventListener("click", async () => {
+  const button = $("voice-learning-save");
+  const text = $("voice-learning-transcript").value.trim();
+  if (!$("voice-learning-consent").checked) { $("voice-learning-message").textContent = "Saqlash uchun avval aniq rozilik katagini belgilang."; return; }
+  if (text.length < 40) { $("voice-learning-message").textContent = "O‘quv matni kamida 40 belgidan iborat bo‘lsin."; return; }
+  button.disabled = true;
+  try {
+    const result = await request("/api/admin/language/voice/learn", { method: "POST", body: JSON.stringify({ text, language: $("voice-learning-language").value, consent: true }) });
+    $("voice-learning-message").textContent = result.duplicate ? "Bu matn avval saqlangan." : "Rozilik bilan til andozalarini o‘rganish bazasiga qo‘shildi. Fakt sifatida ishlatilmaydi.";
+    await loadLanguageLearningStatus();
+  } catch (error) { $("voice-learning-message").textContent = error.message; }
   finally { button.disabled = false; }
 });
 $("permissions-refresh").addEventListener("click", () => loadAgentPermissions().catch(error => { $("permissions-message").textContent = error.message; }));

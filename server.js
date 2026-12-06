@@ -39,6 +39,7 @@ const knowledgeZip = require("./modules/knowledge-zip");
 const knowledgeVaultSync = require("./modules/knowledge-vault-sync");
 const publicWebReader = require("./modules/public-web-reader");
 const youtubeTranscript = require("./modules/youtube-transcript");
+const voiceLanguageLearning = require("./modules/voice-language-learning");
 const multiSourceResearch = require("./modules/multi-source-research");
 const developerAgent = require("./developer-agent");
 const agentPermissions = require("./agent-permissions");
@@ -763,7 +764,8 @@ app.post("/api/translation/translate", async (req, res) => {
 
 app.get("/api/language/status", (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ ok: true, language: languageModule.status(), languageLearning: languageLearningWorker.status() });
+  res.json({ ok: true, language: languageModule.status(), languageLearning: languageLearningWorker.status(),
+    youtube: youtubeTranscript.status(), voice: voiceLanguageLearning.status() });
 });
 
 app.get("/api/language/sources", (_req, res) => {
@@ -774,7 +776,7 @@ app.get("/api/language/sources", (_req, res) => {
 app.post("/api/admin/language/sources/sync", requireAdmin, async (_req, res) => {
   try {
     const sources = await openLanguageSources.sync({ force: true });
-    await languageLearningWorker.cycle();
+    await languageLearningWorker.runOnce();
     return res.json({ ok: true, sources, learning: languageLearningWorker.status() });
   } catch (error) {
     return res.status(503).json({ ok: false, error: error.message || "Ochiq til manbalari sinxronlanmadi." });
@@ -1027,11 +1029,26 @@ app.post("/api/research/compare", capabilityRateLimit, async (req, res) => {
 app.post("/api/admin/youtube/learn", requireAdmin, capabilityRateLimit, async (req, res) => {
   try {
     const imported = await youtubeTranscript.importForLanguageLearning(req.body?.url || req.body?.videoId);
-    if (imported.imported) await languageLearningWorker.cycle();
+    if (imported.imported) await languageLearningWorker.runOnce();
     res.set("Cache-Control", "no-store");
     return res.json({ ok: true, ...imported, learning: languageLearningWorker.status() });
   } catch (error) {
     return res.status(error.statusCode || 502).json({ ok: false, error: error.message || "YouTube videodarsini til o‘rganish omboriga qo‘shib bo‘lmadi." });
+  }
+});
+
+app.post("/api/admin/language/voice/learn", requireAdmin, capabilityRateLimit, async (req, res) => {
+  try {
+    const imported = await voiceLanguageLearning.saveTranscript({
+      text: req.body?.text,
+      language: req.body?.language,
+      consent: req.body?.consent === true
+    });
+    if (imported.imported) await languageLearningWorker.runOnce();
+    res.set("Cache-Control", "no-store");
+    return res.status(imported.duplicate ? 200 : 201).json({ ok: true, ...imported, learning: languageLearningWorker.status() });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ ok: false, error: error.message || "Ovozli matn til korpusiga qo‘shilmadi." });
   }
 });
 
@@ -2170,8 +2187,7 @@ agentRuntime.startWorker().then(() => {
     if (!ENABLE_BACKGROUND_WORKERS) {
       console.log("Yengil hosting rejimi: chat va API xizmatlari faol; admin autopilot va developer agentlar ishga tushirilmadi.");
       if (ENABLE_PUBLIC_LEARNING_WORKER) {
-        console.log("Faqat ruxsat etilgan ochiq manbalarni o‘qiydigan research va language-learning workerlar ishga tushmoqda.");
-        learningWorker.start();
+        console.log("Faqat ruxsat etilgan ochiq til manbalari va til o‘rganuvchi worker ishga tushmoqda.");
         languageLearningWorker.start();
       }
       return;

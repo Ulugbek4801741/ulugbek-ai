@@ -59,6 +59,13 @@
 <button id="youtube-learning-submit" type="submit">Videodan til o‘rganishni boshlash</button>
 </form>
 <p id="youtube-learning-message" class="error" aria-live="polite"></p>
+<h3>Jonli ovozli mashq va transkripsiya</h3>
+<p class="muted">Mikrofon orqali gapiring: brauzer nutqni matnga aylantiradi. Brauzerning nutqni tanish xizmati audio oqimini qayta ishlashi mumkin; ULUGBEK AI serveri audio yozuvni saqlamaydi, faqat siz rozilik bergan transkriptni saqlaydi. Bu YouTube videosining audio yo‘lagini serverda avtomatik tinglash emas. Maxfiy ma’lumot, parol yoki telefon raqamini aytmang. Ovozli matn umumiy til andozalarini o‘rgatish uchun faqat quyidagi rozilik belgilansa saqlanadi.</p>
+<div class="task-actions"><label for="voice-learning-language">Nutq tili</label><select id="voice-learning-language"><option value="uz">O‘zbek</option><option value="en">English</option><option value="ru">Русский</option></select><button id="voice-learning-start" type="button">Mikrofonni yoqish</button><button id="voice-learning-stop" class="secondary" type="button" disabled>To‘xtatish</button></div>
+<label for="voice-learning-transcript">Aniqlangan nutq matni (tahrirlash mumkin)</label>
+<textarea id="voice-learning-transcript" rows="4" maxlength="4000" placeholder="Mikrofon orqali gapiring yoki matnni shu yerga kiriting"></textarea>
+<div class="task-actions"><button id="voice-learning-speak" class="secondary" type="button">Matnni ovoz chiqarib o‘qish</button><label><input id="voice-learning-consent" type="checkbox"> Men ushbu matnni umumiy til andozalarini o‘rgatish uchun ULUGBEK AI bilim bazasiga saqlashga roziman.</label><button id="voice-learning-save" type="button">Rozilik bilan o‘quv bazasiga qo‘shish</button></div>
+<p id="voice-learning-message" class="error" aria-live="polite"></p>
 <div id="language-learning-status" class="grid">Til o‘rganish holati yuklanmoqda…</div>
 </section>
 <section class="panel" id="agent-permissions">
