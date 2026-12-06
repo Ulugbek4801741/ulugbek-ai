@@ -1597,6 +1597,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   let localKnowledge = [];
   let cachedKnowledge = [];
   let storedKnowledge = [];
+  let corpusKnowledge = [];
   try {
     [localKnowledge, cachedKnowledge, storedKnowledge] = await Promise.all([
       // Keep the approved learning corpus small on Render Free. Full BM25
@@ -1607,7 +1608,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       researchCache.search(conversationMessage, 3),
       process.env.ENABLE_HEAVY_KNOWLEDGE_SEARCH === "true"
         ? knowledgeStore.search(conversationMessage, 3)
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      languageCorpusStore.searchApproved(conversationMessage, 3).catch(() => [])
     ]);
   } catch (_) {}
   // Search the public web when the local approved knowledge and persistent research cache
@@ -1617,7 +1619,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   // against this exact user question before either fallback generation or synthesis.
   const relevantLocalKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, localKnowledge);
   const relevantCachedKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, cachedKnowledge);
-  const relevantStoredKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, storedKnowledge);
+  const relevantStoredKnowledge = sourceRelevance.filterRelevantSources(conversationMessage, [...storedKnowledge, ...corpusKnowledge]);
+  const knowledgeSources = relevantStoredKnowledge.map(item => ({ title: String(item.title || "Saqlangan bilim").slice(0,220), source: String(item.source || "").slice(0,1200), language: String(item.language || "auto"), author: String(item.author || item.attribution || "").slice(0,200), license: String(item.license || "").slice(0,200), licenseUrl: String(item.licenseUrl || "").slice(0,1000) })).filter(item => item.source);
   // Current-information questions must not fall back to old local or cached facts.
   const localCandidate = searchIntent.currentInfo ? null : nativeBrain.buildLocalReply(
     conversationMessage,
@@ -1637,7 +1640,8 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       webSearchUsed: false,
       synthesisModelConfigured: singleAgent.status().configured,
       detectedLanguage: languageModule.detectLanguage(message),
-      cognition
+      cognition,
+      knowledgeSources
     });
   }
   // Only greetings, thanks and plain arithmetic stay local. Every other question or task triggers fresh public research.
@@ -1936,7 +1940,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       const modelAnswer = await singleAgent.answer(conversationMessage, entries.slice(0, 5), conversationContext);
       return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 5), conversationContext);
     };
-    let learned = [...localKnowledge, ...cachedKnowledge].slice(0, 8);
+    let learned = [...relevantLocalKnowledge, ...relevantCachedKnowledge, ...relevantStoredKnowledge].slice(0, 8);
     const parallel = taskRouting.category === "conversation"
       ? { used: false, reason: "trivial-conversation" }
       : await universalChatOrchestrator.run({
@@ -1967,6 +1971,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       parallelChat: universalChatOrchestrator.status(),
       reasoning: result.reasoning,
       knowledgeUsed: learned.length,
+      knowledgeSources,
       webResearchUsed,
       learning: nativeBrain.status(),
       cognition,
