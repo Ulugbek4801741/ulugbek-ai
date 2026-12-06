@@ -50,8 +50,8 @@ function decodeText(value) {
 
 function readMeta(html, key) {
   const source = String(html || "");
-  const first = new RegExp('<meta[^>]+(?:property|name)=["\\\\']' + key + '["\\\\'][^>]+content=["\\\\']([^"\\\\']*)["\\\\']', "i");
-  const second = new RegExp('<meta[^>]+content=["\\\\']([^"\\\\']*)["\\\\'][^>]+(?:property|name)=["\\\\']' + key + '["\\\\']', "i");
+  const first = new RegExp("<meta[^>]+(?:property|name)=[\"']" + key + "[\"'][^>]+content=[\"']([^\"']*)[\"']", "i");
+  const second = new RegExp("<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"']" + key + "[\"']", "i");
   const match = source.match(first) || source.match(second);
   return match ? decodeText(match[1]) : "";
 }
