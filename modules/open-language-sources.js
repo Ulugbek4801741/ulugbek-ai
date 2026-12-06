@@ -118,6 +118,7 @@ function robotsPathAllowed(text, targetPath) {
     const at=line.indexOf(":"), key=line.slice(0,at).trim().toLowerCase(), value=line.slice(at+1).trim();
     if(key==="user-agent"){if(!group||group.rulesStarted){group={agents:[],rules:[],rulesStarted:false};groups.push(group);}group.agents.push(value.toLowerCase());}
     else if(group&&(key==="allow"||key==="disallow")){group.rulesStarted=true;if(value)group.rules.push({allow:key==="allow",path:value});}
+    else if(group&&key==="crawl-delay")group.rulesStarted=true;
   }
   const selected=groups.filter(g=>g.agents.includes("*")||g.agents.some(a=>"ulugbek-ai-language-corpus".startsWith(a)));
   const rules=selected.flatMap(g=>g.rules).filter(r=>targetPath.startsWith(r.path)).sort((a,b)=>b.path.length-a.path.length);
