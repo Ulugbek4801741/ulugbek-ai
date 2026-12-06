@@ -45,12 +45,13 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.length, 9);
+    assert.equal(calls.length, 18);
     assert.deepEqual([...new Set(calls.map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
+    assert.equal(sources.status().maxSentencesPerLanguage, 120);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

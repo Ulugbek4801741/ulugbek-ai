@@ -7,11 +7,11 @@ const crypto = require("node:crypto");
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
 const REFRESH_MS = 60 * 60 * 1000;
-const MAX_PER_LANGUAGE = 60;
+const MAX_PER_LANGUAGE = 120;
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun"], name: "O‘zbekcha", share: 60 },
-  { code: "en", api: "eng", queries: ["hello", "thanks", "today"], name: "English", share: 25 },
-  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня"], name: "Русский", share: 15 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak"], name: "O‘zbekcha", share: 60 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please"], name: "English", share: 25 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста"], name: "Русский", share: 15 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "CC BY 2.0 FR (verify sentence attribution)", mode: "api-sync", factualUse: false },
@@ -150,6 +150,8 @@ function status() {
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
     syncIntervalHours: 1,
+    maxSentencesPerLanguage: MAX_PER_LANGUAGE,
+    queriesPerLanguage: LANGUAGE_CONFIG.map(item => ({ language: item.code, count: item.queries.length })),
     lastSyncAt,
     lastAdded,
     lastCounts,
