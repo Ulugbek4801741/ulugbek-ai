@@ -411,6 +411,17 @@ app.post("/api/admin/learning/:id/review", requireAdmin, async (req, res) => {
     return res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : "Tekshiruv holatini saqlab bo‘lmadi." });
   }
 });
+app.post("/api/admin/login-step", (req, res) => {
+  if (!isSameOriginRequest(req)) return res.status(403).json({ error: "Kirish so‘rovi faqat shu saytning o‘zidan yuborilishi mumkin." });
+  const deviceIdentifier = getAdminDeviceIdentifier(req, res);
+  const result = adminAuth.loginStep({ code:req.body?.code, step:req.body?.step, identifier:deviceIdentifier });
+  res.set("Cache-Control","no-store");
+  if (!result.ok) return res.status(result.status).json({error:result.error,remainingAttempts:result.remainingAttempts,reset:result.reset===true});
+  if (!result.completed) return res.json({ok:true,completed:false,nextStep:result.nextStep});
+  res.setHeader("Set-Cookie","ulugbek_admin="+encodeURIComponent(result.token)+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600");
+  return res.json({ok:true,completed:true,expiresAt:result.expiresAt,sessionMinutes:60});
+});
+
 app.post("/api/admin/login", (req, res, next) => {
   if (!isSameOriginRequest(req)) return res.status(403).json({ error: "Kirish so‘rovi faqat shu saytning o‘zidan yuborilishi mumkin." });
   next();
