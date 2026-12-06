@@ -141,7 +141,7 @@ test("administrator review decisions update or remove cached training sources",a
  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),"ulugbek-review-sync-"));
  const engine=createLanguageCognition({dataDir});
  t.after(async()=>fs.rm(dataDir,{recursive:true,force:true}));
- const entry={title:"Reviewed Wikipedia page",content:sampleText(),source:"https://en.wikipedia.org/wiki/Review_test",language:"en",agent:"AutonomousWikipediaArticleCorpusAgent",quality:"open-wikipedia-article-html-unverified",status:"pending-review"};
+ const entry={title:"Reviewed Wikipedia page",content:Array.from({length:18},(_,i)=>"English language corpus review test sentence number "+i+" checks source metadata and learning patterns.").join(" "),source:"https://en.wikipedia.org/wiki/Review_test",language:"en",agent:"AutonomousWikipediaArticleCorpusAgent",quality:"open-wikipedia-article-html-unverified",status:"pending-review"};
  await engine.trainFromEntries([entry]);
  let corpus=JSON.parse(await fs.readFile(path.join(dataDir,"language-cognition-corpus.json"),"utf8"));
  assert.equal(corpus.length,1);
