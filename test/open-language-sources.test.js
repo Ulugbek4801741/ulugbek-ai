@@ -129,3 +129,10 @@ test("Tatoeba preserves sentence-level CC0 licensing when the API provides it",(
  assert.equal(row.licenseUrl,"https://creativecommons.org/publicdomain/zero/1.0/");
  assert.equal(row.author,"cc0-author");
 });
+
+test("Wikipedia article path respects its robots.txt /w and /api blocks without bypassing them",()=>{
+ const policy="User-agent: *\\nDisallow: /w/\\nDisallow: /api/\\nDisallow: /wiki/Special:";
+ assert.equal(sources.robotsPathAllowed(policy,"/wiki/Uzbekistan"),true);
+ assert.equal(sources.robotsPathAllowed(policy,"/w/rest.php/v1/page/Uzbekistan/with_html"),false);
+ assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Uzbekistan"),false);
+});
