@@ -83,7 +83,7 @@ async function persistEntries(entries) {
 }
 async function loadEntries() {
   await ensureSchema();
-  const result = await getPool().query("SELECT title,source_url AS source,language,content,author,license,license_url AS "licenseUrl",attribution,source_agent AS agent,quality,review_status AS status,training_scope AS \"trainingScope\",factual_use_allowed AS \"factualUseAllowed\",collected_at AS \"createdAt\" FROM ulugbek_language_corpus_sources ORDER BY collected_at ASC,source_url ASC");
+  const result = await getPool().query("SELECT title,source_url AS source,language,content,author,license,license_url AS \"licenseUrl\",attribution,source_agent AS agent,quality,review_status AS status,training_scope AS \"trainingScope\",factual_use_allowed AS \"factualUseAllowed\",collected_at AS \"createdAt\" FROM ulugbek_language_corpus_sources ORDER BY collected_at ASC,source_url ASC");
   return result.rows;
 }
 async function saveModel(model) {
@@ -99,7 +99,7 @@ async function loadModel() {
 async function searchApproved(query, limit = 6) {
   await ensureSchema();
   const safeLimit = Math.max(1,Math.min(Number(limit) || 6,12));
-  const result = await getPool().query("SELECT title,source_url AS source,language,author,license,license_url AS "licenseUrl",attribution,content,ts_rank(to_tsvector('simple',coalesce(title,'') || ' ' || content),websearch_to_tsquery('simple',$1)) AS score,updated_at AS \"updatedAt\" FROM ulugbek_language_corpus_sources WHERE review_status='approved' AND factual_use_allowed=TRUE AND to_tsvector('simple',coalesce(title,'') || ' ' || content) @@ websearch_to_tsquery('simple',$1) ORDER BY score DESC,updated_at DESC LIMIT $2", [String(query || "").trim().slice(0,1000),safeLimit]);
+  const result = await getPool().query("SELECT title,source_url AS source,language,author,license,license_url AS \"licenseUrl\",attribution,content,ts_rank(to_tsvector('simple',coalesce(title,'') || ' ' || content),websearch_to_tsquery('simple',$1)) AS score,updated_at AS \"updatedAt\" FROM ulugbek_language_corpus_sources WHERE review_status='approved' AND factual_use_allowed=TRUE AND to_tsvector('simple',coalesce(title,'') || ' ' || content) @@ websearch_to_tsquery('simple',$1) ORDER BY score DESC,updated_at DESC LIMIT $2", [String(query || "").trim().slice(0,1000),safeLimit]);
   return result.rows;
 }
 async function status() {
