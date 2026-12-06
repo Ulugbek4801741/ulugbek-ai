@@ -116,3 +116,23 @@ test("ZIP training provenance is accepted only from the dedicated ZIP importer",
  assert.equal(trustedSource(local,{agent:"ZipLanguageTrainingAgent",quality:"zip-language-training-corpus"}),true);
  assert.equal(trustedSource(local,{agent:"OtherAgent",quality:"zip-language-training-corpus"}),false);
 });
+
+
+test("multilingual corpus deduplicates repeated sentences and balances 60/25/15 training shares",async t=>{
+ const engine=await temporaryEngine(t);
+ const uz=Array.from({length:60},(_,i)=>"O‘zbek tili yangi gap va misol orqali o‘rganiladi "+i+".").join(" ");
+ const en=Array.from({length:60},(_,i)=>"English language learning uses a distinct example sentence "+i+".").join(" ");
+ const ru=Array.from({length:60},(_,i)=>"Русский язык изучается на отдельном примере предложения номер "+i+".").join(" ");
+ const entries=[
+  {title:"Uzbek",content:uz,source:"https://example.org/uz",language:"uz",status:"pending-review",agent:"AutonomousLanguageCorpusAgent",quality:"open-language-corpus-sentence-unverified"},
+  {title:"Uzbek duplicate source",content:uz,source:"https://example.org/uz-copy",language:"uz",status:"pending-review",agent:"AutonomousLanguageCorpusAgent",quality:"open-language-corpus-sentence-unverified"},
+  {title:"English",content:en,source:"https://example.org/en",language:"en",status:"pending-review",agent:"AutonomousLanguageCorpusAgent",quality:"open-language-corpus-sentence-unverified"},
+  {title:"Russian",content:ru,source:"https://example.org/ru",language:"ru",status:"pending-review",agent:"AutonomousLanguageCorpusAgent",quality:"open-language-corpus-sentence-unverified"}
+ ];
+ const result=await engine.trainFromEntries(entries);
+ assert.equal(result.corpusSources,4);
+ assert.equal(result.sentences,180);
+ assert.deepEqual(result.trainingDistribution.actual,{uz:60,en:25,ru:15});
+ assert.equal(result.trainingSentences,100);
+ assert.equal(result.neuralWeightsTrained,false);
+});
