@@ -111,30 +111,47 @@ async function fetchTatoeba(language, options = {}) {
 }
 
 function wait(ms) { return new Promise(resolve => setTimeout(resolve, Math.max(0, ms))); }
-function robotsPathAllowed(text, targetPath) {
-  const groups=[]; let group=null;
-  for(const raw of String(text||"").split(/\r?\n/)){
-    const line=raw.split("#",1)[0].trim(); if(!line||!line.includes(":"))continue;
-    const at=line.indexOf(":"), key=line.slice(0,at).trim().toLowerCase(), value=line.slice(at+1).trim();
-    if(key==="user-agent"){if(!group||group.rulesStarted){group={agents:[],rules:[],rulesStarted:false};groups.push(group);}group.agents.push(value.toLowerCase());}
-    else if(group&&(key==="allow"||key==="disallow")){group.rulesStarted=true;if(value)group.rules.push({allow:key==="allow",path:value});}
-    else if(group&&key==="crawl-delay")group.rulesStarted=true;
+function parseRobotsGroups(text) {
+  const groups=[];let group=null;
+  for(const raw of String(text||"").split(/\\r?\\n/)){
+    const line=raw.split("#",1)[0].trim();if(!line||!line.includes(":"))continue;
+    const at=line.indexOf(":"),key=line.slice(0,at).trim().toLowerCase(),value=line.slice(at+1).trim();
+    if(key==="user-agent"){
+      if(!group||group.directivesStarted){group={agents:[],rules:[],delayMs:0,directivesStarted:false};groups.push(group);}
+      group.agents.push(value.toLowerCase());
+    }else if(group&&key==="crawl-delay"){
+      group.directivesStarted=true;const seconds=Number(value);
+      if(Number.isFinite(seconds)&&seconds>=0)group.delayMs=Math.max(group.delayMs,Math.min(seconds*1000,60*60*1000));
+    }else if(group&&(key==="allow"||key==="disallow")){
+      group.directivesStarted=true;if(value)group.rules.push({allow:key==="allow",path:value});
+    }
   }
-  const selected=groups.filter(g=>g.agents.includes("*")||g.agents.some(a=>"ulugbek-ai-language-corpus".startsWith(a)));
-  const rules=selected.flatMap(g=>g.rules).filter(r=>targetPath.startsWith(r.path)).sort((a,b)=>b.path.length-a.path.length);
+  return groups;
+}
+function matchingRobotsGroups(groups) {
+  const product="ulugbek-ai-language-corpus";
+  const matches=groups.filter(group=>group.agents.some(agent=>{
+    const token=String(agent||"").split(/[\\/\\s]/u)[0];
+    return token&&product.startsWith(token);
+  }));
+  return matches.length?matches:groups.filter(group=>group.agents.includes("*"));
+}
+function robotsPatternMatches(pattern,targetPath) {
+  const anchored=pattern.endsWith("$");
+  const body=anchored?pattern.slice(0,-1):pattern;
+  const escapeChar=ch=>"\\^$.*+?()[]{}|".includes(ch)?"\\"+ch:ch;
+  const escaped=body.split("*").map(part=>Array.from(part).map(escapeChar).join("")).join(".*");
+  return new RegExp("^"+escaped+(anchored?"$":"")).test(targetPath);
+}
+function robotsPathAllowed(text,targetPath) {
+  const groups=matchingRobotsGroups(parseRobotsGroups(text));
+  const rules=groups.flatMap(group=>group.rules)
+    .filter(rule=>robotsPatternMatches(rule.path,targetPath))
+    .sort((a,b)=>b.path.length-a.path.length||Number(b.allow)-Number(a.allow));
   return !rules.length||rules[0].allow;
 }
 function robotsCrawlDelayMs(text) {
-  const groups=[];let group=null;
-  for(const raw of String(text||"").split(/\r?\n/)){
-    const line=raw.split("#",1)[0].trim();if(!line||!line.includes(":"))continue;
-    const at=line.indexOf(":"),key=line.slice(0,at).trim().toLowerCase(),value=line.slice(at+1).trim();
-    if(key==="user-agent"){if(!group||group.directivesStarted){group={agents:[],delayMs:0,directivesStarted:false};groups.push(group);}group.agents.push(value.toLowerCase());}
-    else if(group&&key==="crawl-delay"){group.directivesStarted=true;const seconds=Number(value);if(Number.isFinite(seconds)&&seconds>=0)group.delayMs=Math.min(seconds*1000,60*60*1000);}
-    else if(group&&(key==="allow"||key==="disallow"))group.directivesStarted=true;
-  }
-  const selected=groups.filter(g=>g.agents.includes("*")||g.agents.some(a=>"ulugbek-ai-language-corpus".startsWith(a)));
-  return selected.reduce((max,g)=>Math.max(max,g.delayMs),0);
+  return matchingRobotsGroups(parseRobotsGroups(text)).reduce((max,group)=>Math.max(max,group.delayMs),0);
 }
 async function wikiRequest(url, fetchImpl, minGapMs) {
   const host=new URL(url).hostname;
