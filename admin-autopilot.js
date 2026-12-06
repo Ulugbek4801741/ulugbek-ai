@@ -104,7 +104,8 @@ function createAdminAutopilot({ developerAgent, learningWorker, agentRuntime, no
         state.lastError = githubDependencyWarning;
         state.consecutiveErrors = 0;
       } else {
-        if (state.consecutiveErrors > 0) {
+        const recoveredFromDependencyWarning = Boolean(state.lastError && /Developer Agent GitHub ulanishi sozlanmagan yoki cheklangan/.test(state.lastError));
+        if (state.consecutiveErrors > 0 || recoveredFromDependencyWarning) {
           state.consecutiveErrors = 0;
           state.lastError = null;
           event("health_recovered", "Agentlar holati normal.");
