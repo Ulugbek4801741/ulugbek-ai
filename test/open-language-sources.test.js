@@ -146,7 +146,7 @@ test("bounded response reader cancels oversized streaming bodies without bufferi
   });
   await assert.rejects(
     sources.readResponseTextLimited({ headers: { get: () => null }, body }, 8, "Test HTML"),
-    error => error.code === "ERR_RESPONSE_TOO_LARGE" && /8 MiB/.test(error.message)
+    error => error.code === "ERR_RESPONSE_TOO_LARGE" && /8 byte/.test(error.message)
   );
   assert.equal(cancelled, true);
 });
