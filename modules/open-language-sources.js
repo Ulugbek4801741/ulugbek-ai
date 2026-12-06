@@ -50,6 +50,7 @@ function safeSentence(item, language) {
     quality: "open-language-corpus-sentence-unverified",
     license: "CC BY 2.0 FR",
     licenseUrl: "https://creativecommons.org/licenses/by/2.0/fr/",
+    author: username,
     attribution: username,
     factualUseAllowed: false,
     trainingScope: "language-patterns-only",
@@ -210,7 +211,7 @@ async function fetchWikipediaPages(language, options={}) {
         title:"Wikipedia "+language.toUpperCase()+": "+pageTitle,content,source:pageUrl,language,
         agent:"AutonomousWikipediaRestCorpusAgent",status:"pending-review",
         quality:"open-wikipedia-rest-summary-unverified",license:licenseTitle||"CC BY-SA (version reported by page metadata)",
-        licenseUrl,attribution:"Wikimedia contributors; article history linked at source",
+        licenseUrl,author:"Wikimedia contributors",attribution:"Wikimedia contributors; article history linked at source",
         factualUseAllowed:false,trainingScope:"language-patterns-only",
         createdAt:metadata?.latest?.timestamp||new Date().toISOString()
       });
