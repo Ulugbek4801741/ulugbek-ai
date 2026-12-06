@@ -143,6 +143,68 @@ function createAdminAuth(options = {}) {
     if (configuredCodes.length !== 1) return { ok:false, status:400, error:"10 bosqichli himoyada changeCodes ishlatiladi." };
     return changeCodes({ currentCodes:[currentCode], newCodes:[newCode] });
   }
+
+  const pinTtlMs = 10 * 24 * 60 * 60 * 1000;
+  const pinAttempts = new Map();
+  function verifySignedPayload(token, identifier, role) {
+    if (typeof token !== "string") return null;
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const expected = crypto.createHmac("sha256", sessionSecret).update(parts[0]).digest("base64url");
+    const a = Buffer.from(parts[1]); const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+      const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+      const left = Buffer.from(payload.deviceKey || ""); const right = Buffer.from(keyFor(identifier));
+      if (payload.role !== role || typeof identifier !== "string" || !identifier ||
+          left.length !== right.length || !crypto.timingSafeEqual(left, right) ||
+          !Number.isFinite(payload.exp) || payload.exp <= now()) return null;
+      return payload;
+    } catch (_) { return null; }
+  }
+  function createPinRememberToken({ pin, identifier } = {}) {
+    if (!configured() || typeof pin !== "string" || !/^\\d{4}$/.test(pin)) {
+      return { ok: false, status: 400, error: "PIN-kod aynan 4 ta raqamdan iborat bo‘lsin." };
+    }
+    const salt = crypto.randomBytes(16);
+    const hash = crypto.scryptSync(pin, salt, 64).toString("hex");
+    const issuedAt = now();
+    const token = sign({ role: "admin-pin", deviceKey: keyFor(identifier), salt: salt.toString("hex"),
+      hash, iat: issuedAt, exp: issuedAt + pinTtlMs });
+    return { ok: true, token, expiresAt: issuedAt + pinTtlMs };
+  }
+  function pinRemembered(token, identifier) {
+    return Boolean(verifySignedPayload(token, identifier, "admin-pin"));
+  }
+  async function loginWithPin({ pin, rememberToken, identifier } = {}) {
+    if (!configured()) return { ok: false, status: 503, error: "Administrator himoyasi sozlanmagan." };
+    const payload = verifySignedPayload(rememberToken, identifier, "admin-pin");
+    if (!payload || typeof pin !== "string" || !/^\\d{4}$/.test(pin) ||
+        !/^[a-f0-9]{32}$/.test(payload.salt || "") || !/^[a-f0-9]{128}$/.test(payload.hash || "")) {
+      return { ok: false, status: 401, error: "PIN-kod yoki 10 kunlik eslab qolish muddati yaroqsiz." };
+    }
+    const key = keyFor(identifier);
+    const current = pinAttempts.get(key) || { count: 0, lockUntil: 0 };
+    if (current.lockUntil > now()) return { ok: false, status: 429, lockedUntil: current.lockUntil, error: "PIN-kod kiritish 1 soatga bloklangan." };
+    const actual = crypto.scryptSync(pin, Buffer.from(payload.salt, "hex"), 64);
+    const expected = Buffer.from(payload.hash, "hex");
+    if (!crypto.timingSafeEqual(actual, expected)) {
+      current.count += 1;
+      if (current.count >= maxAttempts) { current.count = maxAttempts; current.lockUntil = now() + lockoutMs; }
+      pinAttempts.set(key, current);
+      return { ok: false, status: current.lockUntil > now() ? 429 : 401,
+        remainingAttempts: Math.max(0, maxAttempts - current.count),
+        error: current.lockUntil > now() ? "5 ta xato PIN urinishidan so‘ng 1 soat bloklandi." : "PIN-kod noto‘g‘ri." };
+    }
+    pinAttempts.delete(key);
+    const issuedAt = now();
+    const adminToken = sign({ role: "admin", jti: crypto.randomUUID(), deviceKey: key,
+      iat: issuedAt, exp: issuedAt + sessionTtlMs });
+    const refreshed = createPinRememberToken({ pin, identifier });
+    return { ok: true, token: adminToken, expiresAt: issuedAt + sessionTtlMs,
+      rememberToken: refreshed.token, rememberExpiresAt: refreshed.expiresAt };
+  }
+
   let loginQueue = Promise.resolve();
   function login(input) {
     const operation = loginQueue.then(() => loginInternal(input));
@@ -156,6 +218,6 @@ function createAdminAuth(options = {}) {
     try { const payload=JSON.parse(Buffer.from(parts[0],"base64url").toString("utf8")); if(typeof payload.jti!=="string")return false; revoked.add(payload.jti); return true; }
     catch (_) { return false; }
   }
-  return { configured, load, login, changeCode, changeCodes, verifySession, revoke };
+  return { configured, load, login, loginWithPin, createPinRememberToken, pinRemembered, changeCode, changeCodes, verifySession, revoke };
 }
 module.exports = { createAdminAuth };
