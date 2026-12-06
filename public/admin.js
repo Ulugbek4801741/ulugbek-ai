@@ -5,9 +5,12 @@ function getAdminDeviceId() {
   try {
     let id = localStorage.getItem(storageKey);
     if (!/^[a-f0-9-]{36}$/i.test(id || "")) {
-      id = typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, "0")).join("");
+      if (typeof crypto.randomUUID === "function") {
+        id = crypto.randomUUID();
+      } else {
+        const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, "0")).join("");
+        id = hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-4" + hex.slice(13, 16) + "-a" + hex.slice(17, 20) + "-" + hex.slice(20, 32);
+      }
       localStorage.setItem(storageKey, id);
     }
     return id;
