@@ -104,7 +104,7 @@ async function fetchTatoeba(language, options = {}) {
       collected.push(row);
       if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
     }
-    if (collected.length >= MAX_PER_LANGUAGE) break;
+    if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
   }
   return collected;
 }
