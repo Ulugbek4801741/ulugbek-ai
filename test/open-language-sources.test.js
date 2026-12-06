@@ -51,7 +51,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
     assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
     assert.ok(calls.some(url => url.includes("/w/rest.php/v1/page/")));
-    assert.deepEqual([...new Set(calls.map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
+    assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
