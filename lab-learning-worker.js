@@ -25,20 +25,21 @@ const LANGUAGE_PLAN = [
 ];
 const TOPICS = {
   uz: [
-    "O‘zbekiston tarixi", "o‘zbek tili va adabiyoti", "matematika asoslari",
-    "informatika va dasturlash", "sun’iy intellekt", "tabiiy fanlar",
-    "O‘zbekiston geografiyasi", "iqtisodiyot asoslari", "tibbiyot asoslari",
-    "kiberxavfsizlik", "ta’lim va pedagogika", "muhandislik texnologiyalari"
+    "o‘zbek tili grammatikasi", "o‘zbek tili imlo qoidalari",
+    "o‘zbek adabiy tili", "o‘zbek tilida so‘z yasalishi",
+    "o‘zbekcha iboralar va maqollar", "o‘zbek tili sintaksisi",
+    "o‘zbek tili morfologiyasi", "o‘zbekcha kundalik suhbat"
   ],
   en: [
-    "JavaScript programming", "Node.js documentation", "web security",
-    "artificial intelligence", "machine learning", "software testing",
-    "database fundamentals", "Android development"
+    "English grammar", "English spelling rules", "English vocabulary",
+    "English phrasal verbs and idioms", "English sentence structure",
+    "English morphology", "everyday English conversation", "English pronunciation text"
   ],
   ru: [
-    "информатика и программирование", "искусственный интеллект",
-    "наука и технологии", "кибербезопасность", "математика",
-    "история Узбекистана"
+    "грамматика русского языка", "орфография русского языка",
+    "русская лексика", "русские фразеологизмы и идиомы",
+    "синтаксис русского языка", "морфология русского языка",
+    "повседневный русский разговор", "правила русского письма"
   ]
 };
 const ALLOWED_WIKIPEDIA_HOSTS = new Set([
@@ -466,7 +467,9 @@ async function cycle() {
   } catch (error) {
     state.lastOpenWebError = clean(error.name === "AbortError" ? "Ochiq internet qidiruvi vaqti tugadi." : error.message, 180);
   }
-  githubResearchFindings = await researchGitHubMemory();
+  // This worker is restricted to Uzbek, English and Russian language-learning material.
+  // General GitHub code/release-note research is deliberately disabled.
+  githubResearchFindings = 0;
 
   state.cycles += 1;
   state.lastTopic = topic;
