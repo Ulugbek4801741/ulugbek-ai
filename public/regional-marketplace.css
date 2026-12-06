@@ -73,3 +73,20 @@
 .marketplace-form input[type=file]{padding:8px}
 
 .marketplace-chat-refresh{border:1px solid #dce5e1;border-radius:9px;background:#fff;color:#17664f;padding:8px 11px;font-size:11px;font-weight:700}
+
+
+/* Separate buyer and seller workspaces */
+.marketplace-profile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 12px}
+.marketplace-profile-head h3{margin:3px 0;font-size:19px;color:#14251d}
+.marketplace-eyebrow{font-size:10px;font-weight:850;letter-spacing:.12em;color:#0d7a5f}
+.marketplace-role-switch{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;margin:0 0 13px;border:1px solid #dce8e2;border-radius:15px;background:#edf3f0}
+.marketplace-role-switch button{min-width:0;border:0;border-radius:11px;padding:12px 8px;background:transparent;color:#496056;font-size:13px;font-weight:800}
+.marketplace-role-switch button.active{background:#0d7a5f;color:#fff;box-shadow:0 3px 10px #0d7a5f30}
+.marketplace-profile-card{margin:0 0 12px;padding:14px;border:1px solid #e1eae5;border-radius:15px;background:#fff;box-shadow:0 4px 16px #173b2a08}
+.marketplace-profile-card h4{margin:0 0 8px;font-size:15px;color:#19372b}
+.marketplace-profile-card .marketplace-section-title{margin:0 0 9px}
+.marketplace-profile-card .marketplace-note{margin:5px 0 12px}
+.marketplace-secondary{border:1px solid #dce8e2;border-radius:11px;padding:10px;background:#f5f8f6;color:#345348;font-weight:700}
+#market-profile-panel .marketplace-form{margin-top:8px}
+#market-profile-panel .marketplace-item{margin:8px 0}
+@media(max-width:420px){.marketplace-role-switch button{font-size:12px;padding:11px 5px}.marketplace-profile-card{padding:11px}}
