@@ -70,7 +70,7 @@ function readEntry(zipfile, entry) {
   });
 }
 
-async function importKnowledgeZip(buffer, knowledgeStore) {
+async function importKnowledgeZip(buffer, knowledgeStore, languageCognition) {
   if (!Buffer.isBuffer(buffer) || !buffer.length) {
     throw Object.assign(new Error("ZIP fayl bo‘sh yoki noto‘g‘ri."), { statusCode: 400 });
   }
@@ -79,6 +79,7 @@ async function importKnowledgeZip(buffer, knowledgeStore) {
   }
   const archiveHash = crypto.createHash("sha256").update(buffer).digest("hex");
   const imported = [];
+  const learningEntries = [];
   const skipped = [];
   let expandedBytes = 0;
   let fileCount = 0;
@@ -153,6 +154,18 @@ async function importKnowledgeZip(buffer, knowledgeStore) {
             content
           });
           imported.push({ name, documentId: saved.documentId, chunks: saved.chunks });
+          // ZIP text is user-supplied language material: train only statistical
+          // Uzbek/English/Russian patterns, never factual retrieval or executable code.
+          if (languageCognition && typeof languageCognition.trainFromEntries === "function") {
+            learningEntries.push({
+              title: name.split("/").pop().slice(0, 300),
+              source: "user://zip/" + archiveHash + "/" + name,
+              content,
+              status: "pending-review",
+              agent: "ZipLanguageTrainingAgent",
+              quality: "zip-language-training-corpus"
+            });
+          }
           zipfile.readEntry();
         } catch (error) { fail(error); }
       });
@@ -160,9 +173,14 @@ async function importKnowledgeZip(buffer, knowledgeStore) {
     });
   });
 
+  let languageTraining = { addedSources: 0, note: "Til modeli bilan ulanish yoqilmagan." };
+  if (languageCognition && learningEntries.length) {
+    languageTraining = await languageCognition.trainFromEntries(learningEntries);
+  }
   return {
     ok: true, archiveSha256: archiveHash, importedFiles: imported.length,
-    imported, skipped, expandedBytes, usage: "retrieval-only; imported code is never executed"
+    imported, skipped, expandedBytes, languageTraining,
+    usage: "retrieval-only; eligible natural-language text trains language patterns only; imported code is never executed"
   };
 }
 
