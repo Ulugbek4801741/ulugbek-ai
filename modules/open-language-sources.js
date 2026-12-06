@@ -9,6 +9,7 @@ const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
 const REFRESH_MS = 60 * 60 * 1000;
 const WIKIPEDIA_TITLES = { uz:["O‘zbekiston","Buxoro","Sun’iy intellekt"], en:["Uzbekistan","Bukhara","Artificial intelligence"], ru:["Узбекистан","Бухара","Искусственный интеллект"] };
 const wikiRobotsCache = new Map();
+const wikiCrawlDelayMs = new Map();
 const MAX_PER_LANGUAGE = 120;
 const LANGUAGE_CONFIG = [
   { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak"], name: "O‘zbekcha", share: 60, maxSentences: 120 },
@@ -122,8 +123,22 @@ function robotsPathAllowed(text, targetPath) {
   const rules=selected.flatMap(g=>g.rules).filter(r=>targetPath.startsWith(r.path)).sort((a,b)=>b.path.length-a.path.length);
   return !rules.length||rules[0].allow;
 }
+function robotsCrawlDelayMs(text) {
+  const groups=[];let group=null;
+  for(const raw of String(text||"").split(/\r?\n/)){
+    const line=raw.split("#",1)[0].trim();if(!line||!line.includes(":"))continue;
+    const at=line.indexOf(":"),key=line.slice(0,at).trim().toLowerCase(),value=line.slice(at+1).trim();
+    if(key==="user-agent"){if(!group||group.directivesStarted){group={agents:[],delayMs:0,directivesStarted:false};groups.push(group);}group.agents.push(value.toLowerCase());}
+    else if(group&&key==="crawl-delay"){group.directivesStarted=true;const seconds=Number(value);if(Number.isFinite(seconds)&&seconds>=0)group.delayMs=Math.min(seconds*1000,60*60*1000);}
+    else if(group&&(key==="allow"||key==="disallow"))group.directivesStarted=true;
+  }
+  const selected=groups.filter(g=>g.agents.includes("*")||g.agents.some(a=>"ulugbek-ai-language-corpus".startsWith(a)));
+  return selected.reduce((max,g)=>Math.max(max,g.delayMs),0);
+}
 async function wikiRequest(url, fetchImpl, minGapMs) {
-  const delay=Math.max(0,(wikiRequest.lastAt||0)+minGapMs-Date.now());
+  const host=new URL(url).hostname;
+  const effectiveGap=Math.max(minGapMs,wikiCrawlDelayMs.get(host)||0);
+  const delay=Math.max(0,(wikiRequest.lastAt||0)+effectiveGap-Date.now());
   if(delay)await wait(delay);
   const isRobots=url.endsWith("/robots.txt");
   const response=await fetchImpl(url,{headers:{Accept:isRobots?"text/plain":"application/json","User-Agent":"ULUGBEK-AI-Language-Corpus/1.0 (https://ulugbek-ai1.onrender.com; open licensed corpus research)"},redirect:"error",signal:AbortSignal.timeout(12000)});
@@ -144,6 +159,7 @@ async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
     promise.catch(()=>{if(wikiRobotsCache.get(host)===promise)wikiRobotsCache.delete(host);});
   }
   const text=await wikiRobotsCache.get(host);
+  wikiCrawlDelayMs.set(host,robotsCrawlDelayMs(text));
   return robotsPathAllowed(text,targetPath);
 }
 async function fetchWikipediaPages(language, options={}) {
@@ -231,4 +247,4 @@ function status() {
     attributionRequired: true
   };
 }
-module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, SOURCE_CATALOG, LANGUAGE_CONFIG };
+module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, robotsPathAllowed, robotsCrawlDelayMs, SOURCE_CATALOG, LANGUAGE_CONFIG };
