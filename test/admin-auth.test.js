@@ -8,7 +8,7 @@ const { createAdminAuth } = require("../modules/admin-auth");
 
 const secret = "test-session-secret-that-is-at-least-32-characters";
 
-test("five wrong PIN attempts lock one identifier for one hour", async () => {
+test("five wrong PIN attempts lock only that device identifier for one hour", async () => {
   let now = 1_800_000_000_000;
   const auth = createAdminAuth({ accessCode: "test-admin-pin-123", sessionSecret: secret, now: () => now });
   for (let attempt = 1; attempt <= 5; attempt += 1) {
