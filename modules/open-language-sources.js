@@ -186,34 +186,47 @@ async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
   wikiCrawlDelayMs.set(host,robotsCrawlDelayMs(text));
   return robotsPathAllowed(text,targetPath);
 }
+function cleanWikiHtml(value,max=12000) {
+  const decode=value=>String(value||"")
+    .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"')
+    .replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+    .replace(/&ndash;/gi,"–").replace(/&mdash;/gi,"—").replace(/&hellip;/gi,"…")
+    .replace(/&#(\\d+);/g,(_,n)=>{const code=Number(n);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";})
+    .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const code=parseInt(n,16);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";});
+  const html=String(value||"").replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi," ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi," ")
+    .replace(/<!--([\\s\\S]*?)-->/g," ")
+    .replace(/<\\/(?:p|div|li|h[1-6]|section|article|br|tr)>/gi,"\\n");
+  return decode(html.replace(/<[^>]*>/g," ")).replace(/\\s+/g," ").trim().slice(0,max);
+}
 async function fetchWikipediaPages(language, options={}) {
   if(!WIKIPEDIA_TITLES[language])return [];
   const fetchImpl=options.fetchImpl||globalThis.fetch;
   const minGapMs=Number.isFinite(options.minRequestGapMs)?Math.max(0,options.minRequestGapMs):1000;
-  const host=language+".wikipedia.org", rows=[];
+  const host=language+".wikipedia.org",rows=[];
   for(const title of WIKIPEDIA_TITLES[language]){
     const encoded=encodeURIComponent(title);
-    const metaPath="/w/rest.php/v1/page/"+encoded;
-    const summaryPath="/api/rest_v1/page/summary/"+encoded;
+    const pagePath="/w/rest.php/v1/page/"+encoded+"/with_html";
     try{
-      if(!await wikipediaRobotsAllows(host,metaPath,fetchImpl,minGapMs)||!await wikipediaRobotsAllows(host,summaryPath,fetchImpl,minGapMs))continue;
-      const metadata=await wikiRequest("https://"+host+metaPath,fetchImpl,minGapMs);
-      const licenseUrl=String(metadata?.license?.url||"");
-      const licenseTitle=String(metadata?.license?.title||"");
-      if(!/creativecommons\.org\/licenses\/by-sa\/(?:3\.0|4\.0)/i.test(licenseUrl))continue;
-      const summary=await wikiRequest("https://"+host+summaryPath,fetchImpl,minGapMs);
-      const content=clean(summary?.extract||"",12000);
+      if(!await wikipediaRobotsAllows(host,pagePath,fetchImpl,minGapMs))continue;
+      const page=await wikiRequest("https://"+host+pagePath,fetchImpl,minGapMs);
+      const rawLicenseUrl=String(page?.license?.url||"");
+      if(!/creativecommons\\.org\\/licenses\\/by-sa\\/(?:3\\.0|4\\.0)/i.test(rawLicenseUrl))continue;
+      const licenseUrl=rawLicenseUrl.startsWith("//")?"https:"+rawLicenseUrl:rawLicenseUrl;
+      const content=cleanWikiHtml(page?.html||"",12000);
       if(content.length<80)continue;
-      const pageUrl=String(summary?.content_urls?.desktop?.page||"https://"+host+"/wiki/"+encoded.replace(/%20/g,"_"));
-      const pageTitle=String(summary?.title||metadata?.title||title).slice(0,300);
+      const key=String(page?.key||encoded).replace(/ /g,"_");
+      const pageUrl="https://"+host+"/wiki/"+key;
       rows.push({
         id:crypto.createHash("sha256").update("wikipedia:"+language+":"+pageUrl).digest("hex"),
-        title:"Wikipedia "+language.toUpperCase()+": "+pageTitle,content,source:pageUrl,language,
-        agent:"AutonomousWikipediaRestCorpusAgent",status:"pending-review",
-        quality:"open-wikipedia-rest-summary-unverified",license:licenseTitle||"CC BY-SA (version reported by page metadata)",
-        licenseUrl,author:"Wikimedia contributors",attribution:"Wikimedia contributors; article history linked at source",
+        title:"Wikipedia "+language.toUpperCase()+": "+String(page?.title||title).slice(0,300),
+        content,source:pageUrl,language,agent:"AutonomousWikipediaRestCorpusAgent",
+        status:"pending-review",quality:"open-wikipedia-rest-summary-unverified",
+        license:String(page.license.title||"CC BY-SA (version reported by page metadata)").slice(0,300),
+        licenseUrl,author:"Wikimedia contributors",
+        attribution:"Wikimedia contributors; article history linked at source",
         factualUseAllowed:false,trainingScope:"language-patterns-only",
-        createdAt:metadata?.latest?.timestamp||new Date().toISOString()
+        createdAt:page?.latest?.timestamp||new Date().toISOString()
       });
     }catch(error){if(/HTTP 403|HTTP 429/.test(String(error.message||error)))break;}
   }
@@ -267,7 +280,7 @@ function status() {
     lastCounts,
     running,
     lastError,
-    rightsPolicy: "Tatoeba attribution is preserved. Wikipedia REST pages are accepted only when per-page metadata reports CC BY-SA 3.0/4.0 and robots.txt permits both API paths. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba attribution is preserved. Wikipedia REST pages are accepted only when the current page endpoint reports CC BY-SA 3.0/4.0 and robots.txt permits the with_html path. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }
