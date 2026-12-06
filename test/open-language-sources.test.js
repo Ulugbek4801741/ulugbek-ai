@@ -116,10 +116,10 @@ test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",asy
 });
 
 test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
- const policy="User-agent: *\\nDisallow: /api/\\nAllow: /api/rest_v1/\\nCrawl-delay: 3\\nUser-agent: AnotherBot\\nCrawl-delay: 20";
+ const policy="User-agent: *\nDisallow: /api/\nAllow: /api/rest_v1/\nCrawl-delay: 3\nUser-agent: AnotherBot\nCrawl-delay: 20";
  assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Test"),true);
  assert.equal(sources.robotsPathAllowed(policy,"/api/private"),false);
- assert.equal(sources.robotsPathAllowed("User-agent: *\\nDisallow: /api/*/secret","/api/rest_v1/secret"),false);
+ assert.equal(sources.robotsPathAllowed("User-agent: *\nDisallow: /api/*/secret","/api/rest_v1/secret"),false);
  assert.equal(sources.robotsCrawlDelayMs(policy),3000);
 });
 
@@ -131,7 +131,7 @@ test("Tatoeba preserves sentence-level CC0 licensing when the API provides it",(
 });
 
 test("Wikipedia article path respects its robots.txt /w and /api blocks without bypassing them",()=>{
- const policy="User-agent: *\\nDisallow: /w/\\nDisallow: /api/\\nDisallow: /wiki/Special:";
+ const policy="User-agent: *\nDisallow: /w/\nDisallow: /api/\nDisallow: /wiki/Special:";
  assert.equal(sources.robotsPathAllowed(policy,"/wiki/Uzbekistan"),true);
  assert.equal(sources.robotsPathAllowed(policy,"/w/rest.php/v1/page/Uzbekistan/with_html"),false);
  assert.equal(sources.robotsPathAllowed(policy,"/api/rest_v1/page/summary/Uzbekistan"),false);
