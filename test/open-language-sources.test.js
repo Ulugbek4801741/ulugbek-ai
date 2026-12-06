@@ -121,3 +121,10 @@ test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
  assert.equal(sources.robotsPathAllowed("User-agent: *\\nDisallow: /api/*/secret","/api/rest_v1/secret"),false);
  assert.equal(sources.robotsCrawlDelayMs(policy),3000);
 });
+
+test("Tatoeba preserves sentence-level CC0 licensing when the API provides it",()=>{
+ const row=sources.safeSentence({id:987,text:"This sentence is explicitly released into the public domain.",license:{name:"CC0 1.0"},owner:{username:"cc0-author"}},"en");
+ assert.equal(row.license,"CC0 1.0");
+ assert.equal(row.licenseUrl,"https://creativecommons.org/publicdomain/zero/1.0/");
+ assert.equal(row.author,"cc0-author");
+});
