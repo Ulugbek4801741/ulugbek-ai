@@ -12,13 +12,13 @@ const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "
 const file = path.join(root, "records.json");
 const transportDatabaseUrl = process.env.TRANSPORT_DATABASE_URL || process.env.DATABASE_URL;
 const pool = transportDatabaseUrl ? new Pool({
-  connectionString: transportDatabaseUrl,
+  connectionString: require("./postgres-connection").normalizePostgresConnectionString(transportDatabaseUrl),
   ssl: process.env.TRANSPORT_DATABASE_SSL === "require" ? { rejectUnauthorized: true } : process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : false,
   max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000
 }) : null;
 let schemaReady = null;
 let legacyMigration = null;
-const legacyPool = process.env.DATABASE_URL && process.env.DATABASE_URL !== transportDatabaseUrl ? new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:1,connectionTimeoutMillis:4000}) : null;
+const legacyPool = process.env.DATABASE_URL && process.env.DATABASE_URL !== transportDatabaseUrl ? new Pool({connectionString:require("./postgres-connection").normalizePostgresConnectionString(process.env.DATABASE_URL),ssl:process.env.DATABASE_SSL==="require"?{rejectUnauthorized:false}:false,max:1,connectionTimeoutMillis:4000}) : null;
 let writeQueue = Promise.resolve();
 let adminGuard = null;
 router.setAdminGuard = guard => { adminGuard = typeof guard === "function" ? guard : null; };
