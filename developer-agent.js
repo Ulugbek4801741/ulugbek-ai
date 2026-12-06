@@ -70,7 +70,7 @@ async function githubJson(url, signal) {
     if (response.status === 403) {
       const limited = response.headers.get("x-ratelimit-remaining") === "0" || /rate limit exceeded/i.test(body);
       throw new Error(limited
-        ? "GitHub API HTTP 403: anonim API limiti tugagan. Hostingda faqat repo uchun Contents: Read-only va Metadata: Read-only ruxsatli GITHUB_TOKEN sozlang."
+        ? "GitHub API HTTP 403: anonim GitHub API limiti tugagan. Keyinroq qayta urinib ko‘ring yoki faqat repo uchun Contents: Read-only va Metadata: Read-only huquqli GITHUB_TOKEN sozlang."
         : "GitHub API HTTP 403: token ruxsati yoki GitHub repository siyosati so‘rovni rad etdi. Token uchun Contents: Read-only va Metadata: Read-only ruxsatlarini tekshiring.");
     }
     if (response.status === 404) throw new Error("GitHub API HTTP 404: repository yoki tanlangan branch topilmadi.");
@@ -128,8 +128,9 @@ async function auditOnce() {
     await agentPermissions.load();
     const permissions = agentPermissions.snapshot().capabilities;
     if (!permissions.repository_read.enabled) throw new Error("Administrator repository_read ruxsatini o‘chirgan; tekshiruv to‘xtatildi.");
-    const githubTokenConfigured = Boolean(String(process.env.GITHUB_TOKEN || process.env.DEVELOPER_AGENT_GITHUB_TOKEN || "").trim());
-    if (!githubTokenConfigured) throw new Error("GITHUB_TOKEN sozlanmagan. Render’da faqat ULUGBEK AI repo uchun Contents: Read-only va Metadata: Read-only huquqli fine-grained tokenni GITHUB_TOKEN sifatida kiriting.");
+    // This repository is public: read-only audits may use GitHub anonymous API access.
+    // A fine-grained token is optional and only improves rate limits; write operations
+    // remain separately gated in github-workspace.js.
     const base = "https://api.github.com/repos/" + encodeURIComponent(OWNER) + "/" + encodeURIComponent(REPO);
     const repo = await githubJson(base, controller.signal);
     const branch = await githubJson(base + "/branches/" + encodeURIComponent(BRANCH), controller.signal);
@@ -233,6 +234,8 @@ function status() {
     repository: state.repository || OWNER + "/" + REPO,
     branch: state.branch || BRANCH,
     githubTokenConfigured: Boolean(String(process.env.GITHUB_TOKEN || process.env.DEVELOPER_AGENT_GITHUB_TOKEN || "").trim()),
+    githubTokenRequiredForAudit: false,
+    githubAccessMode: String(process.env.GITHUB_TOKEN || process.env.DEVELOPER_AGENT_GITHUB_TOKEN || "").trim() ? "authenticated-public-read-only" : "anonymous-public-read-only",
     headCommit: state.headCommit || null,
     executionMode: "read-only-repository-audit",
     permissionGates: "repository_read-and-code_proposals",
