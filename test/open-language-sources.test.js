@@ -20,6 +20,7 @@ test("Tatoeba sentences retain attribution and are never factual auto-approval",
   const row = sources.safeSentence({ id: 123, text: "Salom, siz bugun qanday yordam bera olasiz?", owner: { username: "sample-user" } }, "uz");
   assert.equal(row.status, "pending-review");
   assert.equal(row.license, "CC BY 2.0 FR");
+  assert.equal(row.licenseUrl, "https://creativecommons.org/licenses/by/2.0/fr/");
   assert.equal(row.attribution, "sample-user");
   assert.equal(row.factualUseAllowed, false);
   assert.match(row.source, /tatoeba\.org/);
@@ -28,6 +29,7 @@ test("Tatoeba sentences retain attribution and are never factual auto-approval",
 test("invalid or unidentifiable Tatoeba rows are rejected", () => {
   assert.equal(sources.safeSentence({ id: 0, text: "This is a sufficiently long sentence." }, "en"), null);
   assert.equal(sources.safeSentence({ id: 42, text: "short" }, "en"), null);
+  assert.equal(sources.safeSentence({ id: 43, text: "This sentence has a non-compatible license and must be excluded.", license: { name: "CC BY-NC" } }, "en"), null);
 });
 
 test("sync imports bounded open sentences for all three languages as review-pending data", async () => {
