@@ -59,13 +59,13 @@ The final flag is an administrator attestation, not an automatic license check. 
 
 ## Run a short, resumable LoRA experiment
 
-Pin the model to the reviewed immutable revision below. Qwen2.5-0.5B-Instruct is an Apache-2.0 0.49B-parameter starter, not a GPT-class model:
+Pin the model to the reviewed immutable Hugging Face commit below. Qwen2.5-0.5B is the Apache-2.0 0.49B base/pretrained checkpoint intended for raw-text continued pretraining; do not substitute the Instruct checkpoint here. This is not a GPT-class model:
 
 ```bash
 !python training/continue_pretrain_lora.py \
   --data-dir "$OUT/corpus" \
-  --model Qwen/Qwen2.5-0.5B-Instruct \
-  --revision c89bee90d9f811437d9735454613c35b4a3c4dc8 \
+  --model Qwen/Qwen2.5-0.5B \
+  --revision 060db64 \
   --output "$OUT/run-01" \
   --max-steps 200 \
   --save-steps 50
@@ -76,8 +76,8 @@ The script saves a checkpoint every 50 steps. If the notebook disconnects, recon
 ```bash
 !python training/continue_pretrain_lora.py \
   --data-dir "$OUT/corpus" \
-  --model Qwen/Qwen2.5-0.5B-Instruct \
-  --revision c89bee90d9f811437d9735454613c35b4a3c4dc8 \
+  --model Qwen/Qwen2.5-0.5B \
+  --revision 060db64 \
   --output "$OUT/run-01" \
   --max-steps 200 \
   --save-steps 50 \
