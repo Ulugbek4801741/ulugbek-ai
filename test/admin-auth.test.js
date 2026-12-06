@@ -8,7 +8,7 @@ const { createAdminAuth } = require("../modules/admin-auth");
 
 const secret = "test-session-secret-that-is-at-least-32-characters";
 
-test("five wrong PIN attempts lock one identifier for one hour", async () => {
+test("five wrong PIN attempts lock only that device identifier for one hour", async () => {
   let now = 1_800_000_000_000;
   const auth = createAdminAuth({ accessCode: "test-admin-pin-123", sessionSecret: secret, now: () => now });
   for (let attempt = 1; attempt <= 5; attempt += 1) {
@@ -29,13 +29,14 @@ test("valid PIN creates a signed one-hour session and logout revokes it", async 
   const result = await auth.login({ code: "test-admin-pin-123", identifier: "device-a" });
   assert.equal(result.ok, true);
   assert.equal(result.expiresAt, now + 60 * 60 * 1000);
-  assert.ok(auth.verifySession(result.token));
+  assert.ok(auth.verifySession(result.token, "device-a"));
+  assert.equal(auth.verifySession(result.token, "device-b"), false);
   assert.equal(auth.revoke(result.token), true);
-  assert.equal(auth.verifySession(result.token), false);
+  assert.equal(auth.verifySession(result.token, "device-a"), false);
   const next = await auth.login({ code: "test-admin-pin-123", identifier: "device-a" });
   assert.equal(next.ok, true);
   now += 60 * 60 * 1000 + 1;
-  assert.equal(auth.verifySession(next.token), false);
+  assert.equal(auth.verifySession(next.token, "device-a"), false);
 });
 
 test("lockout survives auth-module restart and expires after one hour", async () => {

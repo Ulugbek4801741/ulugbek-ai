@@ -71,7 +71,7 @@ function createAdminAuth(options = {}) {
     const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
     return encoded + "." + signature;
   }
-  function verifySession(token) {
+  function verifySession(token, identifier) {
     if (!configured() || typeof token !== "string") return false;
     const parts = token.split(".");
     if (parts.length !== 2) return false;
@@ -82,6 +82,8 @@ function createAdminAuth(options = {}) {
     try {
       const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
       return payload.role === "admin" && typeof payload.jti === "string" &&
+        typeof identifier === "string" && identifier.length > 0 &&
+        typeof payload.deviceKey === "string" && crypto.timingSafeEqual(Buffer.from(payload.deviceKey), Buffer.from(keyFor(identifier))) &&
         Number.isFinite(payload.exp) && payload.exp > now() && !revoked.has(payload.jti);
     } catch (_) {
       return false;
@@ -118,7 +120,7 @@ function createAdminAuth(options = {}) {
     attempts.delete(key);
     await persist();
     const issuedAt = now();
-    const token = sign({ role: "admin", jti: crypto.randomUUID(), iat: issuedAt, exp: issuedAt + sessionTtlMs });
+    const token = sign({ role: "admin", jti: crypto.randomUUID(), deviceKey: keyFor(identifier), iat: issuedAt, exp: issuedAt + sessionTtlMs });
     return { ok: true, token, expiresAt: issuedAt + sessionTtlMs };
   }
   async function changeCode({ currentCode, newCode } = {}) {
