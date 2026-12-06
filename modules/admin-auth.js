@@ -222,6 +222,47 @@ function createAdminAuth(options = {}) {
       rememberToken: refreshed.token, rememberExpiresAt: refreshed.expiresAt };
   }
 
+  const loginProgress = new Map();
+  async function loginStep({ code, step, identifier } = {}) {
+    if (!configured()) return { ok:false, status:503, error:"Administratorning 10 ta maxfiy kodi serverda sozlanmagan." };
+    await load();
+    if (typeof identifier !== "string" || !identifier || !Number.isInteger(step) || step < 1 || step > 10 ||
+        typeof code !== "string" || code.length < 1 || code.length > 256) {
+      return { ok:false, status:400, error:"Bitta maxfiy kodni kiriting." };
+    }
+    if (!persistedCodes) persistedCodes = makeHashes(configuredCodes);
+    const key = keyFor(identifier);
+    const current = attempts.get(key) || { count:0, lockUntil:0 };
+    if (current.lockUntil > now()) return { ok:false, status:429, lockedUntil:current.lockUntil, error:"Qurilma 1 soatga bloklangan." };
+    const progress = loginProgress.get(key) || { nextStep:1, startedAt:now() };
+    if (now() - progress.startedAt > 15 * 60 * 1000 || step !== progress.nextStep) {
+      loginProgress.delete(key);
+      return { ok:false, status:409, error:"Bosqich tartibi yoki muddati buzildi. 1-bosqichdan qayta boshlang.", reset:true };
+    }
+    const item = persistedCodes[step - 1];
+    const actual = crypto.scryptSync(code, Buffer.from(item.salt,"hex"),64);
+    const expected = Buffer.from(item.hash,"hex");
+    if (!crypto.timingSafeEqual(actual,expected)) {
+      loginProgress.delete(key);
+      current.count += 1;
+      if (current.count >= maxAttempts) { current.count=maxAttempts; current.lockUntil=now()+lockoutMs; }
+      attempts.set(key,current); await persist();
+      const locked=current.lockUntil>now();
+      return { ok:false,status:locked?429:401,remainingAttempts:Math.max(0,maxAttempts-current.count),
+        error:locked?"5 ta noto‘g‘ri urinishdan keyin qurilma 1 soatga bloklandi.":"Bu bosqichdagi maxfiy kod noto‘g‘ri. 1-bosqichdan qayta boshlang.",reset:true };
+    }
+    current.count=0; current.lockUntil=0; attempts.set(key,current);
+    if (step < 10) {
+      loginProgress.set(key,{nextStep:step+1,startedAt:progress.startedAt});
+      await persist();
+      return {ok:true,completed:false,nextStep:step+1};
+    }
+    loginProgress.delete(key); attempts.delete(key); await persist();
+    const issuedAt=now();
+    const token=sign({role:"admin",jti:crypto.randomUUID(),deviceKey:keyFor(identifier),iat:issuedAt,exp:issuedAt+sessionTtlMs});
+    return {ok:true,completed:true,token,expiresAt:issuedAt+sessionTtlMs};
+  }
+
   let loginQueue = Promise.resolve();
   function login(input) {
     const operation = loginQueue.then(() => loginInternal(input));
@@ -235,6 +276,6 @@ function createAdminAuth(options = {}) {
     try { const payload=JSON.parse(Buffer.from(parts[0],"base64url").toString("utf8")); if(typeof payload.jti!=="string")return false; revoked.add(payload.jti); return true; }
     catch (_) { return false; }
   }
-  return { configured, load, login, loginWithPin, createPinRememberToken, pinRemembered, changeCode, changeCodes, verifySession, revoke };
+  return { configured, load, login, loginStep, loginWithPin, createPinRememberToken, pinRemembered, changeCode, changeCodes, verifySession, revoke };
 }
 module.exports = { createAdminAuth };
