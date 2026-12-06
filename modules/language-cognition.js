@@ -136,11 +136,17 @@ function createLanguageCognition(options={}){
   let trainingDistribution={mode:"available-data",target:{uz:60,en:25,ru:15},actual:{}};
   if(groups.uz.length&&groups.en.length&&groups.ru.length){
    const total=Math.floor(Math.min(groups.uz.length/0.60,groups.en.length/0.25,groups.ru.length/0.15));
-   const quotas={uz:Math.min(groups.uz.length,Math.floor(total*0.60)),en:Math.min(groups.en.length,Math.floor(total*0.25)),ru:Math.min(groups.ru.length,total-Math.floor(total*0.60)-Math.floor(total*0.25))};
+   const exact={uz:total*0.60,en:total*0.25,ru:total*0.15};
+   const quotas={uz:Math.floor(exact.uz),en:Math.floor(exact.en),ru:Math.floor(exact.ru)};
+   let remaining=total-Object.values(quotas).reduce((sum,value)=>sum+value,0);
+   for(const code of ["uz","en","ru"].sort((a,b)=>(exact[b]-Math.floor(exact[b]))-(exact[a]-Math.floor(exact[a])))){
+    if(remaining>0&&quotas[code]<groups[code].length){quotas[code]++;remaining--;}
+   }
    const selected=[];
    for(const code of ["uz","en","ru"]){const sorted=groups[code].slice().sort((a,b)=>hashIndex(code+"\\n"+a.text)-hashIndex(code+"\\n"+b.text));selected.push(...sorted.slice(0,quotas[code]));}
    if(selected.length)trainingRows=selected;
-   trainingDistribution={mode:"balanced-deduplicated-sampling",target:{uz:60,en:25,ru:15},actual:Object.fromEntries(["uz","en","ru"].map(code=>[code,trainingRows.filter(x=>x.language===code).length])),uniqueCorpusSentences:all.length};
+   const actual=Object.fromEntries(["uz","en","ru"].map(code=>[code,trainingRows.filter(x=>x.language===code).length]));
+   trainingDistribution={mode:"balanced-deduplicated-sampling",target:{uz:60,en:25,ru:15},actual,actualPercent:Object.fromEntries(["uz","en","ru"].map(code=>[code,Number((actual[code]/trainingRows.length*100).toFixed(2))])),uniqueCorpusSentences:all.length};
   }
   const languages={};for(const code of LANGUAGES){const rows=trainingRows.filter(x=>x.language===code);if(rows.length)languages[code]=languageStats(rows);}
   model={schemaVersion:2,modelType:"local-word-ngram-language-model",trainedAt:new Date().toISOString(),sourceCount:next.length,sentenceCount:all.length,trainingSentenceCount:trainingRows.length,trainingDistribution,languages,
