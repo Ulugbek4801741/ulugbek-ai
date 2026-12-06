@@ -417,7 +417,7 @@ app.post("/api/admin/login", (req, res, next) => {
 }, async (req, res) => {
   try {
     const deviceIdentifier = getAdminDeviceIdentifier(req, res);
-    const result = await adminAuth.login({ code: req.body?.code, identifier: deviceIdentifier });
+    const result = await adminAuth.login({ codes: req.body?.codes, code: req.body?.code, identifier: deviceIdentifier });
     res.set("Cache-Control", "no-store");
     if (!result.ok) {
       return res.status(result.status).json({
@@ -434,13 +434,10 @@ app.post("/api/admin/login", (req, res, next) => {
 });
 app.post("/api/admin/change-code", requireAdmin, async (req, res) => {
   try {
-    const result = await adminAuth.changeCode({
-      currentCode: req.body?.currentCode,
-      newCode: req.body?.newCode
-    });
+    const result = await adminAuth.changeCodes({ currentCodes: req.body?.currentCodes, newCodes: req.body?.newCodes });
     res.set("Cache-Control", "no-store");
     if (!result.ok) return res.status(result.status).json({ error: result.error });
-    return res.json({ ok: true, note: "Administrator kodi xavfsiz xesh ko‘rinishida saqlandi." });
+    return res.json({ ok: true, note: "10 ta administrator kodi scrypt xeshi ko‘rinishida saqlandi." });
   } catch (_) {
     return res.status(503).json({ error: "Yangi administrator kodi saqlanmadi." });
   }
@@ -454,7 +451,8 @@ app.get("/api/admin/status", (req, res) => {
     configured: adminAuth.configured(),
     sessionMinutes: 60,
     maxAttempts: 5,
-    lockoutMinutes: 60
+    lockoutMinutes: 60,
+    authenticationSteps: 10
   });
 });
 app.post("/api/admin/logout", (req, res) => {
