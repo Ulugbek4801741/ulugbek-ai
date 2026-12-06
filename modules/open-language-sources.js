@@ -7,6 +7,8 @@ const crypto = require("node:crypto");
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
 const REFRESH_MS = 60 * 60 * 1000;
+const WIKIPEDIA_TITLES = { uz:["O‘zbekiston","Buxoro","Sun’iy intellekt"], en:["Uzbekistan","Bukhara","Artificial intelligence"], ru:["Узбекистан","Бухара","Искусственный интеллект"] };
+const wikiRobotsCache = new Map();
 const MAX_PER_LANGUAGE = 120;
 const LANGUAGE_CONFIG = [
   { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak"], name: "O‘zbekcha", share: 60 },
@@ -18,7 +20,7 @@ const SOURCE_CATALOG = [
   { id: "universal-dependencies", name: "Universal Dependencies", kind: "annotated-grammar-treebanks", url: "https://universaldependencies.org/", languages: ["uz","en","ru"], license: "Each treebank has its own license; check before importing", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "opus", name: "OPUS", kind: "parallel-corpora", url: "https://opus.nlpl.eu/", languages: ["uz","en","ru"], license: "Varies by constituent corpus; check each corpus license", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "leipzig-corpora", name: "Leipzig Corpora Collection", kind: "monolingual-corpora", url: "https://corpora.uni-leipzig.de/", languages: ["uz","en","ru"], license: "Check dataset-specific terms before download", mode: "catalog-only-until-license-checked", factualUse: false },
-  { id: "wikipedia", name: "Wikipedia", kind: "encyclopedia-language-text", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "CC BY-SA 4.0; attribution and share-alike requirements", mode: "existing-approved-public-crawler", factualUse: false }
+  { id: "wikipedia-rest", name: "Wikipedia REST API", kind: "licensed-encyclopedia-summaries", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "Only pages whose REST metadata explicitly reports CC BY-SA 3.0/4.0 are accepted; article attribution retained", mode: "api-sync-with-per-page-license-and-robots-check", factualUse: false }
 ];
 let lastSyncAt = null;
 let lastError = null;
@@ -105,6 +107,76 @@ async function fetchTatoeba(language, options = {}) {
   }
   return collected;
 }
+
+function wait(ms) { return new Promise(resolve => setTimeout(resolve, Math.max(0, ms))); }
+function robotsPathAllowed(text, targetPath) {
+  const groups=[]; let group=null;
+  for(const raw of String(text||"").split(/\r?\n/)){
+    const line=raw.split("#",1)[0].trim(); if(!line||!line.includes(":"))continue;
+    const at=line.indexOf(":"), key=line.slice(0,at).trim().toLowerCase(), value=line.slice(at+1).trim();
+    if(key==="user-agent"){if(!group||group.rulesStarted){group={agents:[],rules:[],rulesStarted:false};groups.push(group);}group.agents.push(value.toLowerCase());}
+    else if(group&&(key==="allow"||key==="disallow")){group.rulesStarted=true;if(value)group.rules.push({allow:key==="allow",path:value});}
+  }
+  const selected=groups.filter(g=>g.agents.includes("*")||g.agents.some(a=>"ulugbek-ai-language-corpus".startsWith(a)));
+  const rules=selected.flatMap(g=>g.rules).filter(r=>targetPath.startsWith(r.path)).sort((a,b)=>b.path.length-a.path.length);
+  return !rules.length||rules[0].allow;
+}
+async function wikiRequest(url, fetchImpl, minGapMs) {
+  const delay=Math.max(0,(wikiRequest.lastAt||0)+minGapMs-Date.now());
+  if(delay)await wait(delay);
+  const response=await fetchImpl(url,{headers:{Accept:"application/json","User-Agent":"ULUGBEK-AI-Language-Corpus/1.0 (https://ulugbek-ai1.onrender.com; open licensed corpus research)"},redirect:"error",signal:AbortSignal.timeout(12000)});
+  wikiRequest.lastAt=Date.now();
+  if(response.status===403||response.status===429)throw new Error("Wikimedia HTTP "+response.status+"; requests paused");
+  if(!response.ok)throw new Error("Wikimedia HTTP "+response.status);
+  const raw=await response.text();
+  if(Buffer.byteLength(raw,"utf8")>1000000)throw new Error("Wikimedia response too large");
+  return JSON.parse(raw);
+}
+async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
+  if(!wikiRobotsCache.has(host)){
+    const promise=(async()=>{
+      try{return await wikiRequest("https://"+host+"/robots.txt",fetchImpl,minGapMs);}
+      catch(error){if(String(error.message||error).includes("HTTP 404"))return "";throw error;}
+    })();
+    wikiRobotsCache.set(host,promise);
+  }
+  const text=await wikiRobotsCache.get(host);
+  return robotsPathAllowed(text,targetPath);
+}
+async function fetchWikipediaPages(language, options={}) {
+  if(!WIKIPEDIA_TITLES[language])return [];
+  const fetchImpl=options.fetchImpl||globalThis.fetch;
+  const minGapMs=Number.isFinite(options.minRequestGapMs)?Math.max(0,options.minRequestGapMs):1000;
+  const host=language+".wikipedia.org", rows=[];
+  for(const title of WIKIPEDIA_TITLES[language]){
+    const encoded=encodeURIComponent(title);
+    const metaPath="/w/rest.php/v1/page/"+encoded;
+    const summaryPath="/api/rest_v1/page/summary/"+encoded;
+    try{
+      if(!await wikipediaRobotsAllows(host,metaPath,fetchImpl,minGapMs)||!await wikipediaRobotsAllows(host,summaryPath,fetchImpl,minGapMs))continue;
+      const metadata=await wikiRequest("https://"+host+metaPath,fetchImpl,minGapMs);
+      const licenseUrl=String(metadata?.license?.url||"");
+      const licenseTitle=String(metadata?.license?.title||"");
+      if(!/creativecommons\.org\/licenses\/by-sa\/(?:3\.0|4\.0)/i.test(licenseUrl))continue;
+      const summary=await wikiRequest("https://"+host+summaryPath,fetchImpl,minGapMs);
+      const content=clean(summary?.extract||"",12000);
+      if(content.length<80)continue;
+      const pageUrl=String(summary?.content_urls?.desktop?.page||"https://"+host+"/wiki/"+encoded.replace(/%20/g,"_"));
+      const pageTitle=String(summary?.title||metadata?.title||title).slice(0,300);
+      rows.push({
+        id:crypto.createHash("sha256").update("wikipedia:"+language+":"+pageUrl).digest("hex"),
+        title:"Wikipedia "+language.toUpperCase()+": "+pageTitle,content,source:pageUrl,language,
+        agent:"AutonomousWikipediaRestCorpusAgent",status:"pending-review",
+        quality:"open-wikipedia-rest-summary-unverified",license:licenseTitle||"CC BY-SA (version reported by page metadata)",
+        licenseUrl,attribution:"Wikimedia contributors; article history linked at source",
+        factualUseAllowed:false,trainingScope:"language-patterns-only",
+        createdAt:metadata?.latest?.timestamp||new Date().toISOString()
+      });
+    }catch(error){if(/HTTP 403|HTTP 429/.test(String(error.message||error)))break;}
+  }
+  return rows;
+}
+
 async function sync(options = {}) {
   if (running) return status();
   if (!options.force && lastSyncAt && Date.now() - Date.parse(lastSyncAt) < REFRESH_MS) return status();
@@ -116,21 +188,16 @@ async function sync(options = {}) {
     const additions = [];
     const errors = [];
     for (const config of LANGUAGE_CONFIG) {
+      let count = 0;
       try {
         const rows = await fetchTatoeba(config.code, { fetchImpl });
-        let count = 0;
-        for (const row of rows) {
-          if (!known.has(row.source)) {
-            known.add(row.source);
-            additions.push(row);
-            count++;
-          }
-        }
-        lastCounts[config.code] = count;
-      } catch (error) {
-        errors.push(config.code + ": " + String(error.message || error).slice(0, 120));
-        lastCounts[config.code] = 0;
-      }
+        for (const row of rows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
+      } catch (error) { errors.push(config.code + " Tatoeba: " + String(error.message || error).slice(0, 100)); }
+      try {
+        const wikiRows = await fetchWikipediaPages(config.code, { fetchImpl });
+        for (const row of wikiRows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
+      } catch (error) { errors.push(config.code + " Wikipedia REST: " + String(error.message || error).slice(0, 100)); }
+      lastCounts[config.code] = count;
     }
     if (additions.length) await writeKnowledge([...current, ...additions], options.knowledgeFile || KNOWLEDGE_FILE);
     lastAdded = additions.length;
@@ -145,7 +212,7 @@ function status() {
   return {
     ready: true,
     module: "ulugbek-open-language-sources",
-    connectedSources: ["tatoeba"],
+    connectedSources: ["tatoeba", "wikipedia-rest"],
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
@@ -157,8 +224,8 @@ function status() {
     lastCounts,
     running,
     lastError,
-    rightsPolicy: "Tatoeba text is stored as pending-review and used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba attribution is preserved. Wikipedia REST pages are accepted only when per-page metadata reports CC BY-SA 3.0/4.0 and robots.txt permits both API paths. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }
-module.exports = { sync, status, fetchTatoeba, safeSentence, SOURCE_CATALOG, LANGUAGE_CONFIG };
+module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, SOURCE_CATALOG, LANGUAGE_CONFIG };
