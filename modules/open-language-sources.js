@@ -125,10 +125,11 @@ function wait(ms) { return new Promise(resolve => setTimeout(resolve, Math.max(0
 
 const MAX_WIKIPEDIA_HTML_BYTES = 8 * 1024 * 1024;
 async function readResponseTextLimited(response, maxBytes, label = "Response") {
+  const limitLabel = maxBytes % (1024 * 1024) === 0 ? (maxBytes / (1024 * 1024)) + " MiB" : maxBytes + " byte";
   const declaredLength = Number(response.headers?.get?.("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     try { await response.body?.cancel?.(); } catch (_) {}
-    const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+    const error = new Error(label + " skipped: exceeds " + limitLabel + " safety limit");
     error.code = "ERR_RESPONSE_TOO_LARGE";
     throw error;
   }
@@ -144,7 +145,7 @@ async function readResponseTextLimited(response, maxBytes, label = "Response") {
         bytes += part.value.byteLength;
         if (bytes > maxBytes) {
           try { await reader.cancel(); } catch (_) {}
-          const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+          const error = new Error(label + " skipped: exceeds " + limitLabel + " safety limit");
           error.code = "ERR_RESPONSE_TOO_LARGE";
           throw error;
         }
@@ -157,7 +158,7 @@ async function readResponseTextLimited(response, maxBytes, label = "Response") {
   }
   const raw = await response.text();
   if (Buffer.byteLength(raw, "utf8") > maxBytes) {
-    const error = new Error(label + " skipped: exceeds " + Math.round(maxBytes / 1024 / 1024) + " MiB safety limit");
+    const error = new Error(label + " skipped: exceeds " + limitLabel + " safety limit");
     error.code = "ERR_RESPONSE_TOO_LARGE";
     throw error;
   }
