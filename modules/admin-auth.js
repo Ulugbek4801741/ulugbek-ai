@@ -154,13 +154,30 @@ function createAdminAuth(options = {}) {
     const a = Buffer.from(parts[1]); const b = Buffer.from(expected);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     try {
-      const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+      const packed = Buffer.from(parts[0], "base64url");
+      if (packed.length < 29) return null;
+      const iv = packed.subarray(0, 12);
+      const tag = packed.subarray(12, 28);
+      const ciphertext = packed.subarray(28);
+      const key = crypto.createHash("sha256").update(sessionSecret).digest();
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAuthTag(tag);
+      const payload = JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8"));
       const left = Buffer.from(payload.deviceKey || ""); const right = Buffer.from(keyFor(identifier));
       if (payload.role !== role || typeof identifier !== "string" || !identifier ||
           left.length !== right.length || !crypto.timingSafeEqual(left, right) ||
           !Number.isFinite(payload.exp) || payload.exp <= now()) return null;
       return payload;
     } catch (_) { return null; }
+  }
+  function signEncrypted(payload) {
+    const iv = crypto.randomBytes(12);
+    const key = crypto.createHash("sha256").update(sessionSecret).digest();
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const ciphertext = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+    const packed = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString("base64url");
+    const signature = crypto.createHmac("sha256", sessionSecret).update(packed).digest("base64url");
+    return packed + "." + signature;
   }
   function createPinRememberToken({ pin, identifier } = {}) {
     if (!configured() || typeof pin !== "string" || !/^\d{4}$/.test(pin)) {
@@ -169,7 +186,7 @@ function createAdminAuth(options = {}) {
     const salt = crypto.randomBytes(16);
     const hash = crypto.scryptSync(pin, salt, 64).toString("hex");
     const issuedAt = now();
-    const token = sign({ role: "admin-pin", deviceKey: keyFor(identifier), salt: salt.toString("hex"),
+    const token = signEncrypted({ role: "admin-pin", deviceKey: keyFor(identifier), salt: salt.toString("hex"),
       hash, iat: issuedAt, exp: issuedAt + pinTtlMs });
     return { ok: true, token, expiresAt: issuedAt + pinTtlMs };
   }
