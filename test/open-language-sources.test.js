@@ -155,7 +155,7 @@ test("Wikipedia sync skips an oversized article and continues with later pages",
   const fetchImpl = async url => {
     const parsed = new URL(url);
     if (parsed.pathname === "/robots.txt") {
-      return { ok: true, status: 200, text: async () => "User-agent: *\\nAllow: /wiki/" };
+      return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /wiki/" };
     }
     if (parsed.pathname.endsWith("/Oʻzbekiston")) {
       return {
@@ -166,7 +166,7 @@ test("Wikipedia sync skips an oversized article and continues with later pages",
     }
     return {
       ok: true, status: 200,
-      text: async () => "<main><div class=\\"mw-parser-output\\"><p>This licensed article has enough text to be retained as a safe language corpus sample and should continue after another page was too large.</p></div></main><footer><a href=\\"https://creativecommons.org/licenses/by-sa/4.0/\\">CC BY-SA 4.0</a></footer>"
+      text: async () => "<main><div class=\"mw-parser-output\"><p>This licensed article has enough text to be retained as a safe language corpus sample and should continue after another page was too large.</p></div></main><footer><a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">CC BY-SA 4.0</a></footer>"
     };
   };
   const rows = await sources.fetchWikipediaPages("uz", { fetchImpl, minRequestGapMs: 0 });
