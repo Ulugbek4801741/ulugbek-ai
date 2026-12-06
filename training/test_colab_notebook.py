@@ -31,7 +31,7 @@ class ColabNotebookTests(unittest.TestCase):
             if cell.get("cell_type") == "code"
         )
         self.assertIn("islomov/rubai-text-s60m", source)
-        self.assertIn("DATASET_REVISION = 'ab34130'", source)
+        self.assertIn("DATASET_REVISION = 'c22e1c8dc1b54b384e277daf441860d1c4d965d6'", source)
         self.assertIn("TEXT_FIELDS = ['question', 'text']", source)
         self.assertIn("CC-BY-4.0", source)
         self.assertIn("creativecommons.org/licenses/by/4.0/", source)
