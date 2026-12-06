@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 import torch
@@ -29,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--model", default=os.getenv("BASE_MODEL", DEFAULT_MODEL))
+    parser.add_argument("--revision", required=True, help="Immutable 40-character Hugging Face model commit SHA")
     parser.add_argument("--output", type=Path, default=Path("training/output/uzbek-continued-pretrain"))
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--max-length", type=int, default=1024)
@@ -38,6 +40,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", args.revision):
+        raise SystemExit("--revision must be an immutable 40-character model commit SHA.")
     if not torch.cuda.is_available():
         raise SystemExit("GPU/CUDA is required for a real training run; CPU is supported only for debugging.")
     train_file = args.data_dir / "train.jsonl"
@@ -56,11 +60,12 @@ def main() -> None:
     if len(raw["train"]) < 100 or len(raw["validation"]) < 5:
         raise SystemExit("Need at least 100 unique train documents and 5 validation documents.")
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
+    tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
+        revision=args.revision,
         torch_dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16,
     )
     model.config.use_cache = False
@@ -117,6 +122,7 @@ def main() -> None:
     tokenizer.save_pretrained(str(adapter_dir))
     result = {
         "base_model": args.model,
+        "base_model_revision": args.revision,
         "adapter_type": "LoRA continued-pretraining",
         "dataset_manifest": str(manifest_file),
         "dataset": manifest.get("dataset"),
