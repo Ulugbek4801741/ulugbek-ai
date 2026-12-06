@@ -163,7 +163,7 @@ function createAdminAuth(options = {}) {
     } catch (_) { return null; }
   }
   function createPinRememberToken({ pin, identifier } = {}) {
-    if (!configured() || typeof pin !== "string" || !/^\\d{4}$/.test(pin)) {
+    if (!configured() || typeof pin !== "string" || !/^\d{4}$/.test(pin)) {
       return { ok: false, status: 400, error: "PIN-kod aynan 4 ta raqamdan iborat bo‘lsin." };
     }
     const salt = crypto.randomBytes(16);
@@ -179,7 +179,7 @@ function createAdminAuth(options = {}) {
   async function loginWithPin({ pin, rememberToken, identifier } = {}) {
     if (!configured()) return { ok: false, status: 503, error: "Administrator himoyasi sozlanmagan." };
     const payload = verifySignedPayload(rememberToken, identifier, "admin-pin");
-    if (!payload || typeof pin !== "string" || !/^\\d{4}$/.test(pin) ||
+    if (!payload || typeof pin !== "string" || !/^\d{4}$/.test(pin) ||
         !/^[a-f0-9]{32}$/.test(payload.salt || "") || !/^[a-f0-9]{128}$/.test(payload.hash || "")) {
       return { ok: false, status: 401, error: "PIN-kod yoki 10 kunlik eslab qolish muddati yaroqsiz." };
     }
