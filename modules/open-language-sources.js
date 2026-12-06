@@ -44,7 +44,7 @@ function safeSentence(item, language) {
   const rawLicense = item?.license?.name || item?.license?.title || item?.license?.label || item?.license?.url || item?.license || "";
   const licenseText = String(rawLicense);
   const isCc0 = /CC0|public domain|publicdomain\/zero\/1\.0/i.test(licenseText);
-  const isCcBy = /CC.?BY|creativecommons\.org\/licenses\/by\/2\.0\/fr|attribution 2\.0 france/i.test(licenseText);
+  const isCcBy = /CC[ -]BY\s*2\.0\s*(?:FR|France)?|creativecommons\.org\/licenses\/by\/2\.0\/fr|attribution 2\.0 france/i.test(licenseText);
   if (rawLicense && !isCc0 && !isCcBy) return null;
   const license = isCc0 ? "CC0 1.0" : "CC BY 2.0 FR";
   const licenseUrl = isCc0 ? "https://creativecommons.org/publicdomain/zero/1.0/" : "https://creativecommons.org/licenses/by/2.0/fr/";
