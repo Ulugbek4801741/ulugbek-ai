@@ -136,3 +136,22 @@ test("multilingual corpus deduplicates repeated sentences and balances 60/25/15 
  assert.equal(result.trainingSentences,100);
  assert.equal(result.neuralWeightsTrained,false);
 });
+
+test("administrator review decisions update or remove cached training sources",async t=>{
+ const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),"ulugbek-review-sync-"));
+ const engine=createLanguageCognition({dataDir});
+ t.after(async()=>fs.rm(dataDir,{recursive:true,force:true}));
+ const entry={title:"Reviewed Wikipedia page",content:Array.from({length:18},(_,i)=>"English language corpus review test sentence number "+i+" checks source metadata and learning patterns.").join(" "),source:"https://en.wikipedia.org/wiki/Review_test",language:"en",agent:"AutonomousWikipediaArticleCorpusAgent",quality:"open-wikipedia-article-html-unverified",status:"pending-review"};
+ await engine.trainFromEntries([entry]);
+ let corpus=JSON.parse(await fs.readFile(path.join(dataDir,"language-cognition-corpus.json"),"utf8"));
+ assert.equal(corpus.length,1);
+ assert.equal(corpus[0].sourceReviewStatus,"pending-review");
+ await engine.trainFromEntries([{...entry,status:"approved"}]);
+ corpus=JSON.parse(await fs.readFile(path.join(dataDir,"language-cognition-corpus.json"),"utf8"));
+ assert.equal(corpus.length,1);
+ assert.equal(corpus[0].sourceReviewStatus,"approved");
+ await engine.trainFromEntries([{...entry,status:"rejected"}]);
+ corpus=JSON.parse(await fs.readFile(path.join(dataDir,"language-cognition-corpus.json"),"utf8"));
+ assert.equal(corpus.length,0);
+ assert.equal(engine.status().corpusSources,0);
+});

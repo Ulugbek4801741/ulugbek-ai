@@ -104,8 +104,27 @@ function createLanguageCognition(options={}){
    suggestionsReady:tokenCount>=100&&trainSentences.length>=8};
  }
  async function trainFromEntries(entries){
-  const existing=await readJson(corpusFile,[]),corpus=Array.isArray(existing)?existing:[],known=new Set(corpus.map(x=>x.source)),additions=[];
-  for(const entry of Array.isArray(entries)?entries:[]){
+  const existing=await readJson(corpusFile,[]);
+  let corpus=Array.isArray(existing)?existing:[];
+  let corpusChanged=false;
+  const incoming=Array.isArray(entries)?entries:[];
+  const bySource=new Map(incoming.filter(entry=>typeof entry?.source==="string").map(entry=>[entry.source,entry]));
+  const synchronized=[];
+  for(const item of corpus){
+   const entry=bySource.get(item.source);
+   if(!entry){synchronized.push(item);continue;}
+   if(entry.status==="rejected"){corpusChanged=true;continue;}
+   const text=String(entry.content||item.text||"").replace(/\s+/g," ").trim().slice(0,4000);
+   const language=LANGUAGES.has(entry.language)?entry.language:item.language;
+   const sourceReviewStatus=entry.status||item.sourceReviewStatus||"pending-review";
+   const trainingScope=sourceReviewStatus==="approved"?"reviewed-language-patterns-only":entry.agent==="ZipLanguageTrainingAgent"?"user-uploaded-language-patterns-only":"unverified-language-patterns-only";
+   const updated={...item,title:String(entry.title||item.title||"Nomsiz manba").slice(0,180),language,text,sourceReviewStatus,trainingScope,sourceAgent:entry.agent||item.sourceAgent||null,sourceLicense:entry.license||item.sourceLicense||null,sourceLicenseUrl:entry.licenseUrl||item.sourceLicenseUrl||null,collectedAt:entry.createdAt||item.collectedAt};
+   if(JSON.stringify(updated)!==JSON.stringify(item))corpusChanged=true;
+   synchronized.push(updated);
+  }
+  corpus=synchronized;
+  const known=new Set(corpus.map(x=>x.source)),additions=[];
+  for(const entry of incoming){
    // Reviewed pages can contribute language patterns. Autonomous crawler candidates
    // may also contribute statistical language patterns, but never factual retrieval.
    const reviewed=entry?.status==="approved";
@@ -123,7 +142,7 @@ function createLanguageCognition(options={}){
     factualUseAllowed:false,collectedAt:entry.createdAt||new Date().toISOString()});
    known.add(entry.source);if(corpus.length+additions.length>=MAX_CORPUS_SOURCES)break;
   }
-  const next=[...corpus,...additions].slice(-MAX_CORPUS_SOURCES);if(additions.length)await atomicWrite(corpusFile,next);
+  const next=[...corpus,...additions].slice(-MAX_CORPUS_SOURCES);if(additions.length||corpusChanged)await atomicWrite(corpusFile,next);
   const uniqueSentences=new Map();
   for(const item of next){for(const sentence of splitSentences(item.text)){
    const key=item.language+"\\n"+normalizeText(sentence);
