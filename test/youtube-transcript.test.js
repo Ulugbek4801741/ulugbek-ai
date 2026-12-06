@@ -45,6 +45,13 @@ test("only explicitly Creative Commons or public-domain YouTube captions enter t
     assert.equal(rows[0].factualUseAllowed, false);
     assert.equal(rows[0].trainingScope, "language-patterns-only");
     assert.equal(rows[0].license, "Creative Commons Attribution license (reuse allowed)");
+    const { createLanguageCognition } = require("../modules/language-cognition");
+    const engine = createLanguageCognition({ dataDir: directory });
+    await engine.initialize();
+    const trained = await engine.trainFromEntries(rows);
+    assert.equal(trained.addedSources, 1);
+    assert.equal(trained.neuralWeightsTrained, false);
+    assert.ok(trained.languages.includes("en"));
     const duplicate = await youtube.importForLanguageLearning("https://www.youtube.com/watch?v=abcdefghijk", { fetchImpl: mockFetch() });
     assert.equal(duplicate.duplicate, true);
     await assert.rejects(
