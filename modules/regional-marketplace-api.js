@@ -545,7 +545,7 @@ router.get("/orders/:id/messages", async (req, res) => {
   const messages = await readList(files.messages);
   res.set("Cache-Control", "no-store").json({
     ok: true, role: access.role,
-    order: { id: access.order.id, productName: access.order.productName, status: access.order.status, total: access.order.total },
+    order: { id: access.order.id, productName: access.order.productName, status: access.order.status, total: access.order.total, quantity: access.order.quantity, selectedColor: access.order.selectedColor, selectedSize: access.order.selectedSize },
     messages: messages.filter(m => m.orderId === req.params.id).slice(-80)
   });
 });

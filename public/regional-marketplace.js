@@ -151,7 +151,7 @@
       const token=localStorage.getItem(buyerTokenKey(item.id));if(!token)continue;
       try{
         const data=await request("orders/"+encodeURIComponent(item.id)+"/messages",{headers:authHeaders(token)});
-        rows.push('<article class="marketplace-item"><div><b>'+esc(data.order.productName)+'</b><br>Buyurtma: '+esc(item.id.slice(0,8))+' · '+esc(data.order.status)+'<br>'+money(data.order.total)+'</div><button data-buyer-chat="'+esc(item.id)+'">AI bilan suhbat</button></article>');
+        rows.push('<article class="marketplace-item"><div><b>'+esc(data.order.productName)+'</b><br>Buyurtma: '+esc(item.id.slice(0,8))+' · '+esc(data.order.status)+'<br>'+Number(data.order.quantity||1)+' dona'+(data.order.selectedColor?' · '+esc(data.order.selectedColor):'')+(data.order.selectedSize?' · '+esc(data.order.selectedSize):'')+'<br>'+money(data.order.total)+'</div><button data-buyer-chat="'+esc(item.id)+'">Sotuvchi bilan yozishish</button></article>');
       }catch(_){}
     }
     box.innerHTML=rows.join("")||"Saqlangan buyurtmalarni ochib bo‘lmadi.";
