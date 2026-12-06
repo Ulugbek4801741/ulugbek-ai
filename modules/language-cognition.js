@@ -119,7 +119,7 @@ function createLanguageCognition(options={}){
    const detected=detectLanguage(text,entry.language),language=LANGUAGES.has(detected.code)?detected.code:"unknown";if(language==="unknown")continue;
    additions.push({id:crypto.randomUUID(),source:entry.source,title:String(entry.title||"Nomsiz manba").slice(0,180),language,text,
     sourceReviewStatus:entry.status,trainingScope:reviewed?"reviewed-language-patterns-only":entry.agent==="ZipLanguageTrainingAgent"?"user-uploaded-language-patterns-only":"unverified-language-patterns-only",
-    sourceAgent:entry.agent||null,sourceLicense:entry.license||null,
+    sourceAgent:entry.agent||null,sourceLicense:entry.license||null,sourceLicenseUrl:entry.licenseUrl||null,
     factualUseAllowed:false,collectedAt:entry.createdAt||new Date().toISOString()});
    known.add(entry.source);if(corpus.length+additions.length>=MAX_CORPUS_SOURCES)break;
   }
