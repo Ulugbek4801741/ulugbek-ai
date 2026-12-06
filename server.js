@@ -2187,8 +2187,7 @@ agentRuntime.startWorker().then(() => {
     if (!ENABLE_BACKGROUND_WORKERS) {
       console.log("Yengil hosting rejimi: chat va API xizmatlari faol; admin autopilot va developer agentlar ishga tushirilmadi.");
       if (ENABLE_PUBLIC_LEARNING_WORKER) {
-        console.log("Faqat ruxsat etilgan ochiq manbalarni o‘qiydigan research va language-learning workerlar ishga tushmoqda.");
-        learningWorker.start();
+        console.log("Faqat ruxsat etilgan ochiq til manbalari va til o‘rganuvchi worker ishga tushmoqda.");
         languageLearningWorker.start();
       }
       return;
