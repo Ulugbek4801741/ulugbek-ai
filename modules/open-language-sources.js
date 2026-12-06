@@ -48,6 +48,7 @@ function safeSentence(item, language) {
     status: "pending-review",
     quality: "open-language-corpus-sentence-unverified",
     license: "CC BY 2.0 FR",
+    licenseUrl: "https://creativecommons.org/licenses/by/2.0/fr/",
     attribution: username,
     factualUseAllowed: false,
     trainingScope: "language-patterns-only",
