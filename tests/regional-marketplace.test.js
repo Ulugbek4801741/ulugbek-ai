@@ -202,6 +202,45 @@ test("marketplace separates buyer and seller profile workspaces", async () => {
 });
 
 
+
+test("all visitors can like and comment on active products", async () => {
+  const visitorId = "1234567890abcdef1234567890abcdef";
+  const liked = await fetch(base + "/products/" + globalThis.testProductId + "/like", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ visitorId })
+  });
+  assert.equal(liked.status, 200);
+  assert.deepEqual(await liked.json(), { ok: true, liked: true, likesCount: 1 });
+
+  const duplicate = await fetch(base + "/products/" + globalThis.testProductId + "/like", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ visitorId })
+  });
+  assert.equal((await duplicate.json()).liked, false);
+
+  const comment = await fetch(base + "/products/" + globalThis.testProductId + "/comments", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ authorName: "Mehmon", text: "Mahsulot menga yoqdi." })
+  });
+  assert.equal(comment.status, 201);
+  const listing = await fetch(base + "/products?visitorId=" + visitorId);
+  const product = (await listing.json()).products.find(item => item.id === globalThis.testProductId);
+  assert.equal(product.likesCount, 0);
+  assert.equal(product.commentsCount, 1);
+  assert.equal(product.likedByViewer, false);
+  const comments = await fetch(base + "/products/" + globalThis.testProductId + "/comments");
+  assert.equal((await comments.json()).comments[0].text, "Mahsulot menga yoqdi.");
+});
+
+test("marketplace UI exposes long-press seller controls and public comments", async () => {
+  const script = await fs.readFile(path.join(__dirname, "../public/regional-marketplace.js"), "utf8");
+  assert.match(script, /setTimeout\(async\(\)=>/);
+  assert.match(script, /},3000\)/);
+  assert.match(script, /showSellerProductActions/);
+  assert.match(script, /data-like=/);
+  assert.match(script, /data-comments=/);
+});
+
 test("seller can edit and delete only their own products", async () => {
   const otherToken = "c".repeat(64);
   const other = await fetch(base + "/products", {
