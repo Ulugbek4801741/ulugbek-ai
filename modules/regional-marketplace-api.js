@@ -14,7 +14,9 @@ const files = {
   orders: path.join(root, "orders.json"),
   sellers: path.join(root, "sellers.json"),
   messages: path.join(root, "messages.json"),
-  conversations: path.join(root, "conversations.json")
+  conversations: path.join(root, "conversations.json"),
+  likes: path.join(root, "likes.json"),
+  comments: path.join(root, "comments.json")
 };
 let writeQueue = Promise.resolve();
 let assistant = null;
@@ -274,8 +276,58 @@ router.get("/products", async (req, res) => {
     if (sort === "price-asc") items.sort((a, b) => a.price - b.price);
     else if (sort === "price-desc") items.sort((a, b) => b.price - a.price);
     else items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    res.set("Cache-Control", "no-store").json({ ok: true, total: items.length, products: items.slice(0, 100) });
+    const [likes, comments] = await Promise.all([readList(files.likes), readList(files.comments)]);
+    const visitorId = clean(req.query.visitorId, 100);
+    const visitorHash = visitorId.length >= 16 ? hash(visitorId) : "";
+    const products = items.slice(0, 100).map(item => ({ ...item,
+      likesCount: likes.filter(like => like.productId === item.id).length,
+      commentsCount: comments.filter(comment => comment.productId === item.id).length,
+      likedByViewer: Boolean(visitorHash && likes.some(like => like.productId === item.id && like.visitorHash === visitorHash))
+    }));
+    res.set("Cache-Control", "no-store").json({ ok: true, total: items.length, products });
   } catch (_) { fail(res, 503, "Mahsulotlar katalogini serverdan o‘qib bo‘lmadi."); }
+});
+
+
+router.post("/products/:id/like", createLimit, async (req, res) => {
+  const visitorId = clean(req.body?.visitorId, 100);
+  if (!/^[a-f0-9]{32,100}$/i.test(visitorId)) return fail(res, 400, "Yoqtirish uchun tashrifchi identifikatori noto‘g‘ri.");
+  try {
+    const product = (await readList(files.products)).find(item => item.id === req.params.id && item.status === "active");
+    if (!product) return fail(res, 404, "Mahsulot topilmadi.");
+    const visitorHash = hash(visitorId);
+    const result = await mutateList(files.likes, list => {
+      const index = list.findIndex(item => item.productId === product.id && item.visitorHash === visitorHash);
+      if (index >= 0) { list.splice(index, 1); return { liked: false }; }
+      list.push({ id: crypto.randomUUID(), productId: product.id, visitorHash, createdAt: new Date().toISOString() });
+      return { liked: true };
+    });
+    const likesCount = (await readList(files.likes)).filter(item => item.productId === product.id).length;
+    return res.json({ ok: true, liked: result.liked, likesCount });
+  } catch (_) { return fail(res, 503, "Yoqtirish holatini saqlab bo‘lmadi."); }
+});
+
+router.get("/products/:id/comments", async (req, res) => {
+  try {
+    const product = (await readList(files.products)).find(item => item.id === req.params.id && item.status === "active");
+    if (!product) return fail(res, 404, "Mahsulot topilmadi.");
+    const comments = (await readList(files.comments)).filter(item => item.productId === product.id)
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).slice(-100);
+    return res.set("Cache-Control", "no-store").json({ ok: true, comments });
+  } catch (_) { return fail(res, 503, "Izohlarni yuklab bo‘lmadi."); }
+});
+
+router.post("/products/:id/comments", createLimit, async (req, res) => {
+  const authorName = clean(req.body?.authorName || "Mehmon", 60) || "Mehmon";
+  const text = clean(req.body?.text, 500);
+  if (text.length < 2) return fail(res, 400, "Izoh kamida 2 ta belgidan iborat bo‘lsin.");
+  try {
+    const product = (await readList(files.products)).find(item => item.id === req.params.id && item.status === "active");
+    if (!product) return fail(res, 404, "Mahsulot topilmadi.");
+    const comment = { id: crypto.randomUUID(), productId: product.id, authorName, text, createdAt: new Date().toISOString() };
+    await mutateList(files.comments, list => list.push(comment));
+    return res.status(201).json({ ok: true, comment });
+  } catch (_) { return fail(res, 503, "Izohni saqlab bo‘lmadi."); }
 });
 
 router.get("/top-sellers", async (_req, res) => {
