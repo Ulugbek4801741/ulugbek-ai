@@ -140,6 +140,7 @@ async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
       catch(error){if(String(error.message||error).includes("HTTP 404"))return "";throw error;}
     })();
     wikiRobotsCache.set(host,promise);
+    promise.catch(()=>{if(wikiRobotsCache.get(host)===promise)wikiRobotsCache.delete(host);});
   }
   const text=await wikiRobotsCache.get(host);
   return robotsPathAllowed(text,targetPath);
