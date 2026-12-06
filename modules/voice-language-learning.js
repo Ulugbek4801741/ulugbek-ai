@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
 const LANGUAGES = new Set(["uz", "en", "ru"]);
+let writeQueue = Promise.resolve();
 
 function normalize(value) {
   return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim();
@@ -32,32 +33,36 @@ async function saveTranscript(input = {}) {
   }
   const digest = crypto.createHash("sha256").update(language + "\n" + content.toLocaleLowerCase()).digest("hex");
   const source = "user://voice/" + digest;
-  const entries = await readEntries();
-  if (entries.some(item => item && item.source === source)) {
-    return { imported: false, duplicate: true, language, characters: content.length, source, status: "pending-review" };
-  }
-  const entry = {
-    id: digest,
-    title: "Foydalanuvchi roziligi bilan yozilgan nutq (" + language + ")",
-    content,
-    source,
-    language,
-    agent: "UserVoiceLanguageLearningAgent",
-    status: "pending-review",
-    quality: "user-consented-voice-transcript",
-    license: "User-consented language-pattern training only",
-    licenseUrl: "",
-    author: "Consenting ULUGBEK AI administrator",
-    attribution: "Explicit consent for language-pattern learning; not factual retrieval",
-    factualUseAllowed: false,
-    trainingScope: "user-consented-language-patterns-only",
-    createdAt: new Date().toISOString()
-  };
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const temp = KNOWLEDGE_FILE + ".voice-learning.tmp";
-  await fs.writeFile(temp, JSON.stringify([...entries, entry].slice(-5000), null, 2), { mode: 0o600 });
-  await fs.rename(temp, KNOWLEDGE_FILE);
-  return { imported: true, duplicate: false, language, characters: content.length, source, status: entry.status, factualUseAllowed: false };
+  const operation = writeQueue.then(async () => {
+    const entries = await readEntries();
+    if (entries.some(item => item && item.source === source)) {
+      return { imported: false, duplicate: true, language, characters: content.length, source, status: "pending-review" };
+    }
+    const entry = {
+      id: digest,
+      title: "Foydalanuvchi roziligi bilan yozilgan nutq (" + language + ")",
+      content,
+      source,
+      language,
+      agent: "UserVoiceLanguageLearningAgent",
+      status: "pending-review",
+      quality: "user-consented-voice-transcript",
+      license: "User-consented language-pattern training only",
+      licenseUrl: "",
+      author: "Consenting ULUGBEK AI administrator",
+      attribution: "Explicit consent for language-pattern learning; not factual retrieval",
+      factualUseAllowed: false,
+      trainingScope: "user-consented-language-patterns-only",
+      createdAt: new Date().toISOString()
+    };
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const temp = KNOWLEDGE_FILE + ".voice-learning.tmp";
+    await fs.writeFile(temp, JSON.stringify([...entries, entry].slice(-5000), null, 2), { mode: 0o600 });
+    await fs.rename(temp, KNOWLEDGE_FILE);
+    return { imported: true, duplicate: false, language, characters: content.length, source, status: entry.status, factualUseAllowed: false };
+  });
+  writeQueue = operation.catch(() => {});
+  return operation;
 }
 function status() {
   return {
