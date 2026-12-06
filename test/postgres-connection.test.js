@@ -14,14 +14,12 @@ test("upgrades legacy SSL aliases to explicit verify-full", () => {
   }
 });
 
-test("preserves verify-full and disable while upgrading verify-ca", () => {
-  for (const mode of ["verify-full", "disable"]) {
+test("preserves explicit secure and disabled modes", () => {
+  for (const mode of ["verify-full", "verify-ca", "disable"]) {
     const input = `postgresql://user:pass@db.example/test?sslmode=${mode}`;
     const result = new URL(normalizePostgresConnectionString(input));
-    assert.equal(result.searchParams.get("sslmode"), mode);
+    assert.equal(result.searchParams.get("sslmode"), mode === "verify-ca" ? "verify-full" : mode);
   }
-  const verifyCa = new URL(normalizePostgresConnectionString("postgresql://user:pass@db.example/test?sslmode=verify-ca"));
-  assert.equal(verifyCa.searchParams.get("sslmode"), "verify-full");
 });
 
 test("leaves non-URL input unchanged for the driver to reject", () => {
