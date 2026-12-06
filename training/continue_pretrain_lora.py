@@ -23,7 +23,7 @@ from transformers import (
     TrainingArguments,
 )
 
-DEFAULT_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+DEFAULT_MODEL = "Qwen/Qwen2.5-0.5B"
 
 
 def parse_args() -> argparse.Namespace:
@@ -42,8 +42,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if not re.fullmatch(r"[0-9a-fA-F]{40}", args.revision):
-        raise SystemExit("--revision must be an immutable 40-character model commit SHA.")
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.revision):
+        raise SystemExit("--revision must be an immutable Hugging Face commit SHA (7–40 hexadecimal characters).")
+    if "instruct" in args.model.casefold():
+        raise SystemExit("Raw-text continued pretraining must use a base/pretrained checkpoint, not an Instruct model. Use the separate SFT pipeline for instruction tuning.")
     if not torch.cuda.is_available():
         raise SystemExit("GPU/CUDA is required for a real training run; CPU is supported only for debugging.")
     train_file = args.data_dir / "train.jsonl"
