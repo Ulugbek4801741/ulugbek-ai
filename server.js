@@ -432,6 +432,27 @@ app.post("/api/admin/login", (req, res, next) => {
     return res.status(503).json({ error: "Administrator kirish holatini saqlab bo‘lmadi." });
   }
 });
+
+app.post("/api/admin/pin/setup", requireAdmin, (req, res) => {
+  const identifier = getAdminDeviceIdentifier(req, null);
+  const result = adminAuth.createPinRememberToken({ pin: req.body?.pin, identifier });
+  res.set("Cache-Control", "no-store");
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
+  res.append("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000");
+  return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
+});
+app.post("/api/admin/pin/login", (req, res) => {
+  if (!isSameOriginRequest(req)) return res.status(403).json({ error: "PIN so‘rovi faqat shu saytdan yuborilishi mumkin." });
+  const identifier = getAdminDeviceIdentifier(req, res);
+  const result = adminAuth.loginWithPin({ pin: req.body?.pin, rememberToken: readCookie(req, "ulugbek_admin_pin"), identifier });
+  res.set("Cache-Control", "no-store");
+  if (!result.ok) return res.status(result.status).json({ error: result.error, remainingAttempts: result.remainingAttempts });
+  res.append("Set-Cookie", [
+    "ulugbek_admin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600",
+    "ulugbek_admin_pin=" + encodeURIComponent(result.rememberToken) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000"
+  ]);
+  return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
+});
 app.post("/api/admin/change-code", requireAdmin, async (req, res) => {
   try {
     const result = await adminAuth.changeCodes({ currentCodes: req.body?.currentCodes, newCodes: req.body?.newCodes });
@@ -452,7 +473,9 @@ app.get("/api/admin/status", (req, res) => {
     sessionMinutes: 60,
     maxAttempts: 5,
     lockoutMinutes: 60,
-    authenticationSteps: 10
+    authenticationSteps: 10,
+    pinRemembered: adminAuth.pinRemembered(readCookie(req, "ulugbek_admin_pin"), deviceIdentifier),
+    pinRememberDays: 10
   });
 });
 app.post("/api/admin/logout", (req, res) => {
