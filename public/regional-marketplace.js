@@ -21,6 +21,8 @@
   const sellerTokenExisting = phone => localStorage.getItem(sellerTokenKey(phone)) || "";
   const buyerTokenKey = id => "market-buyer-token:" + id;
   const buyerOrders = () => { try { return JSON.parse(localStorage.getItem("market-buyer-orders")||"[]"); } catch (_) { return []; } };
+  const buyerProfile = () => { try { return JSON.parse(localStorage.getItem("market-buyer-profile")||"{}"); } catch (_) { return {}; } };
+  const saveBuyerProfile = value => { const current=buyerProfile();const next={name:String(value.buyerName||current.name||"").trim(),phone:String(value.buyerPhone||current.phone||"").trim()};if(next.name||next.phone)localStorage.setItem("market-buyer-profile",JSON.stringify(next)); };
   const emailStatusText = status => status==="sent" ? "Email yuborildi" : status==="not_configured" ? "Email xizmati sozlanmagan" : status==="failed" ? "Email yuborilmadi — qayta yuborish mumkin" : status==="not_sent" ? "Email yuborilmadi" : "Sotuvchi tasdig‘i kutilmoqda";
 
   const toast = message => {let n=$("market-toast");if(!n){n=document.createElement("div");n.id="market-toast";n.className="business-toast";document.body.append(n)}n.textContent=message;n.classList.add("show");clearTimeout(n._timer);n._timer=setTimeout(()=>n.classList.remove("show"),2600)};
@@ -125,12 +127,13 @@
   function cartView(){const items=state.cart.map(id=>state.items.find(p=>p.id===id)).filter(Boolean);content.innerHTML='<div class="marketplace-section-title"><h3>Savatingiz</h3></div>'+(items.length?items.map(p=>'<div class="marketplace-item"><b>'+esc(p.name)+'</b><span>'+money(p.discountPrice||p.price)+'</span><button data-remove-cart="'+esc(p.id)+'">Olib tashlash</button><button data-order="'+esc(p.id)+'">Buyurtma berish</button></div>').join(""):'<div class="marketplace-empty">Savat hozircha bo‘sh.</div>');content.querySelectorAll("[data-remove-cart]").forEach(b=>b.onclick=()=>{state.cart=state.cart.filter(x=>x!==b.dataset.removeCart);persist();render()});content.querySelectorAll("[data-order]").forEach(b=>b.onclick=()=>orderForm(b.dataset.order))}
   function orderForm(id){
     const p=state.items.find(x=>x.id===id);if(!p)return;
+    const buyer=buyerProfile();
     const colorField=(p.colors||[]).length?'<label>Rang<select name="selectedColor" required><option value="">Tanlang</option>'+p.colors.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'</select></label>':"";
     const sizeField=(p.sizes||[]).length?'<label>O‘lcham<select name="selectedSize" required><option value="">Tanlang</option>'+p.sizes.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'</select></label>':"";
-    showDialog('<h3>Buyurtma berish</h3><p>'+esc(p.name)+' · '+money(p.discountPrice||p.price)+'</p><form id="market-order-form" class="marketplace-form"><label>Ismingiz<input name="buyerName" required></label><label>Telefon<input name="buyerPhone" type="tel" required></label><label class="marketplace-wide">Elektron pochta<input name="buyerEmail" type="email" required placeholder="siz@example.com"></label><label class="marketplace-wide">Yetkazish manzili<input name="address" required maxlength="240"></label>'+colorField+sizeField+'<label>Miqdor (dona)<input name="quantity" type="number" min="1" max="99" value="1" required></label><label>To‘lov<select name="paymentMethod"><option value="cash_on_delivery">Naqd — mahsulotni olganda</option><option value="card_on_delivery">Karta — sotuvchi bilan kelishib</option></select></label><button class="marketplace-primary marketplace-wide" type="submit">Buyurtmani yuborish</button></form><p class="marketplace-note">Sotuvchi tasdiqlamaguncha email yuborilmaydi. Click/Payme/Uzum orqali avtomatik pul yechish hozircha yo‘q.</p>');
+    showDialog('<h3>Buyurtma berish</h3><p>'+esc(p.name)+' · '+money(p.discountPrice||p.price)+'</p><form id="market-order-form" class="marketplace-form"><label>Ismingiz<input name="buyerName" required value="'+esc(buyer.name||'')+'"></label><label>Telefon<input name="buyerPhone" type="tel" required value="'+esc(buyer.phone||'')+'"></label><label class="marketplace-wide">Elektron pochta<input name="buyerEmail" type="email" required placeholder="siz@example.com"></label><label class="marketplace-wide">Yetkazish manzili<input name="address" required maxlength="240"></label>'+colorField+sizeField+'<label>Miqdor (dona)<input name="quantity" type="number" min="1" max="99" value="1" required></label><label>To‘lov<select name="paymentMethod"><option value="cash_on_delivery">Naqd — mahsulotni olganda</option><option value="card_on_delivery">Karta — sotuvchi bilan kelishib</option></select></label><button class="marketplace-primary marketplace-wide" type="submit">Buyurtmani yuborish</button></form><p class="marketplace-note">Sotuvchi tasdiqlamaguncha email yuborilmaydi. Click/Payme/Uzum orqali avtomatik pul yechish hozircha yo‘q.</p>');
     $("market-order-form").onsubmit=async e=>{
       e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
-      body.productId=p.id;body.quantity=Number(body.quantity||1);
+      saveBuyerProfile(body);body.productId=p.id;body.quantity=Number(body.quantity||1);
       try{
         const d=await request("orders",{method:"POST",body:JSON.stringify(body)});
         localStorage.setItem(buyerTokenKey(d.order.id),d.buyerAccessToken);
@@ -198,9 +201,10 @@
   }
 
   async function startProductChat(productId){
-    showDialog('<h3>Sotuvchi bilan shaxsiy suhbat</h3><p class="marketplace-note">Xabaringiz faqat siz va mahsulot sotuvchisiga ko‘rinadi.</p><form id="market-start-chat" class="marketplace-form"><label>Ismingiz<input name="buyerName" required maxlength="80"></label><label>Telefon<input name="buyerPhone" type="tel" required maxlength="20"></label><button class="marketplace-primary marketplace-wide" type="submit">Suhbatni boshlash</button></form>');
+    const buyer=buyerProfile();
+    showDialog('<h3>Sotuvchi bilan shaxsiy suhbat</h3><p class="marketplace-note">Xabaringiz faqat siz va mahsulot sotuvchisiga ko‘rinadi.</p><form id="market-start-chat" class="marketplace-form"><label>Ismingiz<input name="buyerName" required maxlength="80" value="'+esc(buyer.name||'')+'"></label><label>Telefon<input name="buyerPhone" type="tel" required maxlength="20" value="'+esc(buyer.phone||'')+'"></label><button class="marketplace-primary marketplace-wide" type="submit">Suhbatni boshlash</button></form>');
     $("market-start-chat").onsubmit=async e=>{
-      e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));body.productId=productId;
+      e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));saveBuyerProfile(body);body.productId=productId;
       try{
         const data=await request("conversations",{method:"POST",body:JSON.stringify(body)});
         localStorage.setItem("market-buyer-chat-token:"+data.conversation.id,data.buyerAccessToken);
