@@ -41,6 +41,7 @@ function createChatAgentAnswer(options = {}) {
       language:String(item.language||"auto"),
       author:String(item.author||item.attribution||"").slice(0,200),
       license:String(item.license||"").slice(0,200),
+      licenseUrl:String(item.licenseUrl||"").slice(0,1000),
       score:Number(item.score||item.languageScore||0)
     })).filter(item=>item.source);
     const enrichedContext=context&&typeof context==="object"
