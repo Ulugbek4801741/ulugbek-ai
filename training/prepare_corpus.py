@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare a rights-cleared Hugging Face text dataset for ULUGBEK AI training.
+"""Prepare a rights-cleared Hugging Face dataset for ULUGBEK AI training.
 
-This tool does not decide whether a dataset's contents are legally reusable.
-The operator must verify the dataset card and source-level rights, then pass
---rights-cleared explicitly. It streams records, redacts common contact data,
-deduplicates normalized text, and writes provenance-rich JSONL shards.
+Streams records, redacts common contact data, deduplicates normalized text,
+creates a deterministic train/validation split and records dataset provenance.
+The operator remains responsible for verifying license and source-level rights.
 """
 from __future__ import annotations
 
@@ -29,6 +28,19 @@ def normalize_text(value: Any) -> str:
     return SPACE_RE.sub(" ", text).strip()
 
 
+def combine_fields(item: dict[str, Any], fields: list[str]) -> str:
+    """Combine structured question/answer columns without silently dropping either."""
+    parts = []
+    for field in fields:
+        value = normalize_text(item.get(field, ""))
+        if value:
+            label = "Savol" if field.casefold() in {"question", "prompt"} else (
+                "Javob" if field.casefold() in {"text", "answer", "response"} else field
+            )
+            parts.append(f"{label}: {value}")
+    return "\n".join(parts)
+
+
 def stable_hash(text: str) -> str:
     return hashlib.sha256(text.casefold().encode("utf-8")).hexdigest()
 
@@ -46,7 +58,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, help="Hugging Face dataset ID")
     parser.add_argument("--split", default="train")
-    parser.add_argument("--text-field", default="text")
+    parser.add_argument("--text-field", default="text", help="Legacy single text column")
+    parser.add_argument("--text-fields", nargs="+", default=None,
+                        help="Ordered text columns to combine, e.g. question text")
     parser.add_argument("--max-docs", type=int, default=50000)
     parser.add_argument("--min-chars", type=int, default=100)
     parser.add_argument("--max-chars", type=int, default=20000)
@@ -54,7 +68,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--license-id", required=True)
     parser.add_argument("--license-url", required=True)
     parser.add_argument("--attribution", required=True)
-    parser.add_argument("--dataset-revision", required=True, help="Immutable 40-character Hugging Face dataset commit SHA")
+    parser.add_argument("--dataset-revision", required=True,
+                        help="Immutable Hugging Face dataset commit SHA (7–40 hex chars)")
     parser.add_argument("--rights-cleared", action="store_true",
                         help="Required acknowledgement after source-level rights/privacy review")
     return parser.parse_args()
@@ -66,12 +81,15 @@ def main() -> None:
         raise SystemExit("STOP: verify dataset terms, underlying-content rights and privacy first; then pass --rights-cleared.")
     if args.max_docs < 1 or args.min_chars < 1 or args.max_chars < args.min_chars:
         raise SystemExit("Invalid document limits.")
-    if not re.fullmatch(r"[0-9a-fA-F]{40}", args.dataset_revision):
-        raise SystemExit("--dataset-revision must be an immutable 40-character dataset commit SHA.")
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.dataset_revision):
+        raise SystemExit("--dataset-revision must be an immutable 7–40 character commit SHA.")
     if not args.license_url.startswith("https://"):
         raise SystemExit("--license-url must be HTTPS.")
     if not args.attribution.strip() or not args.license_id.strip():
         raise SystemExit("--license-id and --attribution must be non-empty.")
+    fields = args.text_fields or [args.text_field]
+    if not fields or any(not field.strip() for field in fields):
+        raise SystemExit("At least one non-empty text field is required.")
     try:
         from datasets import load_dataset
     except ImportError as exc:
@@ -85,13 +103,12 @@ def main() -> None:
     train_path = args.output_dir / "train.jsonl"
     validation_path = args.output_dir / "validation.jsonl"
 
-    # Write each accepted record immediately; do not hold large document bodies in RAM.
     with train_path.open("w", encoding="utf-8") as train_file, validation_path.open("w", encoding="utf-8") as validation_file:
         for item in stream:
             if scanned >= args.max_docs:
                 break
             scanned += 1
-            raw = item.get(args.text_field, "") if isinstance(item, dict) else ""
+            raw = combine_fields(item, fields) if isinstance(item, dict) else ""
             text = normalize_text(raw)
             if len(text) < args.min_chars or len(text) > args.max_chars:
                 rejected += 1
@@ -105,13 +122,13 @@ def main() -> None:
                 "text": text,
                 "source_dataset": args.dataset,
                 "source_revision": args.dataset_revision,
+                "source_fields": fields,
                 "source_license": args.license_id,
                 "source_license_url": args.license_url,
                 "attribution": args.attribution,
                 "content_sha256": digest,
                 "collected_at": collected_at,
             }
-            # Stable split: the same text always remains in the same split.
             if int(digest[:8], 16) % 100 < 5:
                 validation_file.write(json.dumps(row, ensure_ascii=False) + "\n")
                 validation_count += 1
@@ -123,6 +140,7 @@ def main() -> None:
         "dataset": args.dataset,
         "revision": args.dataset_revision,
         "split": args.split,
+        "source_fields": fields,
         "license": args.license_id,
         "license_url": args.license_url,
         "attribution": args.attribution,
@@ -134,7 +152,7 @@ def main() -> None:
         "validation_documents": validation_count,
         "pii_redaction": ["email", "phone"],
         "created_at": collected_at,
-        "note": "Database license does not automatically clear copyright/privacy rights in each underlying work. Preserve source terms and notices.",
+        "note": "Dataset card license and operator approval are recorded; underlying rights/privacy should be reviewed. Preserve attribution and indicate changes.",
     }
     (args.output_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
