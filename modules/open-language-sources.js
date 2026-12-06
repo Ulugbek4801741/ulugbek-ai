@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
-const REFRESH_MS = 6 * 60 * 60 * 1000;
+const REFRESH_MS = 60 * 60 * 1000;
 const MAX_PER_LANGUAGE = 60;
 const LANGUAGE_CONFIG = [
   { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun"], name: "O‘zbekcha", share: 60 },
@@ -149,7 +149,7 @@ function status() {
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
-    syncIntervalHours: 6,
+    syncIntervalHours: 1,
     lastSyncAt,
     lastAdded,
     lastCounts,
