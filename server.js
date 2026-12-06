@@ -186,7 +186,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Phone-Verification");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Phone-Verification, X-Admin-Device");
   }
   if (req.method === "OPTIONS") {
     if (origin && FRONTEND_ORIGINS.has(origin)) return res.status(204).end();
@@ -389,7 +389,13 @@ app.post("/api/admin/learning/:id/review", requireAdmin, async (req, res) => {
 });
 app.post("/api/admin/login", async (req, res) => {
   try {
-    const result = await adminAuth.login({ code: req.body?.code, identifier: req.ip });
+    const suppliedDeviceId = String(req.get("X-Admin-Device") || "");
+    // Use a browser-persisted opaque device ID so one device lockout does not block
+    // the administrator on another device sharing the same public IP.
+    const deviceIdentifier = /^[a-f0-9-]{36}$/i.test(suppliedDeviceId)
+      ? "device:" + suppliedDeviceId.toLowerCase()
+      : "ip:" + String(req.ip || "unknown");
+    const result = await adminAuth.login({ code: req.body?.code, identifier: deviceIdentifier });
     res.set("Cache-Control", "no-store");
     if (!result.ok) {
       return res.status(result.status).json({
