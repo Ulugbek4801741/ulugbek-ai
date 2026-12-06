@@ -25,7 +25,7 @@
 
   const toast = message => {let n=$("market-toast");if(!n){n=document.createElement("div");n.id="market-toast";n.className="business-toast";document.body.append(n)}n.textContent=message;n.classList.add("show");clearTimeout(n._timer);n._timer=setTimeout(()=>n.classList.remove("show"),2600)};
   const modal=document.createElement("div");modal.className="marketplace-backdrop";modal.id="regional-marketplace";modal.hidden=true;
-  modal.innerHTML='<section class="marketplace-shell" role="dialog" aria-modal="true" aria-label="Hududiy onlayn do‘kon"><header class="marketplace-head"><strong class="marketplace-brand">🛍️ Hududiy bozor</strong><select class="marketplace-region" id="market-region" aria-label="Hudud tanlash"></select><input class="marketplace-district" id="market-district" aria-label="Tuman tanlash" placeholder="Tuman" maxlength="80"><button class="marketplace-close" id="market-close" aria-label="Yopish">×</button></header><div class="marketplace-content" id="market-content"></div><nav class="marketplace-bottom" aria-label="Magazin navigatsiyasi"><button data-view="home" class="active"><b>⌂</b>Asosiy</button><button data-view="categories"><b>▦</b>Bo‘limlar</button><button data-view="sell"><b>＋</b>Sotish</button><button data-view="cart"><b>🛒</b>Savat <span id="market-cart-count"></span></button><button data-view="profile"><b>♙</b>Sahifam</button></nav></section></div>';
+  modal.innerHTML='<section class="marketplace-shell" role="dialog" aria-modal="true" aria-label="Hududiy onlayn do‘kon"><header class="marketplace-head"><strong class="marketplace-brand">🛍️ Hududiy bozor</strong><select class="marketplace-region" id="market-region" aria-label="Hudud tanlash"></select><input class="marketplace-district" id="market-district" aria-label="Tuman tanlash" placeholder="Tuman" maxlength="80"><button class="marketplace-close" id="market-close" aria-label="Yopish">×</button></header><div class="marketplace-content" id="market-content"></div><nav class="marketplace-bottom" aria-label="Magazin navigatsiyasi"><button data-view="home" class="active"><b>⌂</b>Asosiy</button><button data-view="categories"><b>▦</b>Bo‘limlar</button><button data-view="sell"><b>＋</b>Sotish</button><button data-view="cart"><b>🛒</b>Savat <span id="market-cart-count"></span></button><button data-view="messages"><b>✉</b>Xabarlar</button><button data-view="profile"><b>♙</b>Sahifam</button></nav></section></div>';
   document.body.append(modal);
   const content=$("market-content");
   const dialog=document.createElement("div");dialog.className="marketplace-dialog";dialog.hidden=true;dialog.innerHTML='<section class="marketplace-dialog-card" id="market-dialog-content"></section>';document.body.append(dialog);
@@ -55,6 +55,7 @@
     if(state.view==="categories"){content.innerHTML='<div class="marketplace-section-title"><h3>Mahsulot bo‘limlari</h3></div><div class="marketplace-quick">'+categories.slice(1).map(c=>'<button data-pick-category="'+esc(c)+'">'+esc(c)+'</button>').join("")+'</div>';content.querySelectorAll("[data-pick-category]").forEach(b=>b.onclick=()=>{state.category=b.dataset.pickCategory;state.view="home";refresh()});return}
     if(state.view==="sell"){sellForm();return}
     if(state.view==="cart"){cartView();return}
+    if(state.view==="messages"){messagesView();return}
     if(state.view==="profile"){profileView();return}
   }
   async function refresh(){try{await loadProducts();render()}catch(e){content.innerHTML='<div class="marketplace-message">Serverga ulanib bo‘lmadi: '+esc(e.message)+'<br><button id="market-retry" class="marketplace-primary">Qayta urinish</button></div>';const b=$("market-retry");if(b)b.onclick=refresh}}
@@ -143,6 +144,21 @@
       }catch(err){toast(err.message);}
     };
   }
+  function messagesView(){
+    content.innerHTML='<div class="marketplace-section-title"><h3>✉ Shaxsiy yozishmalar</h3></div><p class="marketplace-note">Xaridor va sotuvchi suhbatlari shu alohida oynada jamlanadi. Har bir suhbat faqat tegishli tomonlarga ochiq.</p><div class="marketplace-message-panel"><h4>Men boshlagan suhbatlar</h4><div id="market-buyer-chats">Yozishmalar yuklanmoqda…</div></div><div class="marketplace-message-panel"><h4>Buyurtmalar bo‘yicha suhbatlar</h4><div id="market-buyer-orders">Buyurtmalar yuklanmoqda…</div></div><div class="marketplace-message-panel"><h4>Sotuvchi kirishi</h4><p class="marketplace-note">Mahsulot joylashtirgan telefon raqamingizni kiriting. Boshqa qurilmada bo‘lsangiz, sotuvchi kabinet kalitini ham kiriting.</p><form id="market-messages-seller-form" class="marketplace-form"><label>Telefon raqami<input name="phone" type="tel" required></label><label>Kabinet kaliti<input name="sellerAccessToken" type="password" autocomplete="off" placeholder="Boshqa qurilmada ixtiyoriy"></label><button class="marketplace-primary marketplace-wide" type="submit">Sotuvchi xabarlarini ochish</button></form><div id="market-seller-chats"></div></div>';
+    loadBuyerChats();loadBuyerOrders();
+    $("market-messages-seller-form").onsubmit=async e=>{
+      e.preventDefault();
+      const form=new FormData(e.currentTarget);
+      const phone=String(form.get("phone")||"").trim();
+      const token=String(form.get("sellerAccessToken")||"").trim()||sellerTokenExisting(phone);
+      const box=$("market-seller-chats");
+      if(!token){box.textContent="Kabinet kaliti topilmadi. Mahsulot joylashtirgan qurilmadan foydalaning yoki kalitni kiriting.";return}
+      box.textContent="Sotuvchi yozishmalari yuklanmoqda…";
+      await loadSellerChats(token,box);
+    };
+  }
+
   async function profileView(){
     content.innerHTML='<div class="marketplace-section-title"><h3>Sotuvchi kabineti</h3></div><p class="marketplace-note">Kabinet kaliti ushbu qurilmada maxfiy saqlanadi. Uni hech kimga bermang. Telefon raqami SMS orqali tasdiqlanmagan.</p><form id="market-profile-form" class="marketplace-form"><label class="marketplace-wide">Sotuvchi telefon raqami<input name="phone" type="tel" required></label><label class="marketplace-wide">Kabinet kaliti (boshqa qurilmada kirish uchun)<input name="sellerAccessToken" type="password" autocomplete="off" placeholder="Ixtiyoriy — maxfiy kalit"></label><button class="marketplace-primary" type="submit">Buyurtmalarimni ko‘rish</button><button type="button" id="market-show-seller-key">Ushbu qurilmadagi kabinet kalitini ko‘rsatish</button></form><div id="market-profile-results"></div><div id="market-seller-chats"></div><div class="marketplace-section-title"><h3>Xaridor yozishmalarim</h3></div><div id="market-buyer-chats">Yozishmalar yuklanmoqda…</div><div class="marketplace-section-title"><h3>Xaridor buyurtmalarim</h3></div><div id="market-buyer-orders">Buyurtmalar yuklanmoqda…</div><p>Sevimlilar: '+state.favorites.length+' ta</p>';
     loadBuyerOrders();loadBuyerChats();
