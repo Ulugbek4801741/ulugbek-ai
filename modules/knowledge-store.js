@@ -17,7 +17,7 @@ function getPool() {
   if (!ULUGBEK_DATABASE_URL) return null;
   if (!pool) {
     pool = new Pool({
-      connectionString: ULUGBEK_DATABASE_URL,
+      connectionString: require("./postgres-connection").normalizePostgresConnectionString(ULUGBEK_DATABASE_URL),
       max: 2,
       connectionTimeoutMillis: 7000,
       idleTimeoutMillis: 10000,

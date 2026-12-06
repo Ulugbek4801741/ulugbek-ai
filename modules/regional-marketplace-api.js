@@ -35,7 +35,7 @@ function databaseSslOptions(connectionString, env = process.env) {
 }
 const databaseSsl = DATABASE_URL ? databaseSslOptions(DATABASE_URL) : undefined;
 const pool = DATABASE_URL ? new Pool({
-  connectionString: DATABASE_URL,
+  connectionString: require("./postgres-connection").normalizePostgresConnectionString(DATABASE_URL),
   ...(databaseSsl === undefined ? {} : { ssl: databaseSsl }),
   max: Math.max(1, Math.min(10, Number(process.env.REGIONAL_DB_POOL_MAX) || 3)),
   idleTimeoutMillis: 30000,
