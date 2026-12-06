@@ -129,7 +129,7 @@ function createLanguageCognition(options={}){
    // may also contribute statistical language patterns, but never factual retrieval.
    const reviewed=entry?.status==="approved";
    const crawlerCandidate=entry?.status==="pending-review"&&
-    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent"].includes(entry.agent)&&
+    ["AutonomousResearchAgent","AutonomousOpenWebResearchAgent","AutonomousGitHubResearchAgent","AutonomousLanguageCorpusAgent","AutonomousWikipediaArticleCorpusAgent","ZipLanguageTrainingAgent","YouTubeTranscriptLearningAgent"].includes(entry.agent)&&
     ["public-encyclopedia-summary-unverified","public-web-page-unverified","permissive-license-open-source-project-notes","open-language-corpus-sentence-unverified","open-wikipedia-article-html-unverified","zip-language-training-corpus","youtube-cc-by-transcript-unverified"].includes(entry.quality);
    if(!entry||(!reviewed&&!crawlerCandidate)||!trustedSource(entry.source,entry)||known.has(entry.source))continue;
    const text=String(entry.content||"").replace(/\s+/g," ").trim().slice(0,4000);
