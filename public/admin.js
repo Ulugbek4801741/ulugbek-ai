@@ -53,15 +53,15 @@ async function loadLanguageCorpusReview() {
     if(item.licenseUrl&&/^https:\/\//i.test(item.licenseUrl)){const license=document.createElement("a");license.href=item.licenseUrl;license.textContent="Litsenziyani ko‘rish";license.target="_blank";license.rel="noopener noreferrer";card.append(license);}
     addText(card,"p",String(item.content||"").slice(0,650)+(String(item.content||"").length>650?"…":""));
     const actions=document.createElement("div");actions.className="task-actions";
-    const approve=document.createElement("button");approve.textContent="Tasdiqlash va qidiruvga qo‘shish";
-    const reject=document.createElement("button");reject.className="secondary";reject.textContent="Rad etish";
+    const approve=document.createElement("button");approve.textContent="Fakt sifatida tasdiqlash";
+    const reject=document.createElement("button");reject.className="secondary";reject.textContent="Fakt sifatida rad etish";
     approve.addEventListener("click",async()=>{
       approve.disabled=true;reject.disabled=true;
       try{const result=await request("/api/admin/language-corpus/review",{method:"POST",body:JSON.stringify({sourceId:item.sourceId,decision:"approve"})});$("language-corpus-review-message").textContent=result.note||"Manba tasdiqlandi.";await loadLanguageCorpusReview();}
       catch(error){$("language-corpus-review-message").textContent=error.message;approve.disabled=false;reject.disabled=false;}
     });
     reject.addEventListener("click",async()=>{
-      if(!window.confirm("Ushbu manbani rad etasizmi?"))return;
+      if(!window.confirm("Maqolani faqat fakt sifatida qidiruvga qo‘shishni rad etasizmi? Til o‘rganish uchun saqlangan so‘z va gaplar o‘chirilmaydi."))return;
       approve.disabled=true;reject.disabled=true;
       try{const result=await request("/api/admin/language-corpus/review",{method:"POST",body:JSON.stringify({sourceId:item.sourceId,decision:"reject"})});$("language-corpus-review-message").textContent=result.note||"Manba rad etildi.";await loadLanguageCorpusReview();}
       catch(error){$("language-corpus-review-message").textContent=error.message;approve.disabled=false;reject.disabled=false;}
