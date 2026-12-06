@@ -114,7 +114,7 @@ function createLanguageCognition(options={}){
    const entry=bySource.get(item.source);
    if(!entry){synchronized.push(item);continue;}
    if(entry.status==="rejected"){corpusChanged=true;continue;}
-   const text=String(entry.content||item.text||"").replace(/\\s+/g," ").trim().slice(0,4000);
+   const text=String(entry.content||item.text||"").replace(/\s+/g," ").trim().slice(0,4000);
    const language=LANGUAGES.has(entry.language)?entry.language:item.language;
    const sourceReviewStatus=entry.status||item.sourceReviewStatus||"pending-review";
    const trainingScope=sourceReviewStatus==="approved"?"reviewed-language-patterns-only":entry.agent==="ZipLanguageTrainingAgent"?"user-uploaded-language-patterns-only":"unverified-language-patterns-only";
