@@ -102,13 +102,31 @@ async function searchApproved(query, limit = 6) {
   const result = await getPool().query("SELECT title,source_url AS source,language,author,license,license_url AS \"licenseUrl\",attribution,content,ts_rank(to_tsvector('simple',coalesce(title,'') || ' ' || content),websearch_to_tsquery('simple',$1)) AS score,updated_at AS \"updatedAt\" FROM ulugbek_language_corpus_sources WHERE review_status='approved' AND factual_use_allowed=TRUE AND to_tsvector('simple',coalesce(title,'') || ' ' || content) @@ websearch_to_tsquery('simple',$1) ORDER BY score DESC,updated_at DESC LIMIT $2", [String(query || "").trim().slice(0,1000),safeLimit]);
   return result.rows;
 }
+async function listPendingSources(limit=20) {
+  await ensureSchema();
+  const safeLimit=Math.max(1,Math.min(50,Number(limit)||20));
+  const result=await getPool().query('SELECT source_id AS "sourceId",title,source_url AS source,language,content,author,license,license_url AS "licenseUrl",attribution,collected_at AS "collectedAt" FROM ulugbek_language_corpus_sources WHERE review_status=\'pending-review\' AND source_agent=\'AutonomousWikipediaArticleCorpusAgent\' ORDER BY collected_at DESC LIMIT $1',[safeLimit]);
+  return result.rows;
+}
+async function reviewSource(sourceId,decision) {
+  if(typeof sourceId!=="string"||!/^[a-f0-9]{64}$/i.test(sourceId))throw new Error("Manba identifikatori noto‘g‘ri.");
+  if(!["approve","reject"].includes(decision))throw new Error("Qaror approve yoki reject bo‘lishi kerak.");
+  await ensureSchema();
+  const approved=decision==="approve";
+  const sql=approved
+    ? "UPDATE ulugbek_language_corpus_sources SET review_status='approved',factual_use_allowed=TRUE,training_scope='factual-retrieval-and-language-patterns',updated_at=NOW() WHERE source_id=$1 AND source_agent='AutonomousWikipediaArticleCorpusAgent' AND review_status='pending-review' AND source_url ~ '^https://([a-z]{2,3})\\.wikipedia\\.org/wiki/' AND license_url ~ 'creativecommons\\.org/licenses/by-sa/(3\\.0|4\\.0)' AND COALESCE(author,'')<>'' AND COALESCE(attribution,'')<>'' RETURNING source_id AS \"sourceId\",title,source_url AS source,language,author,license,license_url AS \"licenseUrl\",review_status AS status,factual_use_allowed AS \"factualUseAllowed\""
+    : "UPDATE ulugbek_language_corpus_sources SET review_status='rejected',factual_use_allowed=FALSE,training_scope='language-patterns-only',updated_at=NOW() WHERE source_id=$1 AND source_agent='AutonomousWikipediaArticleCorpusAgent' AND review_status='pending-review' RETURNING source_id AS \"sourceId\",title,source_url AS source,language,author,license,license_url AS \"licenseUrl\",review_status AS status,factual_use_allowed AS \"factualUseAllowed\"";
+  const result=await getPool().query(sql,[sourceId]);
+  if(!result.rows.length)throw new Error("Manba topilmadi yoki litsenziya/attribution shartlariga mos emas.");
+  return result.rows[0];
+}
 async function status() {
   if (!DATABASE_URL) return { configured:false,ready:false,error:"ULUGBEK_DATABASE_URL sozlanmagan." };
   try {
     await ensureSchema();
-    const result = await getPool().query("SELECT (SELECT COUNT(*) FROM ulugbek_language_corpus_sources)::bigint AS sources,(SELECT COUNT(*) FROM ulugbek_language_corpus_sentences)::bigint AS unique_sentences,(SELECT COUNT(*) FROM ulugbek_language_sentence_sources)::bigint AS provenance_links,(SELECT COUNT(*) FROM ulugbek_language_model_state)::bigint AS saved_models,(SELECT COUNT(*) FROM ulugbek_language_corpus_sources WHERE review_status='pending-review')::bigint AS pending_review_sources,(SELECT COUNT(*) FROM ulugbek_language_corpus_sources WHERE review_status='approved' AND factual_use_allowed=TRUE)::bigint AS approved_factual_sources");
+    const result = await getPool().query("SELECT (SELECT COUNT(*) FROM ulugbek_language_corpus_sources)::bigint AS sources,(SELECT COUNT(*) FROM ulugbek_language_corpus_sentences)::bigint AS unique_sentences,(SELECT COUNT(*) FROM ulugbek_language_sentence_sources)::bigint AS provenance_links,(SELECT COUNT(*) FROM ulugbek_language_model_state)::bigint AS saved_models,(SELECT COUNT(*) FROM ulugbek_language_corpus_sources WHERE review_status='pending-review')::bigint AS pending_review_sources,(SELECT COUNT(*) FROM ulugbek_language_corpus_sources WHERE review_status='pending-review' AND source_agent='AutonomousWikipediaArticleCorpusAgent')::bigint AS pending_factual_review_sources,(SELECT COUNT(*) FROM ulugbek_language_corpus_sources WHERE review_status='approved' AND factual_use_allowed=TRUE)::bigint AS approved_factual_sources");
     const byLanguage = await getPool().query("SELECT language,COUNT(*)::bigint AS sources FROM ulugbek_language_corpus_sources GROUP BY language ORDER BY language");
     return { configured:true,ready:true,storage:"neon-postgresql",...Object.fromEntries(Object.entries(result.rows[0]).map(([k,v])=>[k,Number(v)])),byLanguage:byLanguage.rows.map(r=>({language:r.language,sources:Number(r.sources)})),deduplication:"sha256(language + normalized sentence)",factualSearchPolicy:"approved-and-explicitly-factual-only",error:null };
   } catch(error) { return { configured:true,ready:false,storage:"neon-postgresql",error:String(error.message || error).slice(0,180) }; }
 }
-module.exports = { isConfigured:()=>Boolean(DATABASE_URL),ensureSchema,persistEntries,loadEntries,saveModel,loadModel,searchApproved,status,splitSentences,normalize };
+module.exports = { isConfigured:()=>Boolean(DATABASE_URL),ensureSchema,persistEntries,loadEntries,saveModel,loadModel,searchApproved,status,listPendingSources,reviewSource,splitSentences,normalize };
