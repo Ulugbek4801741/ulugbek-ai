@@ -98,7 +98,7 @@ Do not train on model-generated answers as ground truth without human review. Do
 
 A realistic goal is a working Uzbek-first assistant using an existing pretrained model, RAG over the persistent knowledge store, and a measured LoRA adapter if enough licensed data and GPU time are available. A new GPT/Gemini/Claude-scale foundation model from scratch in one month is not realistic with the current Render Free service and the current corpus.
 
-## Required infrastructure
+## Zero-budget execution mode\n\nA zero-dollar budget changes the training and serving design:\n- Use manually started Google Colab Free sessions first, Kaggle Notebooks as a fallback. Their GPU availability is temporary and quota-limited; they are training workspaces, not persistent GPU servers.\n- Save checkpoints and final adapters to durable user-controlled storage such as Google Drive, then keep a second verified copy.\n- Train in short chunks with checkpoint resume; do not depend on a single long session.\n- Keep Render as a lightweight API/RAG service. Do not attempt to load a 0.5B+ model into the production Free web instance or run a free notebook as a public inference server.\n- With $0 budget, always-on neural inference cannot be guaranteed. Keep the current safe fallback until an actually available, free inference host or user-controlled local runtime is verified.\n- Hugging Face Inference Providers are not a dependable zero-cost production solution; check the current account credit balance and provider billing before enabling.\n\n## Required infrastructure
 
 - Existing Render web service remains the lightweight API/orchestrator.
 - Neon PostgreSQL remains the source of truth for corpus metadata, approved knowledge, and training manifests.
