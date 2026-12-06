@@ -54,7 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--license-id", required=True)
     parser.add_argument("--license-url", required=True)
     parser.add_argument("--attribution", required=True)
-    parser.add_argument("--dataset-revision", default="main")
+    parser.add_argument("--dataset-revision", required=True, help="Immutable 40-character Hugging Face dataset commit SHA")
     parser.add_argument("--rights-cleared", action="store_true",
                         help="Required acknowledgement after source-level rights/privacy review")
     return parser.parse_args()
@@ -66,6 +66,8 @@ def main() -> None:
         raise SystemExit("STOP: verify dataset terms, underlying-content rights and privacy first; then pass --rights-cleared.")
     if args.max_docs < 1 or args.min_chars < 1 or args.max_chars < args.min_chars:
         raise SystemExit("Invalid document limits.")
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", args.dataset_revision):
+        raise SystemExit("--dataset-revision must be an immutable 40-character dataset commit SHA.")
     if not args.license_url.startswith("https://"):
         raise SystemExit("--license-url must be HTTPS.")
     if not args.attribution.strip() or not args.license_id.strip():
