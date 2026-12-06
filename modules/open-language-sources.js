@@ -21,7 +21,7 @@ const SOURCE_CATALOG = [
   { id: "universal-dependencies", name: "Universal Dependencies", kind: "annotated-grammar-treebanks", url: "https://universaldependencies.org/", languages: ["uz","en","ru"], license: "Each treebank has its own license; check before importing", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "opus", name: "OPUS", kind: "parallel-corpora", url: "https://opus.nlpl.eu/", languages: ["uz","en","ru"], license: "Varies by constituent corpus; check each corpus license", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "leipzig-corpora", name: "Leipzig Corpora Collection", kind: "monolingual-corpora", url: "https://corpora.uni-leipzig.de/", languages: ["uz","en","ru"], license: "Check dataset-specific terms before download", mode: "catalog-only-until-license-checked", factualUse: false },
-  { id: "wikipedia-rest", name: "Wikipedia REST API", kind: "licensed-encyclopedia-summaries", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "Only pages whose REST metadata explicitly reports CC BY-SA 3.0/4.0 are accepted; article attribution retained", mode: "api-sync-with-per-page-license-and-robots-check", factualUse: false }
+  { id: "wikipedia-rest", name: "Wikipedia REST API", kind: "licensed-encyclopedia-summaries", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "Only article pages whose visible license footer reports CC BY-SA 3.0/4.0 are accepted; attribution retained", mode: "robots-allowed-article-html-with-license-footer-check", factualUse: false }
 ];
 let lastSyncAt = null;
 let lastError = null;
@@ -195,6 +195,34 @@ async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
   wikiCrawlDelayMs.set(host,robotsCrawlDelayMs(text));
   return robotsPathAllowed(text,targetPath);
 }
+async function wikiHtmlRequest(url,fetchImpl,minGapMs) {
+  const host=new URL(url).hostname;
+  const effectiveGap=Math.max(minGapMs,wikiCrawlDelayMs.get(host)||0);
+  const delay=Math.max(0,(wikiRequest.lastAt||0)+effectiveGap-Date.now());
+  if(delay)await wait(delay);
+  const response=await fetchImpl(url,{headers:{Accept:"text/html","User-Agent":"ULUGBEK-AI-Language-Corpus/1.0 (https://ulugbek-ai1.onrender.com; open licensed corpus research)"},redirect:"error",signal:AbortSignal.timeout(12000)});
+  wikiRequest.lastAt=Date.now();
+  if(response.status===403||response.status===429)throw new Error("Wikimedia HTTP "+response.status+"; requests paused");
+  if(!response.ok)throw new Error("Wikimedia HTTP "+response.status);
+  const html=await response.text();
+  if(Buffer.byteLength(html,"utf8")>1000000)throw new Error("Wikimedia HTML response too large");
+  return html;
+}
+function extractWikipediaLicense(html) {
+  const matches=[...String(html||"").matchAll(/href=["']((?:https?:)?\/\/creativecommons\.org\/licenses\/by-sa\/(3\.0|4\.0)\/?[^"']*)["']/gi)];
+  const match=matches[matches.length-1];
+  if(!match)return null;
+  const licenseUrl=match[1].startsWith("//")?"https:"+match[1]:match[1];
+  return {licenseUrl,license:"Creative Commons Attribution-ShareAlike "+match[2]};
+}
+function extractWikipediaArticleHtml(html) {
+  const value=String(html||"");
+  const marker=value.indexOf("mw-parser-output");
+  if(marker<0)return value;
+  const start=value.lastIndexOf("<div",marker);
+  const end=value.indexOf("</main>",marker);
+  return value.slice(start>=0?start:marker,end>marker?end:undefined);
+}
 function cleanWikiHtml(value,max=12000) {
   const decode=value=>String(value||"")
     .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"')
@@ -214,28 +242,28 @@ async function fetchWikipediaPages(language, options={}) {
   const minGapMs=Number.isFinite(options.minRequestGapMs)?Math.max(0,options.minRequestGapMs):1000;
   const host=language+".wikipedia.org",rows=[];
   for(const title of WIKIPEDIA_TITLES[language]){
-    const encoded=encodeURIComponent(title);
-    const pagePath="/w/rest.php/v1/page/"+encoded+"/with_html";
+    const encoded=encodeURIComponent(title).replace(/%20/g,"_");
+    const articlePath="/wiki/"+encoded;
     try{
-      if(!await wikipediaRobotsAllows(host,pagePath,fetchImpl,minGapMs))continue;
-      const page=await wikiRequest("https://"+host+pagePath,fetchImpl,minGapMs);
-      const rawLicenseUrl=String(page?.license?.url||"");
-      if(!/creativecommons\.org\/licenses\/by-sa\/(?:3\.0|4\.0)/i.test(rawLicenseUrl))continue;
-      const licenseUrl=rawLicenseUrl.startsWith("//")?"https:"+rawLicenseUrl:rawLicenseUrl;
-      const content=cleanWikiHtml(page?.html||"",12000);
+      if(!await wikipediaRobotsAllows(host,articlePath,fetchImpl,minGapMs))continue;
+      const html=await wikiHtmlRequest("https://"+host+articlePath,fetchImpl,minGapMs);
+      const licenseInfo=extractWikipediaLicense(html);
+      if(!licenseInfo)continue;
+      const articleHtml=extractWikipediaArticleHtml(html);
+      const content=cleanWikiHtml(articleHtml,12000);
       if(content.length<80)continue;
-      const key=String(page?.key||encoded).replace(/ /g,"_");
-      const pageUrl="https://"+host+"/wiki/"+key;
+      const pageUrl="https://"+host+articlePath;
+      const modified=html.match(/property=["']article:modified_time["']\s+content=["']([^"']+)["']/i);
       rows.push({
         id:crypto.createHash("sha256").update("wikipedia:"+language+":"+pageUrl).digest("hex"),
-        title:"Wikipedia "+language.toUpperCase()+": "+String(page?.title||title).slice(0,300),
+        title:"Wikipedia "+language.toUpperCase()+": "+title,
         content,source:pageUrl,language,agent:"AutonomousWikipediaRestCorpusAgent",
         status:"pending-review",quality:"open-wikipedia-rest-summary-unverified",
-        license:String(page.license.title||"CC BY-SA (version reported by page metadata)").slice(0,300),
-        licenseUrl,author:"Wikimedia contributors",
+        license:licenseInfo.license,licenseUrl:licenseInfo.licenseUrl,
+        author:"Wikimedia contributors",
         attribution:"Wikimedia contributors; article history linked at source",
         factualUseAllowed:false,trainingScope:"language-patterns-only",
-        createdAt:page?.latest?.timestamp||new Date().toISOString()
+        createdAt:modified?.[1]||new Date().toISOString()
       });
     }catch(error){if(/HTTP 403|HTTP 429/.test(String(error.message||error)))break;}
   }
@@ -295,8 +323,8 @@ function status() {
     lastCounts,
     running,
     lastError,
-    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. Wikipedia REST pages are accepted only when the current page endpoint reports CC BY-SA 3.0/4.0 and robots.txt permits the with_html path. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }
-module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, robotsPathAllowed, robotsCrawlDelayMs, SOURCE_CATALOG, LANGUAGE_CONFIG };
+module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, robotsPathAllowed, robotsCrawlDelayMs, extractWikipediaLicense, cleanWikiHtml, SOURCE_CATALOG, LANGUAGE_CONFIG };
