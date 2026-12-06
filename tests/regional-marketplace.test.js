@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const express = require("express");
+const { spawnSync } = require("node:child_process");
 
 let server, base, dataDir, sellerToken, buyerToken, orderId;
 const sellerPhone = "+998901234567";
@@ -25,6 +26,13 @@ test.before(async () => {
 test.after(async () => {
   if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   if (dataDir) await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+
+test("marketplace browser script has valid JavaScript syntax", () => {
+  const script = path.join(__dirname, "../public/regional-marketplace.js");
+  const result = spawnSync(process.execPath, ["--check", script], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
 test("marketplace status reports seller auth and email readiness", async () => {

@@ -102,7 +102,26 @@
       }catch(err){toast(err.message);}
     };
   }
-  function compressImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Rasmni o‘qib bo‘lmadi."));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("Rasm formati o‘qilmadi."));img.onload=()=>{const canvas=document.createElement("canvas");const scale=Math.min(1,480/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",0.52))};img.src=reader.result};reader.readAsDataURL(file)})}
+  function compressImage(file){return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error("Rasmni o‘qib bo‘lmadi."));
+    reader.onload=()=>{
+      const img=new Image();img.onerror=()=>reject(new Error("Rasm formati o‘qilmadi."));
+      img.onload=()=>{
+        const canvas=document.createElement("canvas");
+        const scale=Math.min(1,480/Math.max(img.width,img.height));
+        canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+        canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+        for(const quality of [0.52,0.42,0.32,0.22]){
+          const data=canvas.toDataURL("image/jpeg",quality);
+          if(data.length<=80000)return resolve(data);
+        }
+        reject(new Error("Rasmni 60 KB gacha siqib bo‘lmadi. Kichikroq rasm tanlang."));
+      };
+      img.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+  })}
   function cartView(){const items=state.cart.map(id=>state.items.find(p=>p.id===id)).filter(Boolean);content.innerHTML='<div class="marketplace-section-title"><h3>Savatingiz</h3></div>'+(items.length?items.map(p=>'<div class="marketplace-item"><b>'+esc(p.name)+'</b><span>'+money(p.discountPrice||p.price)+'</span><button data-remove-cart="'+esc(p.id)+'">Olib tashlash</button><button data-order="'+esc(p.id)+'">Buyurtma berish</button></div>').join(""):'<div class="marketplace-empty">Savat hozircha bo‘sh.</div>');content.querySelectorAll("[data-remove-cart]").forEach(b=>b.onclick=()=>{state.cart=state.cart.filter(x=>x!==b.dataset.removeCart);persist();render()});content.querySelectorAll("[data-order]").forEach(b=>b.onclick=()=>orderForm(b.dataset.order))}
   function orderForm(id){
     const p=state.items.find(x=>x.id===id);if(!p)return;
@@ -197,11 +216,12 @@
   }
   async function openOrderChat(id,token){return openChat(id,token,"order");}
   async function openChat(id,token,kind="order"){
-    showDialog('<h3>ULUGBEK AI vositachiligidagi suhbat</h3><p class="marketplace-note">Xabarlar xaridor va sotuvchiga ko‘rinadi. AI yordamchi savollarni tushuntiradi, lekin tomonlar nomidan qaror yoki va’da bermaydi.</p><div id="market-chat-messages">Suhbat yuklanmoqda…</div><form id="market-chat-form" class="marketplace-form"><label class="marketplace-wide">Xabar<input name="message" required maxlength="1200" placeholder="Savolingizni yozing…"></label><button class="marketplace-primary marketplace-wide" type="submit">Yuborish</button></form>');
+    showDialog('<h3>ULUGBEK AI vositachiligidagi suhbat</h3><p class="marketplace-note">Xabarlar xaridor va sotuvchiga ko‘rinadi. AI yordamchi savollarni tushuntiradi, lekin tomonlar nomidan qaror yoki va’da bermaydi.</p><div id="market-chat-messages">Suhbat yuklanmoqda…</div><button type="button" id="market-chat-refresh" class="marketplace-chat-refresh">Xabarlarni yangilash</button><form id="market-chat-form" class="marketplace-form"><label class="marketplace-wide">Xabar<input name="message" required maxlength="1200" placeholder="Savolingizni yozing…"></label><button class="marketplace-primary marketplace-wide" type="submit">Yuborish</button></form>');
     const box=$("market-chat-messages");
     const endpoint=(kind==="conversation"?"conversations/":"orders/")+encodeURIComponent(id)+"/messages";
     const load=async()=>{const data=await request(endpoint,{headers:authHeaders(token)});box.innerHTML=data.messages.map(m=>'<div class="marketplace-chat-line '+(m.role==="assistant"?"marketplace-chat-ai":"")+'"><b>'+esc(m.sender)+'</b><p>'+esc(m.message)+'</p><small>'+new Date(m.createdAt).toLocaleString("uz-UZ")+'</small></div>').join("")||"Hali xabar yo‘q.";box.scrollTop=box.scrollHeight};
     try{await load()}catch(err){box.textContent=err.message;return}
+    $("market-chat-refresh").onclick=()=>load().catch(error=>toast(error.message));
     $("market-chat-form").onsubmit=async e=>{e.preventDefault();const input=e.currentTarget.elements.message;const message=input.value.trim();if(!message)return;input.disabled=true;try{await request(endpoint,{method:"POST",headers:authHeaders(token),body:JSON.stringify({message})});input.value="";await load()}catch(err){toast(err.message)}finally{input.disabled=false}};
   }
   function open(){modal.hidden=false;state.view="home";$("market-region").innerHTML=regionOptions(state.region);$("market-region").onchange=e=>{state.region=e.target.value;persist();refresh()};$("market-district").value=state.district;$("market-district").onchange=e=>{state.district=e.target.value.trim();persist();refresh()};refresh();render()}
