@@ -5,12 +5,12 @@ const worker = require("../lab-learning-worker");
 
 test("research worker prioritizes Uzbek, then English, then Russian", () => {
   const status = worker.status();
-  assert.equal(status.mode, "continuous-multilingual-open-corpus-sync");
+  assert.equal(status.mode, "continuous-multilingual-licensed-corpus-sync");
   assert.deepEqual(status.languagePriority.map(item => item.language), ["uz", "en", "ru"]);
   assert.deepEqual(status.languagePriority.map(item => item.sharePercent), [60, 25, 15]);
-  assert.deepEqual(status.sourceAllowlist, ["api.tatoeba.org"]);
+  assert.deepEqual(status.sourceAllowlist, ["api.tatoeba.org", "uz.wikipedia.org", "en.wikipedia.org", "ru.wikipedia.org"]);
   assert.equal(status.genericPublicHttpsWeb, false);
-  assert.equal(status.sourceStrategy, "publisher-provided-open-language-corpus-api");
+  assert.equal(status.sourceStrategy, "robots-compliant-open-corpus-apis-and-article-html-with-license-checks");
   assert.equal(status.intervalMinutes, 1);
   assert.equal(status.intervalSeconds, 15);
   assert.equal(status.parallelLanguages, 1);
