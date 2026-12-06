@@ -106,4 +106,4 @@ async function status() {
     return { configured:true,ready:true,storage:"neon-postgresql",...Object.fromEntries(Object.entries(result.rows[0]).map(([k,v])=>[k,Number(v)])),byLanguage:byLanguage.rows.map(r=>({language:r.language,sources:Number(r.sources)})),deduplication:"sha256(language + normalized sentence)",factualSearchPolicy:"approved-and-explicitly-factual-only",error:null };
   } catch(error) { return { configured:true,ready:false,storage:"neon-postgresql",error:String(error.message || error).slice(0,180) }; }
 }
-module.exports = { ensureSchema,persistEntries,loadEntries,saveModel,loadModel,searchApproved,status,splitSentences,normalize };
+module.exports = { isConfigured:()=>Boolean(DATABASE_URL),ensureSchema,persistEntries,loadEntries,saveModel,loadModel,searchApproved,status,splitSentences,normalize };
