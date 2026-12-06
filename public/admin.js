@@ -319,53 +319,42 @@ async function checkSession() {
     $("status").textContent = "Backend server talab qilinadi";
   }
 }
-$("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = $("login-submit");
-  const input = $("admin-code");
-  button.disabled = true;
-  $("login-error").textContent = "Kod tekshirilmoqda…";
-  try {
-    await request("/api/admin/login", { method: "POST", body: JSON.stringify({ code: input.value }) });
-    input.value = "";
-    $("login-error").textContent = "";
-    await checkSession();
-  } catch (error) {
-    input.value = "";
-    $("login-error").textContent = error.message;
-  } finally {
-    button.disabled = false;
+function buildCodeInputs(containerId, prefix, heading) {
+  const container = $(containerId); container.replaceChildren();
+  const inputs = [];
+  for (let i=1;i<=10;i++) {
+    const label=document.createElement("label"); label.htmlFor=prefix+"-"+i; label.textContent=heading+" "+i;
+    const input=document.createElement("input"); input.id=prefix+"-"+i; input.type="password"; input.autocomplete="new-password"; input.maxLength=256; input.required=true;
+    container.append(label,input); inputs.push(input);
   }
+  return inputs;
+}
+const loginCodeInputs=buildCodeInputs("admin-login-codes","admin-code","Maxfiy bosqich");
+const currentCodeInputs=buildCodeInputs("current-admin-codes","current-admin-code","Joriy kod");
+const newCodeInputs=buildCodeInputs("new-admin-codes","new-admin-code","Yangi kod");
+const confirmCodeInputs=buildCodeInputs("confirm-admin-codes","confirm-admin-code","Tasdiqlash kodi");
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault(); const button=$("login-submit"); button.disabled=true; $("login-error").textContent="10 ta kod tekshirilmoqda…";
+  try {
+    await request("/api/admin/login",{method:"POST",body:JSON.stringify({codes:loginCodeInputs.map(input=>input.value)})});
+    loginCodeInputs.forEach(input=>input.value=""); $("login-error").textContent=""; await checkSession();
+  } catch(error) { loginCodeInputs.forEach(input=>input.value=""); $("login-error").textContent=error.message; }
+  finally { button.disabled=false; }
 });
 $("change-code-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const currentCode = $("current-admin-code").value;
-  const newCode = $("new-admin-code").value;
-  const confirmCode = $("confirm-admin-code").value;
-  const button = $("change-code-submit");
-  if (newCode !== confirmCode) {
-    $("change-code-message").textContent = "Yangi kodlar bir xil emas.";
-    return;
-  }
-  button.disabled = true;
-  $("change-code-message").textContent = "Kod xavfsiz saqlanmoqda…";
+  const currentCodes=currentCodeInputs.map(input=>input.value);
+  const newCodes=newCodeInputs.map(input=>input.value);
+  const confirmations=confirmCodeInputs.map(input=>input.value);
+  const button=$("change-code-submit");
+  if(newCodes.some((code,index)=>code!==confirmations[index])) { $("change-code-message").textContent="Yangi 10 ta kod tasdiqlari mos emas."; return; }
+  button.disabled=true; $("change-code-message").textContent="10 ta yangi kod xavfsiz xeshlanmoqda…";
   try {
-    const result = await request("/api/admin/change-code", {
-      method: "POST",
-      body: JSON.stringify({ currentCode, newCode })
-    });
-    $("change-code-message").textContent = result.note || "Administrator kodi almashtirildi.";
-    $("current-admin-code").value = "";
-    $("new-admin-code").value = "";
-    $("confirm-admin-code").value = "";
-  } catch (error) {
-    $("change-code-message").textContent = error.message;
-    $("current-admin-code").value = "";
-    $("new-admin-code").value = "";
-    $("confirm-admin-code").value = "";
-  } finally {
-    button.disabled = false;
-  }
+    const result=await request("/api/admin/change-code",{method:"POST",body:JSON.stringify({currentCodes,newCodes})});
+    $("change-code-message").textContent=result.note||"10 ta administrator kodi almashtirildi.";
+    [...currentCodeInputs,...newCodeInputs,...confirmCodeInputs].forEach(input=>input.value="");
+  } catch(error) { $("change-code-message").textContent=error.message; [...currentCodeInputs,...newCodeInputs,...confirmCodeInputs].forEach(input=>input.value=""); }
+  finally { button.disabled=false; }
 });
 $("language-corpus-refresh").addEventListener("click", () => loadLanguageCorpusReview().catch(error => { $("language-corpus-review-message").textContent = error.message; }));
 $("language-learning-refresh").addEventListener("click", () => loadLanguageLearningStatus().catch(error => { $("youtube-learning-message").textContent = error.message; }));
