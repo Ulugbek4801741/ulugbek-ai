@@ -77,6 +77,7 @@ async function loadLanguageLearningStatus() {
     metric("Til modeli", model),
     metric("Korpus manbalari", training.corpusSources ?? training.sourceCount ?? "—"),
     metric("O‘rganilgan gaplar", training.sentenceCount ?? "—"),
+    metric("Modelga ajratilgan o‘quv gaplari", training.trainingSentenceCount ?? "—"),
     metric("Oxirgi o‘qitish", training.lastRunAt ? new Date(training.lastRunAt).toLocaleString() : "—"),
     metric("Neyron vaznlar", training.neuralWeightsTrained ? "O‘qitilgan" : "Hali o‘qitilmagan"),
     metric("Ishchi holati", training.running ? "Ishlamoqda" : (training.enabled ? "Faol" : "To‘xtagan"))
