@@ -89,7 +89,7 @@ test("short open corpus sentences enter the language-pattern model, not factual 
   }
 });
 
-test("Wikipedia REST summaries are imported only when per-page CC BY-SA metadata is present",async()=>{
+test("Wikipedia article HTML is imported only when its footer declares CC BY-SA",async()=>{
  const fetchImpl=async url=>{
   const parsed=new URL(url);
   if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\nAllow: /wiki/"};
