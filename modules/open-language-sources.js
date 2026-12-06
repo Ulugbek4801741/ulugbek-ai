@@ -124,13 +124,14 @@ function robotsPathAllowed(text, targetPath) {
 async function wikiRequest(url, fetchImpl, minGapMs) {
   const delay=Math.max(0,(wikiRequest.lastAt||0)+minGapMs-Date.now());
   if(delay)await wait(delay);
-  const response=await fetchImpl(url,{headers:{Accept:"application/json","User-Agent":"ULUGBEK-AI-Language-Corpus/1.0 (https://ulugbek-ai1.onrender.com; open licensed corpus research)"},redirect:"error",signal:AbortSignal.timeout(12000)});
+  const isRobots=url.endsWith("/robots.txt");
+  const response=await fetchImpl(url,{headers:{Accept:isRobots?"text/plain":"application/json","User-Agent":"ULUGBEK-AI-Language-Corpus/1.0 (https://ulugbek-ai1.onrender.com; open licensed corpus research)"},redirect:"error",signal:AbortSignal.timeout(12000)});
   wikiRequest.lastAt=Date.now();
   if(response.status===403||response.status===429)throw new Error("Wikimedia HTTP "+response.status+"; requests paused");
   if(!response.ok)throw new Error("Wikimedia HTTP "+response.status);
   const raw=await response.text();
   if(Buffer.byteLength(raw,"utf8")>1000000)throw new Error("Wikimedia response too large");
-  return JSON.parse(raw);
+  return isRobots?raw:JSON.parse(raw);
 }
 async function wikipediaRobotsAllows(host, targetPath, fetchImpl, minGapMs) {
   if(!wikiRobotsCache.has(host)){
