@@ -49,7 +49,7 @@ function decodeText(value) {
 }
 
 function readMeta(html, key) {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\function parseTranscriptPayload(payload) {");
+  const escaped = String(key).replace(/[.*+?^${}()|[\]\\]/g, "\\  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\function parseTranscriptPayload(payload) {");");
   const match = String(html || "").match(new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i")) ||
     String(html || "").match(new RegExp('<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', "i"));
   return match ? decodeText(match[1]) : "";
@@ -86,7 +86,7 @@ async function getTranscript(input, options = {}) {
     if (!page.ok) throw Object.assign(new Error("YouTube sahifasi ochilmadi: HTTP " + page.status), { statusCode: 502 });
     const html = await page.text();
     if (Buffer.byteLength(html, "utf8") > 5_000_000) throw Object.assign(new Error("YouTube sahifasi hajmi limitdan oshdi."), { statusCode: 413 });
-    const licenseMatch = html.match(/"license"\\s*:\\s*"([^"]{1,180})"/i);
+    const licenseMatch = html.match(/"license"\s*:\s*"([^"]{1,180})"/i);
     const license = licenseMatch ? decodeText(licenseMatch[1]) : "";
     const title = readMeta(html, "og:title") || ("YouTube video " + videoId);
     const author = readMeta(html, "author") || readMeta(html, "og:video:tag") || "";
