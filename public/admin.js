@@ -296,7 +296,7 @@ async function checkSession() {
     if (status.authenticated) {
       showDashboard(true);
       document.dispatchEvent(new Event("admin-session-ready"));
-      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview()]);
+      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview().catch(error => { $("language-corpus-review-message").textContent = error.message; })]);
     } else {
       showDashboard(false);
     }
@@ -402,7 +402,7 @@ checkSession();
 setInterval(() => {
   if (!$("dashboard").hidden) {
     request("/api/admin/status").then(data => { if (!data.authenticated) { showDashboard(false); $("login-error").textContent = "Administrator sessiyasi tugadi. Qayta kiring."; } }).catch(() => showDashboard(false));
-    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {}); loadLanguageCorpusReview().catch(() => {});
+    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {}); loadLanguageCorpusReview().catch(error => { $("language-corpus-review-message").textContent = error.message; });
   }
 }, 10000);
 
