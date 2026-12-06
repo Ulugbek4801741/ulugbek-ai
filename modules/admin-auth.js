@@ -59,7 +59,7 @@ function createAdminAuth(options = {}) {
       if (Array.isArray(saved.codes) && saved.codes.length === 10 &&
           saved.codes.every(item => item && /^[a-f0-9]{32}$/.test(item.salt || "") && /^[a-f0-9]{128}$/.test(item.hash || ""))) {
         persistedCodes = saved.codes;
-      } else if (saved.pin && /^[a-f0-9]{32}$/.test(saved.pin.salt || "") && /^[a-f0-9]{128}$/.test(saved.pin.hash || "")) {
+      } else if (configuredCodes.length === 1 && saved.pin && /^[a-f0-9]{32}$/.test(saved.pin.salt || "") && /^[a-f0-9]{128}$/.test(saved.pin.hash || "")) {
         persistedCodes = [saved.pin];
       }
       for (const [key, value] of Object.entries(saved.entries || {})) {
