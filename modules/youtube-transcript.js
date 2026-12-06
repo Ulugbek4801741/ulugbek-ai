@@ -49,12 +49,12 @@ function decodeText(value) {
 }
 
 function readMeta(html, key) {
-  const escaped = String(key).replace(/[.*+?^${}()|[\]\\]/g, "\\  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\function parseTranscriptPayload(payload) {");");
-  const match = String(html || "").match(new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i")) ||
-    String(html || "").match(new RegExp('<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', "i"));
+  const source = String(html || "");
+  const first = new RegExp('<meta[^>]+(?:property|name)=["\\\\']' + key + '["\\\\'][^>]+content=["\\\\']([^"\\\\']*)["\\\\']', "i");
+  const second = new RegExp('<meta[^>]+content=["\\\\']([^"\\\\']*)["\\\\'][^>]+(?:property|name)=["\\\\']' + key + '["\\\\']', "i");
+  const match = source.match(first) || source.match(second);
   return match ? decodeText(match[1]) : "";
 }
-
 function parseTranscriptPayload(payload) {
   let data = payload;
   if (typeof payload === "string") {
