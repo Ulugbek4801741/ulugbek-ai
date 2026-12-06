@@ -69,6 +69,19 @@ async function loadLanguageCorpusReview() {
     actions.append(approve,reject);card.append(actions);list.append(card);
   }
 }
+async function loadLanguageLearningStatus() {
+  const data = await request("/api/language/status");
+  const training = data.languageLearning || {};
+  const model = training.modelType || data.language?.modelType || "Noma’lum";
+  $("language-learning-status").replaceChildren(
+    metric("Til modeli", model),
+    metric("Korpus manbalari", training.corpusSources ?? training.sourceCount ?? "—"),
+    metric("O‘rganilgan gaplar", training.sentenceCount ?? "—"),
+    metric("Oxirgi o‘qitish", training.lastRunAt ? new Date(training.lastRunAt).toLocaleString() : "—"),
+    metric("Neyron vaznlar", training.neuralWeightsTrained ? "O‘qitilgan" : "Hali o‘qitilmagan"),
+    metric("Ishchi holati", training.running ? "Ishlamoqda" : (training.enabled ? "Faol" : "To‘xtagan"))
+  );
+}
 async function loadAutopilot() {
   const data = await request("/api/admin/autopilot/status");
   const status = data.autopilot || {};
@@ -296,7 +309,7 @@ async function checkSession() {
     if (status.authenticated) {
       showDashboard(true);
       document.dispatchEvent(new Event("admin-session-ready"));
-      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview()]);
+      await Promise.all([loadOverview(), loadTasks(), loadSafety(), loadAgentPermissions(), loadDeveloperAgent(), loadAutopilot(), loadLanguageCorpusReview(), loadLanguageLearningStatus()]);
     } else {
       showDashboard(false);
     }
@@ -354,6 +367,20 @@ $("change-code-form").addEventListener("submit", async (event) => {
   }
 });
 $("language-corpus-refresh").addEventListener("click", () => loadLanguageCorpusReview().catch(error => { $("language-corpus-review-message").textContent = error.message; }));
+$("language-learning-refresh").addEventListener("click", () => loadLanguageLearningStatus().catch(error => { $("youtube-learning-message").textContent = error.message; }));
+$("youtube-learning-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("youtube-learning-submit");
+  button.disabled = true;
+  $("youtube-learning-message").textContent = "Ochiq subtitr va litsenziya tekshirilmoqda…";
+  try {
+    const result = await request("/api/admin/youtube/learn", { method: "POST", body: JSON.stringify({ url: $("youtube-learning-url").value.trim() }) });
+    $("youtube-learning-message").textContent = result.duplicate ? "Bu video avval qo‘shilgan." :
+      "Videodars qo‘shildi. Til: " + result.language + ". Litsenziya: " + result.license + ". Matn " + result.characters + " belgi. Fakt sifatida tasdiqlanmagan.";
+    await loadLanguageLearningStatus();
+  } catch (error) { $("youtube-learning-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("permissions-refresh").addEventListener("click", () => loadAgentPermissions().catch(error => { $("permissions-message").textContent = error.message; }));
 $("permissions-save").addEventListener("click", saveAgentPermissions);
 $("logout").addEventListener("click", async () => { try { await request("/api/admin/logout", { method: "POST", body: "{}" }); } finally { showDashboard(false); } });
@@ -402,7 +429,7 @@ checkSession();
 setInterval(() => {
   if (!$("dashboard").hidden) {
     request("/api/admin/status").then(data => { if (!data.authenticated) { showDashboard(false); $("login-error").textContent = "Administrator sessiyasi tugadi. Qayta kiring."; } }).catch(() => showDashboard(false));
-    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {}); loadLanguageCorpusReview().catch(() => {});
+    loadTasks().catch(() => {}); loadOverview().catch(() => {}); loadDeveloperAgent().catch(() => {}); loadAutopilot().catch(() => {}); loadLanguageCorpusReview().catch(() => {}); loadLanguageLearningStatus().catch(() => {});
   }
 }, 10000);
 

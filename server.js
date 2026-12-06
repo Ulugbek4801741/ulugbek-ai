@@ -944,6 +944,17 @@ app.post("/api/research/compare", capabilityRateLimit, async (req, res) => {
   }
 });
 
+app.post("/api/admin/youtube/learn", requireAdmin, capabilityRateLimit, async (req, res) => {
+  try {
+    const imported = await youtubeTranscript.importForLanguageLearning(req.body?.url || req.body?.videoId);
+    if (imported.imported) await languageLearningWorker.cycle();
+    res.set("Cache-Control", "no-store");
+    return res.json({ ok: true, ...imported, learning: languageLearningWorker.status() });
+  } catch (error) {
+    return res.status(error.statusCode || 502).json({ ok: false, error: error.message || "YouTube videodarsini til o‘rganish omboriga qo‘shib bo‘lmadi." });
+  }
+});
+
 app.post("/api/youtube/transcript", capabilityRateLimit, async (req, res) => {
   try {
     const result = await youtubeTranscript.getTranscript(req.body?.url || req.body?.videoId);
