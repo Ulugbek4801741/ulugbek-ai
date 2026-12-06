@@ -34,6 +34,7 @@ const conversationMemory = require("./modules/conversation-memory");
 const userPreferences = require("./modules/user-preferences").createUserPreferences();
 const researchCache = require("./modules/research-cache");
 const knowledgeStore = require("./modules/knowledge-store");
+const languageCorpusStore = require("./modules/language-corpus-store");
 const knowledgeZip = require("./modules/knowledge-zip");
 const knowledgeVaultSync = require("./modules/knowledge-vault-sync");
 const publicWebReader = require("./modules/public-web-reader");
@@ -1430,11 +1431,22 @@ app.post("/api/admin/knowledge/read-url", requireAdmin, async (req, res) => {
     return res.status(error.statusCode || 422).json({ error: error.message || "Ochiq sahifa bilim omboriga qo‘shilmadi." });
   }
 });
+app.get("/api/admin/language-corpus/status", requireAdmin, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try { return res.json({ ok: true, corpus: await languageCorpusStore.status(), languageModel: languageCognition.status() }); }
+  catch (_) { return res.status(503).json({ ok: false, error: "Til korpusi holatini o‘qib bo‘lmadi." }); }
+});
 app.post("/api/admin/knowledge/search", requireAdmin, async (req, res) => {
   const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
   if (query.length < 2 || query.length > 1000) return res.status(400).json({ error: "Qidiruv 2–1000 belgi bo‘lishi kerak." });
-  try { return res.json({ ok: true, results: await knowledgeStore.search(query, req.body?.limit || 6) }); }
-  catch (_) { return res.status(503).json({ error: "Bilim qidiruvi bajarilmadi." }); }
+  try {
+    const limit = req.body?.limit || 6;
+    const [stored, corpus] = await Promise.all([
+      knowledgeStore.search(query, limit),
+      languageCorpusStore.searchApproved(query, limit).catch(() => [])
+    ]);
+    return res.json({ ok: true, results: [...stored, ...corpus].slice(0, Math.max(1, Math.min(Number(limit) || 6, 12))) });
+  } catch (_) { return res.status(503).json({ error: "Bilim qidiruvi bajarilmadi." }); }
 });
 
 app.use("/api/chat", async (req, res, next) => {
