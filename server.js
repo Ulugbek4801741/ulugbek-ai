@@ -1922,6 +1922,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         pageRead: item.pageRead === true,
         host: String(item.host || "").slice(0, 180)
       })),
+      knowledgeSources: searchIntent.currentInfo ? [] : knowledgeSources,
       jobSearchUsed: searchIntent.isJobSearch,
       platformSearch: searchIntent.platforms,
       synthesisModelConfigured: singleAgent.status().configured,
@@ -1971,7 +1972,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       parallelChat: universalChatOrchestrator.status(),
       reasoning: result.reasoning,
       knowledgeUsed: learned.length,
-      knowledgeSources,
+      knowledgeSources: searchIntent.currentInfo ? [] : knowledgeSources,
       webResearchUsed,
       learning: nativeBrain.status(),
       cognition,
