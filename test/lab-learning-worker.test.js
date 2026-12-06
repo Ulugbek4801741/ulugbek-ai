@@ -5,10 +5,12 @@ const worker = require("../lab-learning-worker");
 
 test("research worker prioritizes Uzbek, then English, then Russian", () => {
   const status = worker.status();
-  assert.equal(status.mode, "continuous-multilingual-public-read-only-knowledge-retrieval-with-github-research-memory");
+  assert.equal(status.mode, "continuous-multilingual-open-corpus-sync");
   assert.deepEqual(status.languagePriority.map(item => item.language), ["uz", "en", "ru"]);
   assert.deepEqual(status.languagePriority.map(item => item.sharePercent), [60, 25, 15]);
-  assert.deepEqual(status.sourceAllowlist, ["uz.wikipedia.org", "en.wikipedia.org", "ru.wikipedia.org"]);
+  assert.deepEqual(status.sourceAllowlist, ["api.tatoeba.org"]);
+  assert.equal(status.genericPublicHttpsWeb, false);
+  assert.equal(status.sourceStrategy, "publisher-provided-open-language-corpus-api");
   assert.equal(status.intervalMinutes, 1);
   assert.equal(status.intervalSeconds, 15);
   assert.equal(status.parallelLanguages, 1);
@@ -17,7 +19,7 @@ test("research worker prioritizes Uzbek, then English, then Russian", () => {
   assert.equal(status.executesDownloadedCode, false);
   assert.equal(status.chatUsesOnlyApprovedKnowledge, true);
   assert.equal(status.modelWeightsRetrained, false);
-  assert.equal(status.genericPublicHttpsWeb, true);
+  
   assert.equal(status.requestConcurrency, 1);
   assert.deepEqual(status.githubResearchMemory.allowedLicenses, ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"]);
   assert.equal(status.githubResearchMemory.trainingScope, "unreviewed-language-patterns-only");
@@ -65,4 +67,13 @@ test("public web result parser keeps only public HTTPS destinations", () => {
   assert.equal(results.length, 1);
   assert.equal(results[0].url, "https://example.org/learning");
   assert.equal(results[0].title, "Open learning page");
+});
+
+
+test("research worker uses the licensed sentence-corpus API instead of robots-blocked search endpoints", () => {
+  const status = worker.status();
+  assert.equal(status.sourceStrategy, "publisher-provided-open-language-corpus-api");
+  assert.deepEqual(status.sourceAllowlist, ["api.tatoeba.org"]);
+  assert.match(status.note, /Tatoeba API/);
+  assert.match(status.note, /attribution/i);
 });
