@@ -190,3 +190,13 @@ test("seller can retry email only after seller approval", async () => {
   });
   assert.equal(response.status, 200);
 });
+
+test("marketplace separates buyer and seller profile workspaces", async () => {
+  const script = await fs.readFile(path.join(__dirname, "../public/regional-marketplace.js"), "utf8");
+  assert.match(script, /data-profile-role="buyer"/);
+  assert.match(script, /data-profile-role="seller"/);
+  assert.match(script, /market-buyer-profile/);
+  assert.match(script, /seller\/orders/);
+  assert.match(script, /seller\/conversations/);
+  assert.match(script, /market-profile-role/);
+});
