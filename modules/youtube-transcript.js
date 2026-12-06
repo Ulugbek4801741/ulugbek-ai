@@ -120,7 +120,9 @@ async function getTranscript(input, options = {}) {
 
 async function importForLanguageLearning(input, options = {}) {
   const result = await getTranscript(input, options);
-  if (!/creative commons attribution|cc by 4?\.0|public domain/i.test(result.license)) {
+  const isPublicDomain = /public domain/i.test(result.license);
+  const isCreativeCommons = /creative commons attribution|cc by 4?\.0/i.test(result.license);
+  if (!isCreativeCommons && !isPublicDomain) {
     throw Object.assign(new Error("Bu videoning ochiq litsenziyasi tasdiqlanmadi. Faqat sahifasida Creative Commons Attribution yoki Public Domain litsenziyasi aniq ko‘rsatilgan videoni o‘rgatishga qo‘shish mumkin."), { statusCode: 403 });
   }
   const language = String(result.language || "").toLowerCase().split(/[-_]/)[0];
@@ -141,7 +143,7 @@ async function importForLanguageLearning(input, options = {}) {
     title: result.title || ("YouTube " + result.videoId),
     content, source, language, agent: "YouTubeTranscriptLearningAgent",
     status: "pending-review", quality: "youtube-cc-by-transcript-unverified",
-    license: result.license, licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    license: result.license, licenseUrl: isPublicDomain ? "https://creativecommons.org/publicdomain/mark/1.0/" : "https://creativecommons.org/licenses/by/4.0/",
     author: result.author || "Video muallifi ko‘rsatilgan YouTube sahifasi",
     attribution: (result.author || "Video muallifi") + " — " + (result.title || result.videoId),
     factualUseAllowed: false, trainingScope: "language-patterns-only",
