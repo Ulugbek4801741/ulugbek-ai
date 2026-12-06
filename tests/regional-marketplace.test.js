@@ -255,7 +255,9 @@ test("seller can edit and delete only their own products", async () => {
   assert.equal(other.status, 201);
   const ownList = await fetch(base + "/seller/products", { headers: { authorization: "Bearer " + sellerToken } });
   assert.equal(ownList.status, 200);
-  assert.ok((await ownList.json()).products.some(item => item.id === globalThis.testProductId));
+  const ownProducts = (await ownList.json()).products;
+  assert.ok(ownProducts.some(item => item.id === globalThis.testProductId));
+  assert.ok(Array.isArray(ownProducts.find(item => item.id === globalThis.testProductId).images));
 
   const denied = await fetch(base + "/products/" + globalThis.testProductId, {
     method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + otherToken },
@@ -265,10 +267,12 @@ test("seller can edit and delete only their own products", async () => {
 
   const updated = await fetch(base + "/products/" + globalThis.testProductId, {
     method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + sellerToken },
-    body: JSON.stringify({ name: "Yangilangan Buxoro gilami", price: 500000, description: "Yangi tavsif", colors: ["Oq"] })
+    body: JSON.stringify({ name: "Yangilangan Buxoro gilami", price: 500000, description: "Yangi tavsif", colors: ["Oq"], stockQuantity: 17 })
   });
   assert.equal(updated.status, 200);
-  assert.equal((await updated.json()).product.price, 500000);
+  const updatedProduct = (await updated.json()).product;
+  assert.equal(updatedProduct.price, 500000);
+  assert.equal(updatedProduct.stockQuantity, 17);
 
   const removed = await fetch(base + "/products/" + globalThis.testProductId, {
     method: "DELETE", headers: { authorization: "Bearer " + sellerToken }
