@@ -175,3 +175,12 @@ test("Wikipedia sync skips an oversized article and continues with later pages",
   assert.ok(rows.every(row => row.licenseUrl.includes("by-sa/4.0")));
   assert.match(sources.status().lastWikipediaError, /skipped: exceeds 8 MiB safety limit/);
 });
+
+test("Wikipedia cleaner removes infobox template serialization and rejects contaminated article text", () => {
+  const raw = '<main><div class="mw-parser-output"><table class="infobox"><tr><td>{"wt":"Uzbekistan"}</td></tr></table><p>Uzbekistan is a country in Central Asia. It has a long history and many regions. The country has a rich culture, language, and historical cities that are studied by researchers.</p><div class="navbox">Navigation links</div><sup class="reference">[1]</sup></div></main>';
+  const cleaned = sources.cleanWikiHtml(raw);
+  assert.match(cleaned, /Uzbekistan is a country in Central Asia/);
+  assert.doesNotMatch(cleaned, /wt|infobox|navbox|Navigation links|\{\{|\}\}/i);
+  assert.equal(sources.isQualityWikiText(cleaned), true);
+  assert.equal(sources.isQualityWikiText('{"wt":"template"} | title = raw markup'), false);
+});
