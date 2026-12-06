@@ -438,7 +438,7 @@ app.post("/api/admin/pin/setup", requireAdmin, (req, res) => {
   const result = adminAuth.createPinRememberToken({ pin: req.body?.pin, identifier });
   res.set("Cache-Control", "no-store");
   if (!result.ok) return res.status(result.status).json({ error: result.error });
-  res.setHeader("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000");
+  res.append("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000");
   return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
 });
 app.post("/api/admin/pin/login", (req, res) => {
@@ -447,7 +447,7 @@ app.post("/api/admin/pin/login", (req, res) => {
   const result = adminAuth.loginWithPin({ pin: req.body?.pin, rememberToken: readCookie(req, "ulugbek_admin_pin"), identifier });
   res.set("Cache-Control", "no-store");
   if (!result.ok) return res.status(result.status).json({ error: result.error, remainingAttempts: result.remainingAttempts });
-  res.setHeader("Set-Cookie", [
+  res.append("Set-Cookie", [
     "ulugbek_admin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600",
     "ulugbek_admin_pin=" + encodeURIComponent(result.rememberToken) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000"
   ]);
