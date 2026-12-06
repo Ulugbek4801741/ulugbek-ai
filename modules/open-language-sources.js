@@ -21,7 +21,7 @@ const SOURCE_CATALOG = [
   { id: "universal-dependencies", name: "Universal Dependencies", kind: "annotated-grammar-treebanks", url: "https://universaldependencies.org/", languages: ["uz","en","ru"], license: "Each treebank has its own license; check before importing", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "opus", name: "OPUS", kind: "parallel-corpora", url: "https://opus.nlpl.eu/", languages: ["uz","en","ru"], license: "Varies by constituent corpus; check each corpus license", mode: "catalog-only-until-license-checked", factualUse: false },
   { id: "leipzig-corpora", name: "Leipzig Corpora Collection", kind: "monolingual-corpora", url: "https://corpora.uni-leipzig.de/", languages: ["uz","en","ru"], license: "Check dataset-specific terms before download", mode: "catalog-only-until-license-checked", factualUse: false },
-  { id: "wikipedia-rest", name: "Wikipedia REST API", kind: "licensed-encyclopedia-summaries", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "Only article pages whose visible license footer reports CC BY-SA 3.0/4.0 are accepted; attribution retained", mode: "robots-allowed-article-html-with-license-footer-check", factualUse: false }
+  { id: "wikipedia-article-html", name: "Wikipedia article HTML", kind: "licensed-encyclopedia-article-text", url: "https://www.wikipedia.org/", languages: ["uz","en","ru"], license: "Only article pages whose visible license footer reports CC BY-SA 3.0/4.0 are accepted; attribution retained", mode: "robots-allowed-article-html-with-license-footer-check", factualUse: false }
 ];
 let lastSyncAt = null;
 let lastError = null;
@@ -257,8 +257,8 @@ async function fetchWikipediaPages(language, options={}) {
       rows.push({
         id:crypto.createHash("sha256").update("wikipedia:"+language+":"+pageUrl).digest("hex"),
         title:"Wikipedia "+language.toUpperCase()+": "+title,
-        content,source:pageUrl,language,agent:"AutonomousWikipediaRestCorpusAgent",
-        status:"pending-review",quality:"open-wikipedia-rest-summary-unverified",
+        content,source:pageUrl,language,agent:"AutonomousWikipediaArticleCorpusAgent",
+        status:"pending-review",quality:"open-wikipedia-article-html-unverified",
         license:licenseInfo.license,licenseUrl:licenseInfo.licenseUrl,
         author:"Wikimedia contributors",
         attribution:"Wikimedia contributors; article history linked at source",
@@ -308,8 +308,8 @@ function status() {
   return {
     ready: true,
     module: "ulugbek-open-language-sources",
-    connectedSources: lastWikipediaFetched > 0 ? ["tatoeba", "wikipedia-rest"] : ["tatoeba"],
-    configuredSources: ["wikipedia-rest"],
+    connectedSources: lastWikipediaFetched > 0 ? ["tatoeba", "wikipedia-article-html"] : ["tatoeba"],
+    configuredSources: ["wikipedia-article-html"],
     lastWikipediaSyncAt,
     lastWikipediaFetched,
     catalogSources: SOURCE_CATALOG,
