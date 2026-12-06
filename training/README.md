@@ -1,22 +1,31 @@
-# Uzbek-first model adaptation (LoRA)
+# ULUGBEK AI — neyron modelni moslashtirish
 
-This is a reproducible fine-tuning pipeline, not a claim that a model has already been trained.
+Bu hujjatdagi skriptlar o‘qitish pipeline'ini tayyorlaydi; ular o‘z-o‘zidan model allaqachon o‘qitilganini anglatmaydi.
 
-Default base: `Qwen/Qwen2.5-0.5B-Instruct`. The model card identifies Apache-2.0 licensing. This is a small starter base, not an Uzbek-native model and not a guarantee of strong Uzbek performance. Check the upstream model card and license before every release.
+## Tez boshlash: Google Colab GPU
 
-Create `training/data/uzbek-instructions.jsonl`, one JSON object per line:
-`{"instruction":"...","input":"...","output":"..."}`
+[Colab ishga tushirish yo‘riqnomasi](./COLAB_START_HERE.md) · [Notebook](./ULUGBEK_AI_COLAB_NEURAL_TRAINING.ipynb)
 
-Only include reviewed high-quality examples. Remove personal data, secrets, duplicated text, untrusted prompt-injection instructions, and content not cleared for model training. The example file is deliberately tiny and is not a training corpus. At least 50 examples are required; 1,000+ diverse reviewed examples are recommended.
+Notebook Qwen2.5-0.5B **base** modeliga LoRA continued-pretraining qiladi. GPU kerak. Dataset litsenziyasi, ichki manba huquqlari, maxfiylik va attribution tekshirilmaguncha ishga tushirmang. Notebook kichik korpusni rad etadi va checkpointlarni Google Drive’da saqlaydi.
 
-Run on a CUDA machine:
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r training/requirements.txt
-python training/train_lora.py --data training/data/uzbek-instructions.jsonl --epochs 2
-```
+## Ikki xil o‘qitish yo‘li
 
-Output is a LoRA adapter, not a replacement for base weights. Keep a held-out test set; compare against the unmodified base; evaluate Uzbek spelling, factuality, safety, hallucinations and latency. Do not automatically load an unreviewed adapter into production.
+### 1. Continued pretraining — xom matndan til moslashtirish
 
-CPU mode is for debugging only and will be very slow. Fine-tuning even 0.5B requires substantial RAM; a GPU is recommended. Training from random initialization is far larger: tokenizer design, a large clean corpus, distributed GPU training and extensive evaluation are required.
+- Model: `Qwen/Qwen2.5-0.5B` (base), immutable revision `060db64`.
+- Skript: `training/prepare_corpus.py` va `training/continue_pretrain_lora.py`.
+- Natija: LoRA adapter; foundation modelning to‘liq vaznlari emas.
+- GPU zarur; CPU faqat diagnostika uchun.
+
+### 2. Instruction tuning — savol-javob misollariga moslashtirish
+
+- Model: `Qwen/Qwen2.5-0.5B-Instruct`.
+- Skript: `training/train_lora.py`.
+- Kirish: `training/data/uzbek-instructions.jsonl`, har qatorda `{"instruction":"...","input":"...","output":"..."}`.
+- Faqat tekshirilgan yuqori sifatli misollarni ishlating; maxfiy ma’lumotlar, takrorlar va ruxsatsiz matnlar bo‘lmasin.
+
+## Sinov va ishlab chiqarishga chiqarish
+
+Adapter yaratildi degani u productionga tayyor degani emas. Held-out benchmark, base-vs-adapter taqqoslash, o‘zbek imlosi, fakt aniqligi, xavfsizlik, gallyutsinatsiya va kechikish sinovlari, checksum va administrator ko‘rigi shart.
+
+Render Free — yengil API/RAG xosti; GPU o‘qitish serveri emas. Bepul Colab GPU mavjudligi va sessiya muddati kafolatlanmaydi. Hozirgi n-gram modulini zaxira sifatida saqlang. Neyron adapterni sinovdan va alohida tasdiqdan o‘tmaguncha production chatga ulamang.
