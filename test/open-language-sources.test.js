@@ -39,9 +39,8 @@ test("sync imports bounded open sentences for all three languages as review-pend
   const fetchImpl = async url => {
     calls.push(url);
     const parsed = new URL(url);
-    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /w/rest.php/\nAllow: /api/rest_v1/" };
-    if (parsed.pathname.startsWith("/w/rest.php/")) return { ok: true, status: 200, text: async () => JSON.stringify({ title: "Unlicensed test page", license: { url: "https://example.org/license", title: "Unknown" } }) };
-    if (parsed.pathname.startsWith("/api/rest_v1/")) return { ok: true, status: 200, text: async () => JSON.stringify({ extract: "A sufficiently long Wikipedia summary used only as a mocked test response and not imported without a verified page license." }) };
+    if (parsed.pathname === "/robots.txt") return { ok: true, status: 200, text: async () => "User-agent: *\nAllow: /wiki/" };
+    if (parsed.pathname.startsWith("/wiki/")) return { ok: true, status: 200, text: async () => "<main><div class=\"mw-parser-output\"><p>Unlicensed article body that is long enough for language pattern tests but has no license footer link.</p></div></main>" };
     const lang = parsed.searchParams.get("lang");
     const row = lang === "uzb" ? { id: 101, text: "Salom, bu o‘zbek tilidagi ochiq namuna gapidir." } :
       lang === "eng" ? { id: 202, text: "Hello, this is an open example sentence in English." } :
@@ -52,7 +51,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
     assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
-    assert.ok(calls.some(url => url.includes("/w/rest.php/v1/page/")));
+    assert.ok(calls.some(url => new URL(url).pathname.startsWith("/wiki/")));
     assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
@@ -93,9 +92,9 @@ test("short open corpus sentences enter the language-pattern model, not factual 
 test("Wikipedia REST summaries are imported only when per-page CC BY-SA metadata is present",async()=>{
  const fetchImpl=async url=>{
   const parsed=new URL(url);
-  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\nAllow: /w/rest.php/\nAllow: /api/rest_v1/"};
-  if(parsed.pathname.startsWith("/w/rest.php/"))return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",key:"Uzbekistan",license:{url:"https://creativecommons.org/licenses/by-sa/4.0/",title:"CC BY-SA 4.0"},latest:{timestamp:"2026-01-01T00:00:00Z"},html:"<p>Uzbekistan is a country in Central Asia. This long sample summary is used for the licensed corpus test and contains enough text for language pattern processing.</p>"})};
-  return{ok:true,status:200,text:async()=>JSON.stringify({title:"Uzbekistan",extract:"Uzbekistan is a country in Central Asia. This long sample summary is used for the licensed corpus test and contains enough text for language pattern processing.",content_urls:{desktop:{page:"https://en.wikipedia.org/wiki/Uzbekistan"}}})};
+  if(parsed.pathname==="/robots.txt")return{ok:true,status:200,text:async()=>"User-agent: *\nAllow: /wiki/"};
+  return{ok:true,status:200,text:async()=>"<main><div class=\"mw-parser-output\"><p>Uzbekistan is a country in Central Asia. This long sample article body is used for the licensed corpus test and contains enough text for language pattern processing.</p></div></main><footer>Text is available under <a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">Creative Commons Attribution-ShareAlike 4.0 License</a>.</footer>"};
+
  };
  const rows=await sources.fetchWikipediaPages("en",{fetchImpl,minRequestGapMs:0});
  assert.equal(rows.length,3);
