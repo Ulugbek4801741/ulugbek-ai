@@ -56,7 +56,7 @@ function createAdminAuth(options = {}) {
     if (!storePath) return;
     try {
       const saved = JSON.parse(await fs.readFile(storePath, "utf8"));
-      if (Array.isArray(saved.codes) && saved.codes.length === 10 &&
+      if (Array.isArray(saved.codes) && saved.codes.length === configuredCodes.length &&
           saved.codes.every(item => item && /^[a-f0-9]{32}$/.test(item.salt || "") && /^[a-f0-9]{128}$/.test(item.hash || ""))) {
         persistedCodes = saved.codes;
       } else if (configuredCodes.length === 1 && saved.pin && /^[a-f0-9]{32}$/.test(saved.pin.salt || "") && /^[a-f0-9]{128}$/.test(saved.pin.hash || "")) {
