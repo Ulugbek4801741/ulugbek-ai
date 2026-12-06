@@ -186,7 +186,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Phone-Verification, X-Admin-Device");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Phone-Verification");
   }
   if (req.method === "OPTIONS") {
     if (origin && FRONTEND_ORIGINS.has(origin)) return res.status(204).end();
@@ -295,8 +295,32 @@ function readCookie(req, name) {
   if (!item) return "";
   try { return decodeURIComponent(item.slice(name.length + 1)); } catch (_) { return ""; }
 }
+function getAdminDeviceIdentifier(req, res) {
+  let deviceId = readCookie(req, "ulugbek_admin_device");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(deviceId)) {
+    deviceId = crypto.randomBytes(32).toString("base64url");
+    if (res) {
+      res.append("Set-Cookie", "ulugbek_admin_device=" + deviceId + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=31536000");
+    }
+  }
+  return deviceId ? "device:" + deviceId : "";
+}
+function isSameOriginRequest(req) {
+  if (req.get("Sec-Fetch-Site") === "cross-site") return false;
+  const origin = req.get("Origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === (req.protocol + "://" + req.get("host"));
+  } catch (_) {
+    return false;
+  }
+}
 function requireAdmin(req, res, next) {
-  if (!adminAuth.verifySession(readCookie(req, "ulugbek_admin"))) {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !isSameOriginRequest(req)) {
+    return res.status(403).json({ error: "Administrator amali faqat shu saytning o‘zidan yuborilishi mumkin." });
+  }
+  const deviceIdentifier = getAdminDeviceIdentifier(req, null);
+  if (!adminAuth.verifySession(readCookie(req, "ulugbek_admin"), deviceIdentifier)) {
     return res.status(401).json({ error: "Administrator sifatida qayta kiring." });
   }
   next();
@@ -387,14 +411,12 @@ app.post("/api/admin/learning/:id/review", requireAdmin, async (req, res) => {
     return res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : "Tekshiruv holatini saqlab bo‘lmadi." });
   }
 });
-app.post("/api/admin/login", async (req, res) => {
+app.post("/api/admin/login", (req, res, next) => {
+  if (!isSameOriginRequest(req)) return res.status(403).json({ error: "Kirish so‘rovi faqat shu saytning o‘zidan yuborilishi mumkin." });
+  next();
+}, async (req, res) => {
   try {
-    const suppliedDeviceId = String(req.get("X-Admin-Device") || "");
-    // Use a browser-persisted opaque device ID so one device lockout does not block
-    // the administrator on another device sharing the same public IP.
-    const deviceIdentifier = /^[a-f0-9-]{36}$/i.test(suppliedDeviceId)
-      ? "device:" + suppliedDeviceId.toLowerCase()
-      : "ip:" + String(req.ip || "unknown");
+    const deviceIdentifier = getAdminDeviceIdentifier(req, res);
     const result = await adminAuth.login({ code: req.body?.code, identifier: deviceIdentifier });
     res.set("Cache-Control", "no-store");
     if (!result.ok) {
@@ -425,9 +447,10 @@ app.post("/api/admin/change-code", requireAdmin, async (req, res) => {
 });
 app.get("/api/admin/status", (req, res) => {
   res.set("Cache-Control", "no-store");
+  const deviceIdentifier = getAdminDeviceIdentifier(req, res);
   res.json({
     ok: true,
-    authenticated: adminAuth.verifySession(readCookie(req, "ulugbek_admin")),
+    authenticated: adminAuth.verifySession(readCookie(req, "ulugbek_admin"), deviceIdentifier),
     configured: adminAuth.configured(),
     sessionMinutes: 60,
     maxAttempts: 5,
@@ -2047,6 +2070,14 @@ mountMcpBridge(app, { port: PORT, accessToken: createMcpAccessToken(ADMIN_SESSIO
 app.get("/admin", (_req, res) => res.redirect(302, "/admin.html"));
 app.get("/admin/", (_req, res) => res.redirect(302, "/admin.html"));
 
+app.use((req, res, next) => {
+  if (req.path === "/admin.html") {
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Referrer-Policy", "no-referrer");
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: 0,
   etag: true,
