@@ -270,11 +270,29 @@ function cleanWikiHtml(value,max=12000) {
     .replace(/&ndash;/gi,"–").replace(/&mdash;/gi,"—").replace(/&hellip;/gi,"…")
     .replace(/&#(\d+);/g,(_,n)=>{const code=Number(n);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";})
     .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const code=parseInt(n,16);return code>0&&code<=0x10ffff?String.fromCodePoint(code):" ";});
-  const html=String(value||"").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
+  let html=String(value||"")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ")
     .replace(/<!--([\s\S]*?)-->/g," ")
+    .replace(/<(?:table|figure|ol|ul)\b[^>]*>[\s\S]*?<\/(?:table|figure|ol|ul)>/gi," ")
+    .replace(/<(?:sup|span|div|section|aside)\b[^>]*(?:class|id)=["'][^"']*(?:reference|mw-editsection|navbox|infobox|metadata|ambox|hatnote|shortdescription|noprint|mw-references)[^"']*["'][^>]*>[\s\S]*?<\/(?:sup|span|div|section|aside)>/gi," ")
     .replace(/<\/(?:p|div|li|h[1-6]|section|article|br|tr)>/gi,"\n");
-  return decode(html.replace(/<[^>]*>/g," ")).replace(/\s+/g," ").trim().slice(0,max);
+  let text=decode(html.replace(/<[^>]*>/g," "));
+  text=text.replace(/\{\{[\s\S]{0,2000}?\}\}/g," ")
+    .replace(/\{\|[\s\S]{0,4000}?\|\}/g," ")
+    .replace(/\b(?:\w+_)?(?:wt|template|params|target|href)\s*["']?\s*:/gi," ")
+    .replace(/["']?wt["']?\s*:\s*["'][^"']{0,500}["']/gi," ")
+    .replace(/\|\s*[\p{L}\w -]{1,50}\s*=\s*[^|]{0,200}/gu," ")
+    .replace(/(?:\[\s*edit\s*\]|\[\s*source\s*\])/gi," ");
+  return text.replace(/[{}]{2,}/g," ").replace(/\s+/g," ").trim().slice(0,max);
+}
+function isQualityWikiText(value) {
+  const text=String(value||"").trim();
+  if(text.length<100)return false;
+  if(/(?:\bwt\s*["']?\s*:|\{\{|\}\}|\{\||\|\s*[\p{L}\w -]{1,40}\s*=)/iu.test(text))return false;
+  const letters=(text.match(/[\p{L}\p{M}]/gu)||[]).length;
+  const technical=(text.match(/[{}\[\]|=]/g)||[]).length;
+  return letters>=80 && technical/Math.max(1,text.length)<0.025;
 }
 async function fetchWikipediaPages(language, options={}) {
   if(!WIKIPEDIA_TITLES[language])return [];
@@ -291,7 +309,7 @@ async function fetchWikipediaPages(language, options={}) {
       if(!licenseInfo)continue;
       const articleHtml=extractWikipediaArticleHtml(html);
       const content=cleanWikiHtml(articleHtml,12000);
-      if(content.length<80)continue;
+      if(!isQualityWikiText(content))continue;
       const pageUrl="https://"+host+articlePath;
       const modified=html.match(/property=["']article:modified_time["']\s+content=["']([^"']+)["']/i);
       rows.push({
@@ -374,4 +392,4 @@ function status() {
     attributionRequired: true
   };
 }
-module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, readResponseTextLimited, robotsPathAllowed, robotsCrawlDelayMs, extractWikipediaLicense, cleanWikiHtml, SOURCE_CATALOG, LANGUAGE_CONFIG };
+module.exports = { sync, status, fetchTatoeba, fetchWikipediaPages, safeSentence, readResponseTextLimited, robotsPathAllowed, robotsCrawlDelayMs, extractWikipediaLicense, cleanWikiHtml, isQualityWikiText, SOURCE_CATALOG, LANGUAGE_CONFIG };
