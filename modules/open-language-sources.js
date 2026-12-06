@@ -30,6 +30,7 @@ let running = false;
 let lastCounts = { uz: 0, en: 0, ru: 0 };
 let lastWikipediaSyncAt = null;
 let lastWikipediaFetched = 0;
+let lastWikipediaError = null;
 
 function clean(value, max = 1200) {
   return String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&")
@@ -241,6 +242,7 @@ async function fetchWikipediaPages(language, options={}) {
   const fetchImpl=options.fetchImpl||globalThis.fetch;
   const minGapMs=Number.isFinite(options.minRequestGapMs)?Math.max(0,options.minRequestGapMs):1000;
   const host=language+".wikipedia.org",rows=[];
+  lastWikipediaError = null;
   for(const title of WIKIPEDIA_TITLES[language]){
     const encoded=encodeURIComponent(title).replace(/%20/g,"_");
     const articlePath="/wiki/"+encoded;
@@ -265,7 +267,11 @@ async function fetchWikipediaPages(language, options={}) {
         factualUseAllowed:false,trainingScope:"language-patterns-only",
         createdAt:modified?.[1]||new Date().toISOString()
       });
-    }catch(error){if(/HTTP 403|HTTP 429/.test(String(error.message||error)))break;}
+    }catch(error){
+      const message=String(error.message||error);
+      if(!/HTTP 404/.test(message))lastWikipediaError=message.slice(0,160);
+      if(/HTTP 403|HTTP 429/.test(message))break;
+    }
   }
   return rows;
 }
@@ -291,6 +297,7 @@ async function sync(options = {}) {
         const wikiRows = await fetchWikipediaPages(config.code, { fetchImpl });
         lastWikipediaSyncAt = new Date().toISOString();
         lastWikipediaFetched += wikiRows.length;
+        if (lastWikipediaError) errors.push(config.code + " Wikipedia HTML: " + lastWikipediaError);
         for (const row of wikiRows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Wikipedia REST: " + String(error.message || error).slice(0, 100)); }
       lastCounts[config.code] = count;
@@ -312,6 +319,7 @@ function status() {
     configuredSources: ["wikipedia-article-html"],
     lastWikipediaSyncAt,
     lastWikipediaFetched,
+    lastWikipediaError,
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
