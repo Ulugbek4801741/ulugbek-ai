@@ -6,6 +6,7 @@
 (() => {
   "use strict";
   const instances = new WeakMap();
+  if (window.L && window.L.Icon && window.L.Icon.Default) window.L.Icon.Default.mergeOptions({iconRetinaUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon-2x.png",iconUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon.png",shadowUrl:"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-shadow.png"});
   const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
@@ -176,7 +177,7 @@
 
     map.on("load", () => {
       loaded = true;
-      if (tilePane) tilePane.style.display = "none";
+      if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "0"; }
       leafletNode.style.setProperty("background", "transparent", "important");
       try {
         map.setTerrain({ source: "terrainDem", exaggeration: 1.12 });
@@ -225,15 +226,24 @@
     visibilityObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "style", "hidden"] });
     syncVisibility();
 
+    function restoreLeafletTiles(reason) {
+      bg.style.display = "none";
+      if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "1"; }
+      leafletNode.style.setProperty("background", "#e7edf0", "important");
+      leafletNode.dataset.mapState = "2d-fallback";
+      console.warn("ULUGBEK 3D map switched to Leaflet tiles:", reason);
+    }
+    const fallbackTimer = setTimeout(() => { if (!loaded) restoreLeafletTiles("3D xarita 12 soniyada yuklanmadi"); }, 12000);
+    map.on("load", () => clearTimeout(fallbackTimer));
     map.on("error", event => {
-      if (event && event.sourceId === "satellite" && ++satelliteErrors >= 3 && loaded) {
+      if (event && event.sourceId === "satellite" && ++satelliteErrors >= 2) {
         satelliteMode = false;
         try {
           map.setLayoutProperty("satellite-base", "visibility", "none");
           map.setLayoutProperty("road-raster-base", "visibility", "visible");
           layerButton.textContent = "Sun’iy yo‘ldosh";
         } catch (_) {}
-        console.warn("Satellite tiles unavailable; switched to road map.");
+        restoreLeafletTiles("Sun’iy yo‘ldosh tasvirlari yuklanmadi");
       } else {
         console.warn("ULUGBEK 3D map resource error:", event && event.error ? event.error.message : event);
       }
