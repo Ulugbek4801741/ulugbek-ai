@@ -512,6 +512,7 @@ function closeTaxiMap(){
 }
 if(openTaxiMapButton)openTaxiMapButton.addEventListener("click",openTaxiMap);
 if(closeTaxiMapButton)closeTaxiMapButton.addEventListener("click",closeTaxiMap);
+openTaxiMap();
 const mapSearch=$("map-search-text");
 if(mapSearch){
  mapSearch.addEventListener("change",async()=>{
