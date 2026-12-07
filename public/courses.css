@@ -49,3 +49,7 @@ body .step-pill,body .driver-live-label,body .driver-gps-chip{border-color:var(-
 .ulugbek-theme-control select{max-width:112px;border:0!important;background:transparent!important;color:inherit!important;font:inherit;padding:3px!important;outline:0}
 .ulugbek-mode-control{width:34px;height:34px;border:1px solid var(--shared-line);border-radius:10px;background:var(--surface,#fff);color:var(--text,#222);font-size:17px}
 @media(max-width:600px){.ulugbek-theme-control{padding:4px 5px}.ulugbek-theme-control select{max-width:86px;font-size:10px}.ulugbek-mode-control{width:32px;height:32px}.top-actions{gap:5px}.taxi-shortcuts{gap:7px}}
+
+/* Light palette surfaces and typography follow the selected marketplace theme. */
+body[data-market-mode="light"]{--bg:var(--shared-tint);--surface:#fff;--surface2:#fff;--text:var(--shared-ink);--ink:var(--shared-ink);--muted:var(--shared-muted);--line:var(--shared-line)}
+body[data-market-mode="light"] .taxi-top,body[data-market-mode="light"] .topbar,body[data-market-mode="light"] .bottom-nav{background:color-mix(in srgb,#fff 92%,var(--shared-tint))}
