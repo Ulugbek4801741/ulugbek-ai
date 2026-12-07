@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const messages = $("messages"), status = $("status"), orb = $("orb");
 const STORE = "ulugbek_voice_profile_v1", CHAT = "ulugbek_voice_chat_v1";
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognizer = null, lastReply = "", objectUrl = "", micStream = null, sending = false;
+let recognizer = null, lastReply = "", objectUrl = "", audioUrl = "", audioPlayer = null, micStream = null, sending = false;
 const SESSION_KEY = "ulugbek_voice_session_v1";
 function voiceSessionId(){
   try {
@@ -87,46 +87,26 @@ function splitSpeech(text,max=180){
   if(current)chunks.push(current);
   return chunks;
 }
-function speak(text){
-  if(!("speechSynthesis" in window)){setStatus("Bu brauzer ovoz chiqarishni qo‘llamaydi. Chrome va Android matnni nutqqa aylantirish xizmatini tekshiring.");return;}
-  const synth=window.speechSynthesis, token=++speechQueueToken, lang=$("lang").value||"uz-UZ";
-  const base=lang.toLowerCase().split("-")[0], chunks=splitSpeech(text);
-  if(!chunks.length)return;
-  try{synth.cancel();}catch(_){}
-  let index=0, selectedVoice=null;
-  const chooseVoice=()=>{
-    const voices=synth.getVoices()||[];
-    return voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||
-      voices.find(v=>v.lang.toLowerCase().startsWith(base+"-"))||null;
-  };
-  const begin=()=>{
-    if(token!==speechQueueToken)return;
-    selectedVoice=chooseVoice();
-    const playNext=()=>{
-      if(token!==speechQueueToken)return;
-      if(index>=chunks.length){orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");return;}
-      const u=new SpeechSynthesisUtterance(chunks[index++]);
-      u.lang=lang;u.rate=0.92;u.volume=1;
-      if(selectedVoice)u.voice=selectedVoice;
-      u.onstart=()=>{orb.classList.add("speaking");setStatus("Ovozli javob aytilmoqda ("+index+"/"+chunks.length+")…");};
-      u.onend=()=>{if(token===speechQueueToken)playNext();};
-      u.onerror=(event)=>{
-        if(token!==speechQueueToken)return;
-        orb.classList.remove("speaking");
-        setStatus("Telefon ovoz xatosi: "+(event.error||"TTS ijrosi bajarilmadi")+". Android TTS xizmatida "+lang+" ovozi mavjudligini tekshiring.");
-      };
-      try{synth.resume();synth.speak(u);}catch(error){setStatus("Ovoz ijrosi boshlanmadi: "+(error.message||"TTS xatosi"));}
-    };
-    playNext();
-  };
-  if(!speechUnlocked)unlockSpeech();
-  if(synth.getVoices().length){begin();}
-  else{
-    let finished=false;
-    const ready=()=>{if(finished||token!==speechQueueToken)return;finished=true;synth.removeEventListener("voiceschanged",ready);begin();};
-    synth.addEventListener("voiceschanged",ready);
-    setTimeout(ready,900);
-  }
+async function speak(text){
+  const value=String(text||"").replace(/\\s+/g," ").trim().slice(0,2500);
+  if(!value){setStatus("O‘qish uchun matn yo‘q.");return;}
+  if(audioPlayer){audioPlayer.pause();audioPlayer.removeAttribute("src");audioPlayer.load();audioPlayer=null;}
+  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl="";}
+  setStatus("ULUGBEK AI serverida o‘zbekcha audio yaratilmoqda…");
+  try{
+    const response=await fetch(apiUrl("/api/voice/generate"),{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:value,language:"uz-UZ",voice:"f1"}),cache:"no-store"
+    });
+    if(!response.ok){let detail={};try{detail=await response.json();}catch(_){}throw new Error(detail.error||("Ovoz serveri HTTP "+response.status));}
+    if(!(response.headers.get("content-type")||"").toLowerCase().includes("audio/wav"))throw new Error("Server haqiqiy WAV audio qaytarmadi.");
+    const blob=await response.blob();if(!blob.size)throw new Error("Server bo‘sh audio qaytardi.");
+    audioUrl=URL.createObjectURL(blob);audioPlayer=new Audio(audioUrl);audioPlayer.controls=true;
+    audioPlayer.onplay=()=>{orb.classList.add("speaking");setStatus("Server yaratgan o‘zbekcha ovoz ijro etilmoqda…");};
+    audioPlayer.onended=()=>{orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");};
+    audioPlayer.onerror=()=>{orb.classList.remove("speaking");setStatus("WAV audio ijro etilmadi.");};
+    try{await audioPlayer.play();}catch(_){messages.lastElementChild?.appendChild(audioPlayer);setStatus("Audio tayyor. Pastdagi ▶ tugmasini bosing.");}
+  }catch(error){orb.classList.remove("speaking");setStatus("Server ovoz xatosi: "+(error.message||"audio yaratilmadi"));}
 }
 async function send(text){
  const clean=String(text||"").trim();
