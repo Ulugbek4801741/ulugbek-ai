@@ -84,7 +84,7 @@
             type: "raster-dem",
             url: TERRAIN,
             tileSize: 512,
-            encoding: "terrarium,
+            encoding: "terrarium",
             attribution: '<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn</a>'
           });
         }
@@ -164,7 +164,7 @@
       this.marker = new ml.Marker({ element: this.element, anchor: "bottom" }).setLngLat([Number(position[1]), Number(position[0])]);
       this.popup = null;
     }
-    addTo(adapter) { this.adapter = adapter; this.marker.addTo(adapter.map); return this; }
+    addTo(adapter) { this.adapter = adapter; this.marker.addTo(adapter._map || adapter.map || adapter); return this; }
     setLatLng(position) {
       this.position = position;
       this.marker.setLngLat([Number(position[1]), Number(position[0])]);
@@ -193,7 +193,7 @@
     }
     addTo(adapter) {
       this.adapter = adapter;
-      const map = adapter.map;
+      const map = adapter._map || adapter.map || adapter;
       const add = () => {
         if (map.getSource(this.id)) return;
         map.addSource(this.id, { type: "geojson", data: { type: "Feature", properties: {}, geometry: this.geometry } });
