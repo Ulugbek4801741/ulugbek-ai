@@ -31,7 +31,8 @@
     "yauzl": "^3.2.0",
     "yazl": "^3.3.1",
     "@aws-sdk/client-s3": "^3.900.0",
-    "@ulugbek-ai/capacitor-background-location": "file:./plugins/capacitor-background-location"
+    "@ulugbek-ai/capacitor-background-location": "file:./plugins/capacitor-background-location",
+    "gapiring": "^0.2.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
