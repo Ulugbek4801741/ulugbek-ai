@@ -36,3 +36,9 @@ header a{color:#242a30;font-size:12px}header span{display:none}
 footer{display:none}
 #toast{z-index:3000}
 @media(min-width:760px){.panel{left:auto;right:18px;bottom:18px;width:min(450px,43vw);max-height:72dvh;border-radius:22px}.shell>nav{left:18px;right:auto;bottom:18px;width:min(420px,48vw)}.map-search-overlay{max-width:650px;left:22px}.shell>header{left:22px;right:22px}}
+
+
+/* Map stays visible when logistics opens; close/reopen controls preserve map state. */
+.logistics-map-close{flex:0 0 42px;width:42px;height:42px;border:0;border-radius:50%;background:#f1f3f5;color:#263238;font-size:30px;line-height:1}
+.logistics-map-launch{position:fixed;z-index:1450;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(300px,calc(100vw - 40px));min-height:58px;padding:14px 22px;border:0;border-radius:17px;background:#167b61;color:white;font-size:17px;font-weight:850;box-shadow:0 10px 30px #123a2d38}
+#map{display:block}
