@@ -51,7 +51,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     const now = Date.now();
     const session = {
       id: crypto.randomUUID(), service, contextId, status: "ringing",
-      caller: { userId: actor.userId, role: actor.role, token: actor.token },
+      caller: { userId: actor.userId, role: actor.role },
       recipient: { userId: actor.peerUserId, role: actor.peerRole },
       events: [], createdAt: new Date().toISOString(), updatedAt: now
     };
@@ -75,7 +75,6 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     if (!s || s.status !== "ringing") return res.status(404).json({ error: "Kiruvchi qo‘ng‘iroq topilmadi yoki muddati tugagan." });
     const actor = await identity(req, s.service, s.contextId);
     if (!actor || actor.userId !== s.recipient.userId || (actor.peerUserId !== s.caller.userId && !(s.service === "learning" && actor.role === "O‘qituvchi" && String(actor.peerUserId).startsWith("course-students:")))) return res.status(403).json({ error: "Bu qo‘ng‘iroqqa javob berish huquqi yo‘q." });
-    s.recipient.token = actor.token;
     s.status = "accepted"; s.updatedAt = Date.now();
     s.events.push({ seq: (s.events.at(-1)?.seq || 0) + 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
     res.json({ ok: true, session: safeSession(s), iceServers, relayOnly });
