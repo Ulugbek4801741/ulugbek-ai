@@ -181,8 +181,11 @@
       window.addEventListener("resize", () => map.resize(), { passive: true });
       requestAnimationFrame(() => map.resize());
     });
+    let lastVisible = null;
     function syncVisibility() {
       const visible = leafletNode.getClientRects().length > 0;
+      if (visible === lastVisible) return;
+      lastVisible = visible;
       bg.style.display = visible ? "block" : "none";
       dock.style.display = visible ? "flex" : "none";
       attribution.style.display = visible ? "block" : "none";
