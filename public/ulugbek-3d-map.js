@@ -342,6 +342,11 @@
     const finish=()=>{clearTimeout(timer);if(moving){try{localStorage.setItem("ulugbek-map-menu-position",JSON.stringify({left:dock.offsetLeft,top:dock.offsetTop}));}catch(_){}setTimeout(()=>{moving=false;},80);}ready=false;trigger.style.cursor="grab";};
     trigger.addEventListener("pointerup",finish);trigger.addEventListener("pointercancel",finish);
     document.body.appendChild(dock);
+    let shown = null;
+    const sync = () => { const visible = leafletNode.getClientRects().length > 0; if (visible === shown) return; shown = visible; dock.style.display = visible ? "flex" : "none"; };
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, {attributes:true,subtree:true,attributeFilter:["class","style","hidden"]});
+    sync();
   }
 
   window.Ulugbek3DMap = { attach, attachFallbackControls };
