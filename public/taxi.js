@@ -69,9 +69,21 @@ function addResilientMapLayers(map,node){
  satellite.on("tileload",()=>{node.dataset.tileState="satellite-ready";});
  satellite.on("tileerror",()=>{if(++satelliteErrors>=3&&!roadFallback){roadFallback=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"});roadFallback.addTo(map);node.dataset.tileState="road-fallback";}});
  satellite.addTo(map);
- const earth=window.Ulugbek3DMap&&window.Ulugbek3DMap.attach(map,node);
- if(!earth)L.control.layers({"Yo‘l xaritasi":road,"Sun’iy yo‘ldosh":satellite},null,{collapsed:true}).addTo(map);
- else node.dataset.mapState="3d-loading";
+ const earth=window.Ulugbek3DMap&&window.Ulugbek3DMap.attach(map,node,{showGps:true});
+ if(!earth){
+  const controls=L.control({position:"topright"});
+  controls.onAdd=()=>{
+   const box=L.DomUtil.create("div","ulugbek-map-fallback-controls");
+   box.style.cssText="display:flex;flex-direction:column;gap:7px;padding:0;margin:8px 8px 0 0;";
+   const make=(label)=>{const b=L.DomUtil.create("button","",box);b.type="button";b.textContent=label;b.style.cssText="min-height:42px;min-width:146px;padding:0 12px;border:1px solid #d8dee7;border-radius:13px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;font:800 12px system-ui;";return b;};
+   const sat=make("🛰 Sun’iy yo‘ldosh"),roadBtn=make("🗺 Yo‘l xaritasi"),gps=make("◎ Jonli GPS");
+   sat.onclick=()=>{if(map.hasLayer(road))map.removeLayer(road);if(!map.hasLayer(satellite))satellite.addTo(map);};
+   roadBtn.onclick=()=>{if(map.hasLayer(satellite))map.removeLayer(satellite);if(!map.hasLayer(road))road.addTo(map);};
+   gps.onclick=()=>{if(!navigator.geolocation){gps.textContent="GPS mavjud emas";return;}gps.textContent="GPS aniqlanmoqda…";navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];map.setView(ll,17);if(node._ulugbekGpsMarker)node._ulugbekGpsMarker.setLatLng(ll);else node._ulugbekGpsMarker=L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#1688e8",fillOpacity:1}).addTo(map);node._ulugbekGpsMarker.bindPopup("Sizning joylashuvingiz").openPopup();gps.textContent="◎ Jonli GPS";},e=>{gps.textContent=e.code===1?"GPS ruxsati kerak":"GPS topilmadi";setTimeout(()=>gps.textContent="◎ Jonli GPS",2400);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});};
+   L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;
+  };
+  controls.addTo(map);
+ }else node.dataset.mapState="3d-loading";
  return {road,satellite,earth};
 }
 function initializeTaxiMap(){

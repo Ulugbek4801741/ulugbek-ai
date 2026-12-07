@@ -40,7 +40,7 @@
       "font:800 12px system-ui,sans-serif;";
     const layerButton = document.createElement("button");
     layerButton.type = "button";
-    layerButton.textContent = "Yo‘l xaritasi";
+    layerButton.textContent = "🛰 Sun’iy yo‘ldosh";
     layerButton.setAttribute("aria-label", "Yo‘l va sun’iy yo‘ldosh xaritasini almashtirish");
     layerButton.style.cssText = buttonStyle;
     const viewButton = document.createElement("button");
@@ -49,10 +49,10 @@
     viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
     viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
     dock.append(layerButton, viewButton);
-    if (options.showGps) {
+    {
       const gpsButton = document.createElement("button");
       gpsButton.type = "button";
-      gpsButton.textContent = "◎ Meni ko‘rsat";
+      gpsButton.textContent = "◎ Jonli GPS";
       gpsButton.setAttribute("aria-label", "GPS orqali joylashuvimni ko‘rsat");
       gpsButton.style.cssText = buttonStyle;
       gpsButton.onclick = () => {
@@ -71,10 +71,10 @@
             }).addTo(leafletMap).bindPopup("Sizning joylashuvingiz");
             leafletNode._ulugbekGpsMarker.openPopup();
           }
-          gpsButton.textContent = "◎ Meni ko‘rsat";
+          gpsButton.textContent = "◎ Jonli GPS";
         }, error => {
           gpsButton.textContent = error.code === 1 ? "GPS ruxsati kerak" : "GPS topilmadi";
-          setTimeout(() => { gpsButton.textContent = "◎ Meni ko‘rsat"; }, 2400);
+          setTimeout(() => { gpsButton.textContent = "◎ Jonli GPS"; }, 2400);
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
       };
       dock.append(gpsButton);
@@ -194,7 +194,7 @@
         satelliteMode = !satelliteMode;
         map.setLayoutProperty("satellite-base", "visibility", satelliteMode ? "visible" : "none");
         map.setLayoutProperty("road-raster-base", "visibility", satelliteMode ? "none" : "visible");
-        layerButton.textContent = satelliteMode ? "Yo‘l xaritasi" : "Sun’iy yo‘ldosh";
+        layerButton.textContent = satelliteMode ? "🛰 Sun’iy yo‘ldosh" : "🗺 Yo‘l xaritasi";
       };
       viewButton.onclick = () => {
         threeD = !threeD;
