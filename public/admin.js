@@ -85,7 +85,9 @@ async function loadLanguageLearningStatus() {
     metric("Neyron vaznlar", training.neuralWeightsTrained ? "O‘qitilgan" : "Hali o‘qitilmagan"),
     metric("Fon o‘rganuvchi", training.enabled ? (training.running ? "Ishlamoqda" : "Faol") : "To‘xtagan"),
     metric("Oxirgi xato", training.lastError || "Yo‘q"),
-    metric("YouTube audio ASR", data.youtube?.audioTranscription ? "Mavjud" : "Subtitr bilan cheklangan"),
+    metric("YouTube nutq transkripsiyasi", data.youtube?.autoCaptionTranscripts ? "Avtomatik subtitrlar mavjud bo‘lsa ishlaydi" : "Subtitr bilan cheklangan"),
+    metric("Parallel korpus so‘rovlari", training.openSources?.maxConcurrentRequests ?? "—"),
+    metric("Oxirgi yig‘ish tezligi", training.openSources?.lastSyncMetrics?.entriesPerMinute != null ? training.openSources.lastSyncMetrics.entriesPerMinute + " manba/daq." : "Hali o‘lchanmagan"),
     metric("Brauzer nutqni tanish", (window.SpeechRecognition || window.webkitSpeechRecognition) ? "Mavjud" : "Qo‘llanmaydi"),
     metric("Ovoz chiqarish", window.speechSynthesis ? "Mavjud" : "Qo‘llanmaydi")
   );

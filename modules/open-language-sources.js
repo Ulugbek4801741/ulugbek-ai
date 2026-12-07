@@ -6,15 +6,40 @@ const crypto = require("node:crypto");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
-const REFRESH_MS = 60 * 60 * 1000;
+const REFRESH_MS = 60 * 1000;
 const WIKIPEDIA_TITLES = { uz:["Oʻzbekiston","Buxoro","Sunʼiy intellekt"], en:["Uzbekistan","Bukhara","Artificial intelligence"], ru:["Узбекистан","Бухара","Искусственный интеллект"] };
 const wikiRobotsCache = new Map();
 const wikiCrawlDelayMs = new Map();
-const MAX_PER_LANGUAGE = 120;
+const MAX_PER_LANGUAGE = 600;
+const TATOEBA_REQUEST_GAP_MS = 100;
+const TATOEBA_MAX_CONCURRENT_REQUESTS = 8;
+let tatoebaActiveRequests = 0;
+let tatoebaRequestQueue = [];
+let tatoebaStartQueue = Promise.resolve();
+let tatoebaLastRequestStartedAt = 0;
+async function acquireTatoebaSlot() {
+  if (tatoebaActiveRequests >= TATOEBA_MAX_CONCURRENT_REQUESTS) await new Promise(resolve => tatoebaRequestQueue.push(resolve));
+  tatoebaActiveRequests++;
+}
+function releaseTatoebaSlot() {
+  tatoebaActiveRequests = Math.max(0, tatoebaActiveRequests - 1);
+  const next = tatoebaRequestQueue.shift();
+  if (next) next();
+}
+async function paceTatoebaRequest() {
+  const previous = tatoebaStartQueue;
+  let unlock;
+  tatoebaStartQueue = new Promise(resolve => { unlock = resolve; });
+  await previous;
+  const delay = Math.max(0, tatoebaLastRequestStartedAt + TATOEBA_REQUEST_GAP_MS - Date.now());
+  if (delay) await wait(delay);
+  tatoebaLastRequestStartedAt = Date.now();
+  unlock();
+}
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak"], name: "O‘zbekcha", share: 60, maxSentences: 120 },
-  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please"], name: "English", share: 25, maxSentences: 50 },
-  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста"], name: "Русский", share: 15, maxSentences: 30 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab", "ta'lim", "do'st", "uy", "shahar", "suv", "non", "bola", "ona", "ota", "kun", "kecha", "ertaga", "yordam", "sevgi", "dunyo", "til", "so'z", "o'qish"], name: "O‘zbekcha", share: 60, maxSentences: 600 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn", "world"], name: "English", share: 25, maxSentences: 260 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа"], name: "Русский", share: 15, maxSentences: 160 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "Tatoeba text: CC BY 2.0 FR by default; CC0 1.0 where the sentence API reports it", mode: "api-sync", factualUse: false },
@@ -28,6 +53,7 @@ let lastError = null;
 let lastAdded = 0;
 let running = false;
 let lastCounts = { uz: 0, en: 0, ru: 0 };
+let lastSyncMetrics = { rawResults: 0, uniqueSentences: 0, acceptedNewEntries: 0, requestCount: 0, durationMs: 0, entriesPerMinute: 0 };
 let lastWikipediaSyncAt = null;
 let lastWikipediaFetched = 0;
 let lastWikipediaError = null;
@@ -87,36 +113,44 @@ async function fetchTatoeba(language, options = {}) {
   if (!config) throw new Error("Unsupported language");
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const queries = Array.isArray(config.queries) && config.queries.length ? config.queries : [config.query].filter(Boolean);
+  const queryResults = await Promise.all(queries.map(async query => {
+    await acquireTatoebaSlot();
+    try {
+      const url = new URL("https://api.tatoeba.org/v1/sentences");
+      url.searchParams.set("lang", config.api);
+      url.searchParams.set("q", query);
+      url.searchParams.set("sort", "relevance");
+      url.searchParams.set("limit", "20");
+      url.searchParams.set("showtrans", "all");
+      await paceTatoebaRequest();
+      const response = await fetchImpl(url.href, {
+        headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
+        redirect: "error",
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
+      const raw = await response.text();
+      if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
+      const payload = JSON.parse(raw);
+      const rows = Array.isArray(payload.data) ? payload.data :
+        Array.isArray(payload.results) ? payload.results :
+        Array.isArray(payload.sentences) ? payload.sentences : [];
+      if (options.metrics) { options.metrics.rawResults += rows.length; options.metrics.requestCount += 1; }
+      return rows;
+    } finally {
+      releaseTatoebaSlot();
+    }
+  }));
   const collected = [];
   const seen = new Set();
-  for (const query of queries) {
-    const url = new URL("https://api.tatoeba.org/v1/sentences");
-    url.searchParams.set("lang", config.api);
-    url.searchParams.set("q", query);
-    // Tatoeba API v1 requires an explicit sort for sentence searches.
-    url.searchParams.set("sort", "relevance");
-    url.searchParams.set("limit", "20");
-    url.searchParams.set("showtrans", "all");
-    const response = await fetchImpl(url.href, {
-      headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
-      redirect: "error",
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
-    const raw = await response.text();
-    if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
-    const payload = JSON.parse(raw);
-    const rows = Array.isArray(payload.data) ? payload.data :
-      Array.isArray(payload.results) ? payload.results :
-      Array.isArray(payload.sentences) ? payload.sentences : [];
+  for (const rows of queryResults) {
     for (const item of rows) {
       const row = safeSentence(item, language);
       if (!row || seen.has(row.id)) continue;
       seen.add(row.id);
       collected.push(row);
-      if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
+      if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) return collected;
     }
-    if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
   }
   return collected;
 }
@@ -336,6 +370,8 @@ async function sync(options = {}) {
   if (running) return status();
   if (!options.force && lastSyncAt && Date.now() - Date.parse(lastSyncAt) < REFRESH_MS) return status();
   running = true;
+  const startedAt = Date.now();
+  const metrics = { rawResults: 0, requestCount: 0 };
   lastWikipediaError = null;
   try {
     const fetchImpl = options.fetchImpl || globalThis.fetch;
@@ -343,11 +379,13 @@ async function sync(options = {}) {
     const known = new Set(current.map(item => item?.source).filter(Boolean));
     const additions = [];
     const errors = [];
+    let uniqueTatoebaSentences = 0;
     lastWikipediaFetched = 0;
     for (const config of LANGUAGE_CONFIG) {
       let count = 0;
       try {
-        const rows = await fetchTatoeba(config.code, { fetchImpl });
+        const rows = await fetchTatoeba(config.code, { fetchImpl, metrics });
+        uniqueTatoebaSentences += rows.length;
         for (const row of rows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Tatoeba: " + String(error.message || error).slice(0, 100)); }
       try {
@@ -362,12 +400,23 @@ async function sync(options = {}) {
     if (additions.length) await writeKnowledge([...current, ...additions], options.knowledgeFile || KNOWLEDGE_FILE);
     lastAdded = additions.length;
     lastSyncAt = new Date().toISOString();
+    const durationMs = Math.max(1, Date.now() - startedAt);
+    const uniqueSentences = LANGUAGE_CONFIG.reduce((sum, config) => sum + (lastCounts[config.code] || 0), 0);
+    lastSyncMetrics = {
+      rawResults: metrics.rawResults,
+      uniqueSentences: uniqueTatoebaSentences,
+      acceptedNewEntries: additions.length,
+      requestCount: metrics.requestCount,
+      durationMs,
+      entriesPerMinute: Number((additions.length * 60000 / durationMs).toFixed(1))
+    };
     lastError = errors.length ? errors.join("; ") : null;
     return status();
   } finally {
     running = false;
   }
 }
+
 function status() {
   return {
     ready: true,
@@ -380,15 +429,22 @@ function status() {
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
-    syncIntervalHours: 1,
+    syncIntervalHours: 1 / 60,
+    syncIntervalMinutes: 1,
+    targetNewSentencesPerMinute: 1000,
+    maxRawResultsPerMinute: LANGUAGE_CONFIG.reduce((sum, item) => sum + item.queries.length * 20, 0),
+    requestGapMs: TATOEBA_REQUEST_GAP_MS,
+    maxConcurrentRequests: TATOEBA_MAX_CONCURRENT_REQUESTS,
+    parallelCollection: true,
     maxSentencesPerLanguage: LANGUAGE_CONFIG.map(({code,maxSentences})=>({language:code,limit:maxSentences})),
     queriesPerLanguage: LANGUAGE_CONFIG.map(item => ({ language: item.code, count: item.queries.length })),
     lastSyncAt,
     lastAdded,
     lastCounts,
+    lastSyncMetrics,
     running,
     lastError,
-    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. The 1,000/minute figure is a collection target and raw-result ceiling, not a guarantee of 1,000 new unique sentences; actual accepted counts depend on API availability, deduplication, language coverage and license checks. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }

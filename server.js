@@ -2072,8 +2072,10 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         title: String(item.title || "Nomsiz manba").slice(0, 220),
         url: String(item.url || ""),
         pageRead: item.pageRead === true,
-        host: String(item.host || "").slice(0, 180)
+        host: String(item.host || "").slice(0, 180),
+        provider: String(item.provider || "public-web-search").slice(0, 80)
       })),
+      parallelSearch: found.parallelSearch || { queryCount: found.queries?.length || 0, providerMode: "parallel-independent-providers", pagesReadConcurrently: found.results.filter(item => item.pageRead).length },
       knowledgeSources: searchIntent.currentInfo ? [] : knowledgeSources,
       jobSearchUsed: searchIntent.isJobSearch,
       platformSearch: searchIntent.platforms,

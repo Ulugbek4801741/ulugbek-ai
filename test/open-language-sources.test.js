@@ -50,14 +50,14 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
+    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 51);
     assert.ok(calls.some(url => new URL(url).pathname.startsWith("/wiki/")));
     assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
-    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:120},{language:"en",limit:50},{language:"ru",limit:30}]);
+    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:600},{language:"en",limit:260},{language:"ru",limit:160}]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -102,17 +102,20 @@ test("Wikipedia article HTML is imported only when its footer declares CC BY-SA"
  assert.ok(rows.every(row=>row.attribution.includes("Wikimedia contributors")));
 });
 
-test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",async()=>{
+test("Tatoeba fetch respects expanded per-language sentence collection caps",async()=>{
+ const queryIds = new Map();
  const fetchImpl=async url=>{
   const q=new URL(url).searchParams.get("q")||"x";
-  const base=Array.from(q).reduce((sum,ch)=>sum+ch.charCodeAt(0),0)*100;
+  const queryIndex = queryIds.has(q) ? queryIds.get(q) : queryIds.size;
+  queryIds.set(q, queryIndex);
+  const base = (queryIndex + 1) * 100;
   const rows=Array.from({length:20},(_,i)=>({id:String(base+i),text:"This is a sufficiently long corpus sentence for the quota test "+q+" "+i+"."}));
   return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
  };
  const [uz,en,ru]=await Promise.all(["uz","en","ru"].map(language=>sources.fetchTatoeba(language,{fetchImpl})));
- assert.equal(uz.length,120);
- assert.equal(en.length,50);
- assert.equal(ru.length,30);
+ assert.equal(uz.length,600);
+ assert.equal(en.length,260);
+ assert.equal(ru.length,160);
 });
 
 test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
@@ -183,4 +186,23 @@ test("Wikipedia cleaner removes infobox template serialization and rejects conta
   assert.doesNotMatch(cleaned, /wt|infobox|navbox|Navigation links|\{\{|\}\}/i);
   assert.equal(sources.isQualityWikiText(cleaned), true);
   assert.equal(sources.isQualityWikiText('{"wt":"template"} | title = raw markup'), false);
+});
+
+
+test("Tatoeba searches are parallel but globally bounded and rate paced", async () => {
+  let active = 0, peak = 0, nextId = 1;
+  const fetchImpl = async url => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    active -= 1;
+    const query = new URL(url).searchParams.get("q") || "x";
+    return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: String(nextId++), text: "This is a sufficiently long sentence for testing parallel Tatoeba corpus requests with " + query + "." }] }) };
+  };
+  await sources.fetchTatoeba("en", { fetchImpl });
+  assert.ok(peak > 1, "more than one Tatoeba request should overlap");
+  assert.ok(peak <= 8, "the global concurrency limit must not be exceeded");
+  assert.equal(sources.status().parallelCollection, true);
+  assert.equal(sources.status().maxConcurrentRequests, 8);
+  assert.ok(sources.status().lastSyncMetrics.entriesPerMinute >= 0);
 });

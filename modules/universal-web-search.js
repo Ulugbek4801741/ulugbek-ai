@@ -99,7 +99,7 @@ function selectResearchQueries(message, allQueries) {
   const cityOverview = cityMatch && /\b(shahar|shahri|city|town)\b/iu.test(String(message || ""));
   return cityOverview
     ? [allQueries[0], allQueries[2] || allQueries[1]].filter(Boolean).slice(0, 2)
-    : allQueries.slice(0, 2);
+    : allQueries.slice(0, Math.min(3, allQueries.length));
 }
 function buildUniversalSearchQuery(value) { return buildUniversalSearchQueries(value)[1] || cleanText(value, 500); }
 function hostOf(value) {
@@ -142,10 +142,13 @@ async function searchWeb(message, webSearch, options = {}) {
   let scholarly = { results: [], providers: [], failedProviders: [] };
   let institutions = { results: [], providers: [], failedProviders: [] };
   if (options.includeScholarly === true) {
-    try { scholarly = await openResearch.searchOpenResearch(message, { limit, perSource: 4 }); } catch (_) {}
-    if (openResearch.isUniversityQuery(message)) {
-      try { institutions = await openResearch.searchUniversities(message, { limit: 6 }); } catch (_) {}
-    }
+    const tasks = [
+      openResearch.searchOpenResearch(message, { limit, perSource: 4 }).catch(() => ({ results: [], providers: [], failedProviders: [] })),
+      openResearch.isUniversityQuery(message)
+        ? openResearch.searchUniversities(message, { limit: 6 }).catch(() => ({ results: [], providers: [], failedProviders: [] }))
+        : Promise.resolve({ results: [], providers: [], failedProviders: [] })
+    ];
+    [scholarly, institutions] = await Promise.all(tasks);
   }
   if (!candidates.length && !scholarly.results.length && !institutions.results.length) return {
     ok: true, searchFailed: failedQueries === queries.length, results: [], queries,
@@ -167,6 +170,7 @@ async function searchWeb(message, webSearch, options = {}) {
     const url = page?.url || item.url;
     const result = {
       title: cleanText(page?.title || item.title, 220),
+      provider: cleanText(item.provider || "public-web-search", 80),
       snippet: cleanText(removeWeatherWidgetContent(page?.content || item.snippet, message), page ? 5000 : 1400),
       url, pageRead: Boolean(page), host: hostOf(url)
     };
@@ -195,6 +199,7 @@ async function searchWeb(message, webSearch, options = {}) {
   }
   return {
     ok: true, results: selected, queries,
+    parallelSearch: { queryCount: queries.length, providerMode: "parallel-independent-providers", pagesReadConcurrently: pages.filter(item => item.pageRead).length },
     relevanceChecked: true,
     rejectedIrrelevantCount: pages.length + academicPages.length - relevant.length,
     reply: selected.length

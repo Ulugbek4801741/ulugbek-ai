@@ -97,3 +97,22 @@ test("single agent uses native Ollama API and reports local inference",async()=>
  assert.equal(result.reply,"Mahalliy model javobi");assert.equal(result.provider,"ollama");assert.equal(result.externalProviderUsed,false);
  assert.equal(sent.url,"http://127.0.0.1:11434/api/chat");assert.equal(sent.body.model,"qwen2.5:7b");
 });
+
+
+test("single agent supports GPT-6.2 Astra Responses API with hosted web search", async () => {
+  let sent;
+  const agent = createSingleAgent({
+    env: { OPENAI_API_KEY: "test-openai-secret" },
+    fetchImpl: async (url, options) => {
+      sent = { url, body: JSON.parse(options.body), headers: options.headers };
+      return { ok: true, json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: "Astra internet dalillari asosida javob berdi." }] }] }) };
+    }
+  });
+  const result = await agent.answer("Sun'iy intellektning yangi imkoniyatlari qanday?");
+  assert.equal(result.reply, "Astra internet dalillari asosida javob berdi.");
+  assert.equal(result.provider, "openai-responses");
+  assert.equal(result.externalProviderUsed, true);
+  assert.equal(sent.url, "https://api.openai.com/v1/responses");
+  assert.deepEqual(sent.body.tools, [{ type: "web_search" }]);
+  assert.equal(sent.body.store, false);
+});

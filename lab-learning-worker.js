@@ -8,6 +8,7 @@ const crypto = require("node:crypto");
 const { readPublicPage, normalizePublicUrl } = require("./modules/public-web-reader");
 const { buildKnowledgeEntries } = require("./modules/github-research-memory");
 const openLanguageSources = require("./modules/open-language-sources");
+const agentPermissions = require("./agent-permissions");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "data"));
 const FILE = path.join(DATA_DIR, "knowledge.json");
@@ -253,8 +254,16 @@ async function fetchPublicJson(url, signal) {
   requestQueue = task.catch(() => {});
   return task;
 }
+async function assertResearchPermissions() {
+  await agentPermissions.load();
+  const capabilities = agentPermissions.snapshot().capabilities;
+  if (capabilities.internet_research?.enabled !== true) throw new Error("Administrator internet tadqiqoti ruxsatini o‘chirgan.");
+  if (capabilities.knowledge_save?.enabled !== true) throw new Error("Administrator bilim saqlash ruxsatini o‘chirgan.");
+}
+
 async function learnTopic(topic, language = "uz") {
   if (!Object.hasOwn(TOPICS, language)) throw new Error("Qo‘llab-quvvatlanmaydigan til.");
+  await assertResearchPermissions();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -338,6 +347,7 @@ function parseOpenWebResults(html) {
 }
 
 async function researchGitHubMemory() {
+  await assertResearchPermissions();
   if (Date.now() - lastGithubResearchCheckAt < GITHUB_RESEARCH_REFRESH_MS) return 0;
   lastGithubResearchCheckAt = Date.now();
   const controller = new AbortController();
@@ -388,6 +398,7 @@ async function researchGitHubMemory() {
 }
 
 async function researchOpenWeb(topic, language) {
+  await assertResearchPermissions();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
@@ -444,6 +455,13 @@ async function cycle() {
   state.running = true;
   state.lastCycleAt = new Date().toISOString();
   try {
+    await agentPermissions.load();
+    const capabilities = agentPermissions.snapshot().capabilities;
+    if (capabilities.internet_research?.enabled !== true || capabilities.knowledge_save?.enabled !== true) {
+      state.lastPermissionWarning = "Internet tadqiqoti yoki bilim saqlash ruxsati o‘chirilgan; avtomatik yig‘ish vaqtincha to‘xtadi.";
+      return;
+    }
+    state.lastPermissionWarning = null;
     // Use the publisher-provided Tatoeba API for sentence collection.
     // Wikipedia's /w/api.php and generic search-engine pages are not crawled:
     // their robots policies may disallow automated access.
@@ -469,10 +487,9 @@ async function cycle() {
     state.lastOpenWebError = state.lastError;
   } finally {
     inFlight = false;
+    state.running = false;
     if (state.enabled && !stopRequested) {
       timer = setTimeout(cycle, INTERVAL_MS);
-    } else {
-      state.running = false;
     }
   }
 }
@@ -534,7 +551,7 @@ function status() {
     chatUsesOnlyApprovedKnowledge: true,
     modelWeightsRetrained: false,
     uptimeGuarantee: "host-process-and-persistent-storage-dependent",
-    note: "Matnlar Tatoeba API orqali soatiga ko‘pi bilan bir marta olinadi; CC BY 2.0 FR litsenziyasi va muallif attributioni yozuvlarda saqlanadi. Olingan gaplar pending-review holatida va faqat til andozalarini o‘rganishga mo‘ljallangan; fakt sifatida avtomatik tasdiqlanmaydi. Bu neyron model vaznlarini o‘qitmaydi."
+    note: "Matnlar Tatoeba API orqali har 1 daqiqada ko‘pi bilan bir marta olinadi; CC BY 2.0 FR litsenziyasi va muallif attributioni yozuvlarda saqlanadi. Olingan gaplar pending-review holatida va faqat til andozalarini o‘rganishga mo‘ljallangan; fakt sifatida avtomatik tasdiqlanmaydi. Bu neyron model vaznlarini o‘qitmaydi."
   };
 }
 async function searchKnowledge(query, limit = 5) {
@@ -550,6 +567,7 @@ async function searchKnowledge(query, limit = 5) {
     .sort((a, b) => b.score - a.score).slice(0, Math.max(1, Math.min(10, limit)));
 }
 async function researchQuestion(query, requestedLanguage = null) {
+  await assertResearchPermissions();
   const question = clean(query, 500);
   if (!question || question.length < 3) return [];
   const languages = requestedLanguage ? [requestedLanguage] : ["uz", "en", "ru"];

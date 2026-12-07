@@ -78,3 +78,21 @@ test("supports native Ollama chat API without an API key",()=>{
  assert.equal(body.model,"qwen2.5:7b");assert.equal(body.stream,false);
  assert.equal(provider.extract({message:{content:"Javob"}},"ollama"),"Javob");
 });
+
+
+test("uses GPT-6.2 Astra Responses API and hosted web search when only the OpenAI key is configured", () => {
+  const env = { OPENAI_API_KEY: "test-openai-secret" };
+  const config = provider.configuration(env);
+  assert.equal(config.configured, true);
+  assert.equal(config.provider, "openai-responses");
+  assert.equal(config.model, "gpt-6.2-astra");
+  const request = provider.request("Bugun qanday yangiliklar bor?", "System", env);
+  assert.equal(request.url, "https://api.openai.com/v1/responses");
+  const body = JSON.parse(request.options.body);
+  assert.equal(body.model, "gpt-6.2-astra");
+  assert.deepEqual(body.tools, [{ type: "web_search" }]);
+  assert.equal(body.tool_choice, "auto");
+  assert.equal(body.store, false);
+  assert.equal(request.options.headers.Authorization, "Bearer test-openai-secret");
+  assert.equal(provider.extract({ output: [{ type: "message", content: [{ type: "output_text", text: "Astra javobi" }] }] }, "openai-responses"), "Astra javobi");
+});
