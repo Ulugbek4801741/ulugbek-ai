@@ -498,7 +498,21 @@ async function init(){
  if(pollHandle)clearInterval(pollHandle);
  pollHandle=setInterval(()=>{if(!$("trip-panel").hidden)refreshTrip();if(!$("driver-panel").hidden&&driverToken)refreshDriverRides();},10000);
 }
-initializeTaxiMap();
+
+const openTaxiMapButton=$("taxi-open-map"),closeTaxiMapButton=$("taxi-close-map"),taxiMapOverlay=document.querySelector(".map-search-overlay"),taxiMapNode=$("taxi-map");
+function openTaxiMap(){
+ if(!taxiMapNode||!taxiMapOverlay)return;
+ taxiMapNode.hidden=false;taxiMapOverlay.hidden=false;document.body.classList.add("taxi-map-open");
+ requestAnimationFrame(()=>{initializeTaxiMap();if(taxiMap)taxiMap.invalidateSize(true);});
+}
+function closeTaxiMap(){
+ if(taxiMapNode)taxiMapNode.hidden=true;
+ if(taxiMapOverlay)taxiMapOverlay.hidden=true;
+ document.body.classList.remove("taxi-map-open");
+}
+if(openTaxiMapButton)openTaxiMapButton.addEventListener("click",openTaxiMap);
+if(closeTaxiMapButton)closeTaxiMapButton.addEventListener("click",closeTaxiMap);
+openTaxiMap();
 const mapSearch=$("map-search-text");
 if(mapSearch){
  mapSearch.addEventListener("change",async()=>{
