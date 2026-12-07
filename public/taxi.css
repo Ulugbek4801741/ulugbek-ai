@@ -461,3 +461,9 @@ body.taxi-map-open .map-search input{flex:1;width:116px;min-width:0;font-size:12
 body.taxi-map-open .map-search input::placeholder{color:#344054;opacity:1}
 body.taxi-map-open .taxi-map-close{width:25px;height:25px;flex-basis:25px;padding:0;border-radius:50%;font-size:19px;line-height:25px;background:#f0f2f4}
 body.taxi-map-open .map-category-row{display:none!important}
+
+
+/* User-requested map-only view: no search bar, close button, panels or launcher. */
+html,body{width:100%;height:100%;margin:0!important;overflow:hidden!important}
+#taxi-map{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:10!important}
+.taxi-shell,.map-search-overlay,.taxi-map-launch{display:none!important}
