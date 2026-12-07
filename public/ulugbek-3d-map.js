@@ -7,7 +7,7 @@
   "use strict";
   const instances = new WeakMap();
   const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-  const OSM = "https://{a-c}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
 
   function attach(leafletMap, leafletNode) {
@@ -25,7 +25,7 @@
       "pointer-events:none;z-index:" + (Number.isFinite(z) ? Math.max(0, z - 1) : 9) + ";" +
       "background:#dce5e8;touch-action:none;";
     leafletNode.parentNode.insertBefore(bg, leafletNode);
-    leafletNode.style.background = "transparent";
+    leafletNode.style.setProperty("background", "transparent", "important");
     const tilePane = leafletNode.querySelector(".leaflet-tile-pane");
     const originalTileDisplay = tilePane ? tilePane.style.display : "";
 
@@ -137,7 +137,7 @@
     map.on("load", () => {
       loaded = true;
       if (tilePane) tilePane.style.display = "none";
-      leafletNode.style.background = "transparent";
+      leafletNode.style.setProperty("background", "transparent", "important");
       try {
         map.setTerrain({ source: "terrainDem", exaggeration: 1.12 });
         map.addLayer({
