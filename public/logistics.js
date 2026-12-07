@@ -10,8 +10,8 @@ initMap();
 const logisticsMapNode=$("map"),logisticsOpen=$("logistics-open-map"),logisticsClose=$("logistics-close-map"),logisticsOverlay=document.querySelector(".map-search-overlay");
 function showLogisticsMap(){if(logisticsMapNode)logisticsMapNode.style.display="block";if(logisticsOverlay)logisticsOverlay.style.display="block";if(logisticsOpen)logisticsOpen.hidden=true;requestAnimationFrame(()=>{initMap();if(map)map.invalidateSize(true);});}
 function hideLogisticsMap(){if(logisticsMapNode)logisticsMapNode.style.display="none";if(logisticsOverlay)logisticsOverlay.style.display="none";if(logisticsOpen)logisticsOpen.hidden=false;}
-if(logisticsOpen)logisticsOpen.addEventListener("click",showLogisticsMap);
-if(logisticsClose)logisticsClose.addEventListener("click",hideLogisticsMap);
+
+
 showLogisticsMap();
 const search=$("logistics-map-search");if(search)search.addEventListener("change",async()=>{const q=search.value.trim();if(!q)return;try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(q));const d=await r.json();if(!d[0])throw Error("Manzil topilmadi");map.setView([Number(d[0].lat),Number(d[0].lon)],16);const pickup=document.querySelector('#order [name="pickup"]'),destination=document.querySelector('#order [name="destination"]');if(pickup&&!pickup.value)pickup.value=d[0].display_name;else if(destination)destination.value=d[0].display_name;toast("Manzil xaritada belgilandi.")}catch(e){toast(e.message||"Manzil qidirilmadi.")}});
 const quickGps=$("logistics-my-location");if(quickGps)quickGps.onclick=()=>{if(!navigator.geolocation)return toast("GPS mavjud emas.");navigator.geolocation.getCurrentPosition(p=>{map.setView([p.coords.latitude,p.coords.longitude],17);L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:"#087fca",fillColor:"#249be8",fillOpacity:.9}).addTo(map).bindPopup("Sizning joylashuvingiz").openPopup()},()=>toast("GPS ruxsati berilmadi."),{enableHighAccuracy:true,timeout:12000,maximumAge:10000})};
