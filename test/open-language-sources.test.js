@@ -187,3 +187,21 @@ test("Wikipedia cleaner removes infobox template serialization and rejects conta
   assert.equal(sources.isQualityWikiText(cleaned), true);
   assert.equal(sources.isQualityWikiText('{"wt":"template"} | title = raw markup'), false);
 });
+
+
+test("Tatoeba searches are parallel but globally bounded and rate paced", async () => {
+  let active = 0, peak = 0;
+  const fetchImpl = async url => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    active -= 1;
+    const query = new URL(url).searchParams.get("q") || "x";
+    return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: String(query.charCodeAt(0) + Math.floor(Math.random()*1000000)), text: "This is a sufficiently long sentence for testing parallel Tatoeba corpus requests." }] }) };
+  };
+  await sources.fetchTatoeba("en", { fetchImpl });
+  assert.ok(peak > 1, "more than one Tatoeba request should overlap");
+  assert.ok(peak <= 8, "the global concurrency limit must not be exceeded");
+  assert.equal(sources.status().parallelCollection, true);
+  assert.equal(sources.status().maxConcurrentRequests, 8);
+});
