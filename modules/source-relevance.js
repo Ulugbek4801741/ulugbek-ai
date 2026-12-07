@@ -3,14 +3,14 @@
 const STOP_WORDS = new Set((
   "ha yo'q yoq va yoki ammo lekin uchun haqida bilan bu shu u uni unga ular qanday nima qaysi qachon qancha necha nechta " +
   "ber bering berchi berib menga kerak ayt aytchi ayting gap gapir gapirib gapirsam gaplash hozir bugun bugungi ayni paytda " +
-  "men meniki sen siz sizning mening iltimos shunchaki umumiy ma'lumot ma lumot lumot malumot malumotlar maʼlumot tushuntir tushuntirib izohla izoh " +
+  "men meniki sen siz sizning mening iltimos shunchaki batafsil umumiy ma'lumot ma lumot lumot malumot malumotlar maʼlumot tushuntir tushuntirib izohla izoh " +
   "the a an and or but for about with from into on in at to of is are was were be been " +
   "what when where why how tell me explain give information facts please can could would should " +
   "это как что где когда почему для про о об и или но на в из к по с со " +
   "информация расскажи объясни пожалуйста " +
   "viloyat viloyati viloyatda viloyatida viloyatidagi shahar shahri shaharda shahrida shaharni tuman tumani tumanda tumandagi " +
   "region city town district province oblast"
-).split(/\\s+/u));
+).split(/\s+/u));
 
 const TERM_ALIASES = Object.freeze({
   india: "hindiston", bukhara: "buxoro", bharat: "hindiston",
@@ -27,8 +27,8 @@ const SUFFIXES = [
 
 function normalizeToken(value) {
   let token = String(value || "").toLocaleLowerCase("uz")
-    .replace(/[’‘ʼ`]/g, "'")
-    .replace(/[^\\p{L}\\p{N}]+/gu, "");
+    .replace(/[’‘ʼ\`]/g, "'")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
   if (token.length < 3) return "";
   for (let pass = 0; pass < 2; pass++) {
     let stripped = false;
@@ -47,8 +47,8 @@ function normalizeToken(value) {
 function terms(value) {
   const raw = String(value || "")
     .toLocaleLowerCase("uz")
-    .replace(/[’‘ʼ`]/g, "'")
-    .match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+    .replace(/[’‘ʼ\`]/g, "'")
+    .match(/[\p{L}\p{N}]{3,}/gu) || [];
   return [...new Set(raw
     .filter(token => !STOP_WORDS.has(token))
     .map(normalizeToken)
@@ -74,10 +74,9 @@ function scoreSource(question, source) {
   const score = Math.min(1, coverage * 0.7 + titleCoverage * 0.2 + (phrase ? 0.1 : 0));
   const minimumMatches = queryTerms.length >= 4 ? 2 : 1;
 
-  // Require at least two real subject terms in one sentence for multi-term
-  // questions, but do not insist that they are the first two query terms.
-  // This avoids rejecting good sources when the query contains extra wording.
-  const sentenceTexts = [title, body].flatMap(text => text.split(/[.!?\\n]+/u));
+  // Require two real subject terms in one sentence, but not necessarily the
+  // first two query terms. Request wording must not block a valid source.
+  const sentenceTexts = [title, body].flatMap(text => text.split(/[.!?\n]+/u));
   const maxSentenceMatches = queryTerms.length >= 2
     ? Math.max(0, ...sentenceTexts.map(sentence => {
       const sentenceTerms = new Set(terms(sentence));
