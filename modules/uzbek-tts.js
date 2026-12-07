@@ -33,7 +33,7 @@ function enqueue(task) {
 }
 
 async function generate(text, options = {}) {
-  const cleanText = String(text || "").replace(/\\s+/g, " ").trim();
+  const cleanText = String(text || "").replace(/\s+/g, " ").trim();
   if (!cleanText) throw Object.assign(new Error("Ovoz matni bo‘sh."), { status: 400 });
   if (cleanText.length > MAX_TEXT_LENGTH) {
     throw Object.assign(new Error("Ovoz uchun matn 2500 belgidan oshmasligi kerak."), { status: 413 });
