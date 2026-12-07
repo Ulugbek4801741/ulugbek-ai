@@ -343,6 +343,37 @@ router.get("/top-sellers", async (_req, res) => {
   } catch (_) { fail(res, 503, "Sotuvchilar ro‘yxatini serverdan o‘qib bo‘lmadi."); }
 });
 
+router.post("/seller/register", createLimit, async (req, res) => {
+  const name = clean(req.body?.name, 80);
+  const sellerPhone = phone(req.body?.phone);
+  const password = String(req.body?.password || "");
+  if (name.length < 2 || sellerPhone.replace(/\D/g, "").length < 9 || password.length < 10 || password.length > 200) return fail(res, 400, "Ism, telefon va kamida 10 belgili parol kiriting.");
+  try {
+    const existing = await readList(files.sellers);
+    if (existing.some(item => item.phone === sellerPhone)) return fail(res, 409, "Bu telefon bilan sotuvchi hisobi mavjud. Shaxsiy kabinetdan kiring.");
+    const salt = crypto.randomBytes(16).toString("hex");
+    const token = crypto.randomBytes(32).toString("hex");
+    const seller = { id: crypto.randomUUID(), phone: sellerPhone, name, passwordSalt: salt, passwordHash: crypto.scryptSync(password, salt, 64).toString("hex"), tokenHash: hash(token), createdAt: new Date().toISOString(), verified: false };
+    await mutateList(files.sellers, list => list.push(seller));
+    return res.status(201).set("Cache-Control", "no-store").json({ ok: true, accessToken: token, seller: { id: seller.id, name: seller.name, phone: seller.phone } });
+  } catch (_) { return fail(res, 503, "Sotuvchi hisobini yaratib bo‘lmadi."); }
+});
+
+router.post("/seller/login", createLimit, async (req, res) => {
+  const sellerPhone = phone(req.body?.phone);
+  const password = String(req.body?.password || "");
+  if (!sellerPhone || !password) return fail(res, 400, "Telefon va maxfiy parolni kiriting.");
+  try {
+    const sellers = await readList(files.sellers);
+    const seller = sellers.find(item => item.phone === sellerPhone);
+    if (!seller || !seller.passwordSalt || !seller.passwordHash) return fail(res, 401, "Hisob topilmadi yoki eski kabinet uchun avvalgi kirish kaliti kerak.");
+    const candidate = crypto.scryptSync(password, seller.passwordSalt, 64).toString("hex");
+    if (!sameHash(seller.passwordHash, candidate)) return fail(res, 401, "Telefon yoki maxfiy parol noto‘g‘ri.");
+    const token = crypto.randomBytes(32).toString("hex");
+    await mutateList(files.sellers, list => { const current = list.find(item => item.id === seller.id); if (current) current.tokenHash = hash(token); });
+    return res.set("Cache-Control", "no-store").json({ ok: true, accessToken: token, seller: { id: seller.id, name: seller.name, phone: seller.phone } });
+  } catch (_) { return fail(res, 503, "Sotuvchi hisobiga kirib bo‘lmadi."); }
+});
 router.post("/products", createLimit, async (req, res) => {
   const body = req.body || {};
   const name = clean(body.name, 100), price = Number(body.price);
@@ -353,27 +384,20 @@ router.post("/products", createLimit, async (req, res) => {
   const productImages = images.length ? images : (imageData ? [imageData] : []);
   const colors = optionList(body.colors);
   const sizes = optionList(body.sizes);
-  const sellerAccessToken = String(body.sellerAccessToken || "");
-  if (name.length < 2 || !Number.isFinite(price) || price < 0 || price > 100000000000 ||
-      sellerName.length < 2 || sellerPhone.replace(/\D/g, "").length < 9 ||
-      !region || !district || !category || sellerAccessToken.length < 32) {
-    return fail(res, 400, "Mahsulot va sotuvchi ma’lumotlarini to‘liq kiriting. Sotuvchi kabinet kaliti ham kerak.");
-  }
+  const sellerAccessToken = tokenFrom(req);
+  if (name.length < 2 || !Number.isFinite(price) || price < 0 || price > 100000000000 || !region || !district || !category) return fail(res, 400, "Mahsulot ma’lumotlarini to‘liq kiriting.");
+  const authenticatedSeller = await sellerByToken(sellerAccessToken);
+  if (!authenticatedSeller) return fail(res, 401, "Mahsulot joylash uchun avval sotuvchi sifatida ro‘yxatdan o‘ting va tizimga kiring.");
+  if (authenticatedSeller.phone !== sellerPhone) return fail(res, 403, "Faqat o‘z sotuvchi hisobingiz nomidan mahsulot joylashing.");
   if (body.stockQuantity != null && body.stockQuantity !== "" && (!Number.isInteger(Number(body.stockQuantity)) || Number(body.stockQuantity) < 0 || Number(body.stockQuantity) > 10000000)) return fail(res, 400, "Mavjud soni 0 dan 10 000 000 gacha butun son bo‘lishi kerak.");
   if (productImages.length > 4 || productImages.some(image => !validImageData(image))) {
     return fail(res, 400, "Ko‘pi bilan 4 ta JPG, PNG yoki WEBP rasm yuboring. Har bir rasm 60 KB dan oshmasligi kerak.");
   }
   try {
-    const existing = await readList(files.sellers);
-    let seller = existing.find(item => item.phone === sellerPhone);
-    if (seller && !sameHash(seller.tokenHash, hash(sellerAccessToken))) return fail(res, 409, "Bu telefon raqami uchun boshqa sotuvchi kabinet kaliti ro‘yxatdan o‘tgan. Avvalgi qurilmadagi maxfiy kalitni kiriting.");
-    if (!seller) {
-      seller = { id: crypto.randomUUID(), phone: sellerPhone, name: sellerName, tokenHash: hash(sellerAccessToken), createdAt: new Date().toISOString(), verified: false };
-      await mutateList(files.sellers, list => list.push(seller));
-    }
+    const seller = authenticatedSeller;
     const product = {
       id: crypto.randomUUID(), name, price: Math.round(price), description: clean(body.description, 700),
-      category, region, district, city: clean(body.city, 80), sellerName, sellerPhone,
+      category, region, district, city: clean(body.city, 80), sellerName: seller.name, sellerPhone: seller.phone,
       imageData: productImages[0] || "", images: productImages, colors, sizes,
       stockQuantity: body.stockQuantity == null || body.stockQuantity === "" ? null : Number(body.stockQuantity),
       freeDelivery: body.freeDelivery === true,
@@ -381,7 +405,7 @@ router.post("/products", createLimit, async (req, res) => {
       soldCount: 0, status: "active", verified: false, createdAt: new Date().toISOString()
     };
     await mutateList(files.products, list => list.unshift(product));
-    res.status(201).json({ ok: true, product: { ...product, imageData: undefined }, sellerAccount: "created-or-reused" });
+    res.status(201).json({ ok: true, product: { ...product, imageData: undefined }, sellerAccount: "registered" });
   } catch (_) { fail(res, 503, "Mahsulot serverga saqlanmadi. Server xotirasi yoki diskini tekshirish kerak."); }
 });
 
