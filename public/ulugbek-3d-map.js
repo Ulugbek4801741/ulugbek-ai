@@ -226,7 +226,16 @@
     visibilityObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "style", "hidden"] });
     syncVisibility();
 
-    function restoreLeafletTiles(reason) {\n      bg.style.display = "none";\n      if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "1"; }\n      leafletNode.style.setProperty("background", "#e7edf0", "important");\n      leafletNode.dataset.mapState = "2d-fallback";\n      console.warn("ULUGBEK 3D map switched to Leaflet tiles:", reason);\n    }\n    const fallbackTimer = setTimeout(() => { if (!loaded) restoreLeafletTiles("3D xarita 12 soniyada yuklanmadi"); }, 12000);\n    map.on("load", () => clearTimeout(fallbackTimer));\n    map.on("error", event => {
+    function restoreLeafletTiles(reason) {
+      bg.style.display = "none";
+      if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "1"; }
+      leafletNode.style.setProperty("background", "#e7edf0", "important");
+      leafletNode.dataset.mapState = "2d-fallback";
+      console.warn("ULUGBEK 3D map switched to Leaflet tiles:", reason);
+    }
+    const fallbackTimer = setTimeout(() => { if (!loaded) restoreLeafletTiles("3D xarita 12 soniyada yuklanmadi"); }, 12000);
+    map.on("load", () => clearTimeout(fallbackTimer));
+    map.on("error", event => {
       if (event && event.sourceId === "satellite" && ++satelliteErrors >= 2) {
         satelliteMode = false;
         try {
