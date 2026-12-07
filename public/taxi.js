@@ -502,7 +502,7 @@ async function init(){
 const openTaxiMapButton=$("taxi-open-map"),closeTaxiMapButton=$("taxi-close-map"),taxiMapOverlay=document.querySelector(".map-search-overlay"),taxiMapNode=$("taxi-map");
 function openTaxiMap(){
  if(!taxiMapNode)return;
- taxiMapNode.hidden=false;if(taxiMapOverlay)taxiMapOverlay.hidden=true;document.body.classList.add("taxi-map-open");
+ taxiMapNode.hidden=false;if(taxiMapOverlay)taxiMapOverlay.hidden=false;document.body.classList.add("taxi-map-open");
  requestAnimationFrame(()=>{initializeTaxiMap();if(taxiMap)taxiMap.invalidateSize(true);});
 }
 function closeTaxiMap(){
