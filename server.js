@@ -1242,11 +1242,25 @@ app.post("/api/media/worker/:kind", async (req, res) => {
     return res.status(404).json({ error: "Media worker turi topilmadi." });
   } catch (error) { return res.status(error.status || 400).json({ error: error.message || "Media worker xatosi." }); }
 });
-app.get("/api/media/generation/status", (_req, res) => res.json({ ok: true, native: { enabled: true, image: "native-svg", video: "animated-svg", voice: "browser-tts" }, worker: { configured: Boolean(process.env.MEDIA_WORKER_URL) } }));
-app.post("/api/voice/generate", async (req, res) => {
+const uzbekTts = require("./modules/uzbek-tts");
+const voiceRateLimit = rateLimit({
+  windowMs: 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false,
+  message: { error: "Ovoz yaratish limiti tugadi. Bir daqiqadan keyin qayta urinib ko‘ring." }
+});
+app.get("/api/media/generation/status", (_req, res) => res.json({ ok: true, native: { enabled: true, image: "native-svg", video: "animated-svg", voice: uzbekTts.status().provider }, worker: { configured: Boolean(process.env.MEDIA_WORKER_URL) } }));
+app.get("/api/voice/status", (_req, res) => res.set("Cache-Control", "no-store").json({ ok: true, voice: uzbekTts.status() }));
+app.post("/api/voice/generate", voiceRateLimit, async (req, res) => {
   res.set("Cache-Control", "no-store");
-  try { const remote = await mediaWorkerRequest("voice", { text: req.body?.text, language: req.body?.language }); return res.json(remote || nativeMediaEngine.makeVoice(req.body?.text, req.body)); }
-  catch (error) { return res.status(error.status || 400).json({ error: error.message || "Ovoz matni tayyorlanmadi." }); }
+  try {
+    const audio = await uzbekTts.generate(req.body?.text, { voice: req.body?.voice });
+    res.set("Content-Type", "audio/wav");
+    res.set("Content-Length", String(audio.length));
+    res.set("X-Voice-Provider", "gapiring-uzbek-edge-v2");
+    return res.status(200).send(audio);
+  } catch (error) {
+    console.error("Uzbek TTS generation failed:", error.message);
+    return res.status(error.status || 503).json({ error: error.message || "O‘zbekcha audio yaratilmadi." });
+  }
 });
 app.post("/api/images/generate", imageRateLimit, async (req, res) => {
   res.set("Cache-Control", "no-store");
