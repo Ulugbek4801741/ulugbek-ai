@@ -473,16 +473,38 @@ app.post("/api/admin/pin/setup", requireAdmin, (req, res) => {
   return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
 });
 app.post("/api/admin/pin/login", (req, res) => {
-  if (!isSameOriginRequest(req)) return res.status(403).json({ error: "PIN so‘rovi faqat shu saytdan yuborilishi mumkin." });
-  const identifier = getAdminDeviceIdentifier(req, res);
-  const result = adminAuth.loginWithPin({ pin: req.body?.pin, rememberToken: readCookie(req, "ulugbek_admin_pin"), identifier });
   res.set("Cache-Control", "no-store");
-  if (!result.ok) return res.status(result.status).json({ error: result.error, remainingAttempts: result.remainingAttempts });
-  res.append("Set-Cookie", [
-    "ulugbek_admin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600",
-    "ulugbek_admin_pin=" + encodeURIComponent(result.rememberToken) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000"
-  ]);
-  return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
+  try {
+    if (!isSameOriginRequest(req)) {
+      return res.status(403).json({ error: "PIN so‘rovi faqat shu saytdan yuborilishi mumkin." });
+    }
+    const identifier = getAdminDeviceIdentifier(req, res);
+    const result = adminAuth.loginWithPin({
+      pin: req.body?.pin,
+      rememberToken: readCookie(req, "ulugbek_admin_pin"),
+      identifier
+    });
+    if (!result || result.ok !== true) {
+      const status = Number.isInteger(result?.status) && result.status >= 400 && result.status <= 599
+        ? result.status
+        : 401;
+      return res.status(status).json({
+        error: result?.error || "PIN-kod tasdiqlanmadi. 10 kunlik qurilma ruxsatini qayta oling.",
+        remainingAttempts: result?.remainingAttempts
+      });
+    }
+    if (typeof result.token !== "string" || typeof result.rememberToken !== "string") {
+      return res.status(503).json({ error: "PIN tasdiqlandi, lekin xavfsiz sessiya yaratilmadi. 10 ta maxfiy kod orqali qayta kiring." });
+    }
+    res.append("Set-Cookie", [
+      "ulugbek_admin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600",
+      "ulugbek_admin_pin=" + encodeURIComponent(result.rememberToken) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000"
+    ]);
+    return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
+  } catch (error) {
+    console.error("Administrator PIN kirish xatosi:", String(error?.message || error).slice(0, 180));
+    return res.status(503).json({ error: "PIN orqali kirish vaqtincha bajarilmadi. 10 ta maxfiy kod orqali kirishni qayta sinab ko‘ring." });
+  }
 });
 app.post("/api/admin/change-code", requireAdmin, async (req, res) => {
   try {
