@@ -9,17 +9,19 @@ function validHttpUrl(value) {
 
 function providerFor(env) {
   const explicit = String(env.ULUGBEK_AI_PROVIDER || "").trim().toLowerCase();
-  if (explicit) return explicit;
+  if (explicit) return explicit === "openai" ? "openai-responses" : explicit;
   if ((String(env.ULUGBEK_OLLAMA_URL || env.ULUGBEK_OLLAMA_BASE_URL || "").trim()) && String(env.ULUGBEK_OLLAMA_MODEL || "").trim()) return "ollama";
   if (String(env.ULUGBEK_LOCAL_MODEL_URL || "").trim() && String(env.ULUGBEK_LOCAL_MODEL_NAME || "").trim()) return "openai-compatible";
   if (String(env.GEMINI_API_KEY || "").trim()) return "gemini";
   if (String(env.OPENAI_API_KEY || "").trim() && String(env.OPENAI_BASE_URL || "").trim() && String(env.OPENAI_MODEL || "").trim()) return "openai-compatible";
+  if (String(env.OPENAI_API_KEY || "").trim()) return "openai-responses";
   if (String(env.ANTHROPIC_API_KEY || "").trim()) return "anthropic";
   return "none";
 }
 
 function modelFor(provider, env) {
   if (provider === "ollama") return String(env.ULUGBEK_OLLAMA_MODEL || "").trim();
+  if (provider === "openai-responses") return String(env.OPENAI_MODEL || "gpt-6.2-astra").trim();
   if (env.ULUGBEK_AI_MODEL) return String(env.ULUGBEK_AI_MODEL).trim();
   if (provider === "openai-compatible") return String(env.ULUGBEK_LOCAL_MODEL_NAME || env.OPENAI_MODEL || "").trim();
   if (provider === "gemini") return String(env.GEMINI_MODEL || "").trim();
@@ -29,6 +31,7 @@ function modelFor(provider, env) {
 
 function tokenFor(provider, env) {
   if (provider === "ollama") return String(env.ULUGBEK_OLLAMA_TOKEN || "").trim();
+  if (provider === "openai-responses") return String(env.OPENAI_API_KEY || "").trim();
   if (env.ULUGBEK_AI_TOKEN || env.ULUGBEK_LOCAL_MODEL_TOKEN) {
     return String(env.ULUGBEK_AI_TOKEN || env.ULUGBEK_LOCAL_MODEL_TOKEN).trim();
   }
@@ -39,6 +42,7 @@ function tokenFor(provider, env) {
 }
 
 function endpointFor(provider, env) {
+  if (provider === "openai-responses") return "https://api.openai.com/v1/responses";
   if (provider === "openai-compatible") {
     const configured = String(env.ULUGBEK_AI_BASE_URL || env.ULUGBEK_LOCAL_MODEL_URL || "").trim();
     if (configured) return configured;
@@ -59,6 +63,9 @@ function configuration(env = process.env) {
   const token = tokenFor(provider, env);
   if (provider === "none" || !provider) return { configured: false, provider: "not-configured", apiKeyRequired: false };
   if (!model) return { configured: false, provider, reason: "model-name-missing", apiKeyRequired: provider !== "openai-compatible" };
+  if (provider === "openai-responses") {
+    return { configured: Boolean(model && token), provider, model, endpoint: endpointFor(provider, env), apiKeyRequired: true, tokenConfigured: Boolean(token), localEndpoint: false };
+  }
   if (provider === "openai-compatible") {
     const url = validHttpUrl(endpointFor(provider, env));
     if (!url) return { configured: false, provider, reason: "endpoint-invalid", apiKeyRequired: false, tokenConfigured: Boolean(token) };
@@ -83,6 +90,20 @@ function request(prompt, systemPrompt, env = process.env) {
   if (config.provider === "ollama") {
     const local = require("./ollama-provider").request([{ role: "system", content: systemPrompt }, { role: "user", content: userText }], env);
     return local;
+  }
+  if (config.provider === "openai-responses") {
+    return {
+      url: config.endpoint,
+      options: { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({
+        model: config.model,
+        instructions: systemPrompt,
+        input: userText,
+        tools: [{ type: "web_search" }],
+        tool_choice: "auto",
+        store: false,
+        max_output_tokens: 2400
+      }) }
+    };
   }
   if (config.provider === "openai-compatible") {
     const headers = { "Content-Type": "application/json", Accept: "application/json" };
@@ -128,6 +149,13 @@ function request(prompt, systemPrompt, env = process.env) {
 
 function extract(payload, provider) {
   if (provider === "ollama") return require("./ollama-provider").extract(payload);
+  if (provider === "openai-responses") {
+    if (typeof payload?.output_text === "string") return payload.output_text.trim();
+    return (Array.isArray(payload?.output) ? payload.output : []).flatMap(item =>
+      item?.type === "message" && Array.isArray(item.content) ? item.content : []
+    ).filter(part => part?.type === "output_text" && typeof part.text === "string")
+      .map(part => part.text).join("\\n").trim();
+  }
   if (provider === "openai-compatible") {
     const value = payload?.choices?.[0]?.message?.content;
     return typeof value === "string" ? value.trim() : "";
