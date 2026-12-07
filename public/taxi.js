@@ -76,7 +76,7 @@ function initializeTaxiMap(){
  if(taxiMap){requestAnimationFrame(()=>taxiMap.invalidateSize(true));return;}
  try{
   taxiMap=L.map(node,{zoomControl:true,scrollWheelZoom:false}).setView([39.7747,64.4286],13);
-  const tiles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
+  const tiles=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
   tiles.on("tileerror",()=>{node.dataset.tileState="error";});
   tiles.on("tileload",()=>{node.dataset.tileState="ready";});
   tiles.addTo(taxiMap);
