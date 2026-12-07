@@ -271,3 +271,68 @@ body.driver-map-mode .driver-map-topbar{top:calc(env(safe-area-inset-top) + 8px)
  body.driver-map-mode #driver-panel{max-height:34dvh!important;left:7px!important;right:7px!important}
  body.driver-map-mode #driver-panel .driver-gps-tools .location-btn{font-size:9px!important}
 }
+
+
+/* ULUGBEK AI shared ten-theme system — shared with the marketplace */
+body[data-market-theme="royal"]{--shared-accent:#7045ff;--shared-tint:#f5f2ff;--shared-ink:#21183d;--shared-muted:#756b91;--shared-line:#e4dcff}
+body[data-market-theme="ocean"]{--shared-accent:#168bff;--shared-tint:#f2f8ff;--shared-ink:#071d38;--shared-muted:#4e6582;--shared-line:#d8e9ff}
+body[data-market-theme="emerald"]{--shared-accent:#10a878;--shared-tint:#f1fbf7;--shared-ink:#082d25;--shared-muted:#4d7369;--shared-line:#d3f2e6}
+body[data-market-theme="gold"]{--shared-accent:#d6a83f;--shared-tint:#fff9e9;--shared-ink:#211b12;--shared-muted:#6e6350;--shared-line:#f2e4c2}
+body[data-market-theme="rose"]{--shared-accent:#f05a9d;--shared-tint:#fff4f8;--shared-ink:#351327;--shared-muted:#7a5268;--shared-line:#fad9e7}
+body[data-market-theme="sunset"]{--shared-accent:#f07835;--shared-tint:#fff6ef;--shared-ink:#351b10;--shared-muted:#7a5a4d;--shared-line:#fbe0ce}
+body[data-market-theme="ruby"]{--shared-accent:#e33e53;--shared-tint:#fff3f4;--shared-ink:#310f19;--shared-muted:#754c58;--shared-line:#fad6db}
+body[data-market-theme="cyber"]{--shared-accent:#00a9c4;--shared-tint:#f0fcff;--shared-ink:#10152b;--shared-muted:#4e5a78;--shared-line:#ccf4fc}
+body[data-market-theme="minimal"]{--shared-accent:#64748b;--shared-tint:#f4f6f8;--shared-ink:#0f172a;--shared-muted:#64748b;--shared-line:#e2e8f0}
+body[data-market-theme="carbon"]{--shared-accent:#4b5563;--shared-tint:#f3f4f6;--shared-ink:#111318;--shared-muted:#6b7280;--shared-line:#e5e7eb}
+body[data-market-mode="dark"]{color-scheme:dark;--surface:#1b2340;--surface2:#202b49;--bg:#10152b;--text:#f6f7ff;--ink:#f6f7ff;--muted:#aab5d2;--line:#303b63;--shared-tint:#151d36;--shared-ink:#f6f7ff;--shared-muted:#aab5d2;--shared-line:#303b63;background:var(--bg);color:var(--text)}
+body[data-market-mode="dark"] .topbar,body[data-market-mode="dark"] .panel,body[data-market-mode="dark"] .course-card,body[data-market-mode="dark"] .earn-card,body[data-market-mode="dark"] .loading-card,body[data-market-mode="dark"] .rail-empty,body[data-market-mode="dark"] .bottom-nav,body[data-market-mode="dark"] .taxi-top,body[data-market-mode="dark"] .taxi-panel,body[data-market-mode="dark"] .taxi-stats span,body[data-market-mode="dark"] .driver-driver-card,body[data-market-mode="dark"] .driver-status-row,body[data-market-mode="dark"] .driver-gps-tools,body[data-market-mode="dark"] .taxi-admin-review{background:var(--surface)!important;color:var(--text)!important;border-color:var(--line)!important}
+body[data-market-mode="dark"] .quick-filter select,body[data-market-mode="dark"] .search-box,body[data-market-mode="dark"] form input,body[data-market-mode="dark"] form textarea,body[data-market-mode="dark"] .ride-form input,body[data-market-mode="dark"] .ride-form select,body[data-market-mode="dark"] .switch button,body[data-market-mode="dark"] .taxi-tabs,body[data-market-mode="dark"] .driver-document-resubmit,body[data-market-mode="dark"] .map-search{background:var(--surface2)!important;color:var(--text)!important;border-color:var(--line)!important}
+body[data-market-mode="dark"] .brand,body[data-market-mode="dark"] .taxi-brand,body[data-market-mode="dark"] .section-heading h2,body[data-market-mode="dark"] .panel-heading h2,body[data-market-mode="dark"] .course-title-row h3,body[data-market-mode="dark"] .map-heading b{color:var(--text)}
+body[data-market-mode="dark"] .course-category,body[data-market-mode="dark"] .note,body[data-market-mode="dark"] .driver-status-row,body[data-market-mode="dark"] .verification-note{background:var(--surface2);color:var(--muted);border-color:var(--line)}
+body[data-market-mode="dark"] .promo-slide,body[data-market-mode="dark"] .premium-banner{filter:saturate(.82)}
+body[data-market-mode="dark"] .taxi-tabs button{color:var(--muted)}
+body[data-market-mode="dark"] .taxi-tabs button.active{background:var(--surface);color:var(--text)}
+body[data-market-mode="dark"] .taxi-footer{color:var(--muted)}
+body[data-market-mode="dark"] .location-btn{background:var(--surface2);color:var(--text);border-color:var(--line)}
+body[data-market-mode="dark"] .map-search-overlay .map-category-row{color:#fff}
+body[data-market-mode="dark"] .leaflet-control,.leaflet-popup-content-wrapper{color:#222}
+body[data-market-mode="light"]{color-scheme:light}
+body[data-market-mode="light"] .course-card,body[data-market-mode="light"] .panel,body[data-market-mode="light"] .taxi-panel,body[data-market-mode="light"] .taxi-stats span{border-color:var(--shared-line)}
+/* Course catalogue and learning dashboards */
+body[data-market-mode="light"] .topbar,body[data-market-mode="light"] .bottom-nav{background:#ffffffed}
+body .account-btn,body .search-btn,body .primary,body .primary-btn{background:var(--shared-accent)!important;color:#fff!important;border-color:var(--shared-accent)!important}
+body .section-icon,body .earn-art,body .count-pill,body .course-category,body .profile-avatar{background:var(--shared-tint);color:var(--shared-accent)}
+body .section-more,body .earn-arrow,body .bottom-nav .active{color:var(--shared-accent)}
+body .course-card,body .panel,body .earn-card,body .taxi-panel,body .taxi-stats span{border-color:var(--shared-line)}
+body .play-btn{background:var(--shared-accent)}
+body .switch button.selected{background:var(--shared-tint);border-color:var(--shared-line);color:var(--shared-accent)}
+body .course-form input:focus,body form input:focus,body form textarea:focus{outline-color:var(--shared-accent);border-color:var(--shared-accent)}
+/* Taxi surfaces, tabs, forms and status chips */
+body .taxi-hero h1 span,body .eyebrow,body .map-heading>span{color:var(--shared-accent)}
+body .brand-mark,body .hero-mark{background:var(--shared-tint);color:var(--shared-accent);border-color:var(--shared-line)}
+body .taxi-tabs{background:var(--shared-tint);border-color:var(--shared-line)}
+body .taxi-tabs button.active{background:var(--surface);color:var(--shared-accent);box-shadow:0 2px 8px #0001}
+body .ride-form input:focus,body .ride-form select:focus{border-color:var(--shared-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--shared-accent) 18%,transparent)}
+body .location-btn{border-color:var(--shared-line);background:var(--shared-tint);color:var(--shared-accent)}
+body .step-pill,body .driver-live-label,body .driver-gps-chip{border-color:var(--shared-line);color:var(--shared-accent)}
+/* Shared controls */
+.ulugbek-theme-control{display:inline-flex;align-items:center;gap:4px;margin:0!important;padding:5px 8px;border:1px solid var(--shared-line);border-radius:10px;background:var(--surface,#fff);color:var(--text,#222);font-size:12px}
+.ulugbek-theme-control select{max-width:112px;border:0!important;background:transparent!important;color:inherit!important;font:inherit;padding:3px!important;outline:0}
+.ulugbek-mode-control{width:34px;height:34px;border:1px solid var(--shared-line);border-radius:10px;background:var(--surface,#fff);color:var(--text,#222);font-size:17px}
+@media(max-width:600px){.ulugbek-theme-control{padding:4px 5px}.ulugbek-theme-control select{max-width:86px;font-size:10px}.ulugbek-mode-control{width:32px;height:32px}.top-actions{gap:5px}.taxi-shortcuts{gap:7px}}
+
+/* Light palette surfaces and typography follow the selected marketplace theme. */
+body[data-market-mode="light"]{--bg:var(--shared-tint);--surface:#fff;--surface2:#fff;--text:var(--shared-ink);--ink:var(--shared-ink);--muted:var(--shared-muted);--line:var(--shared-line)}
+body[data-market-mode="light"] .taxi-top,body[data-market-mode="light"] .topbar,body[data-market-mode="light"] .bottom-nav{background:color-mix(in srgb,#fff 92%,var(--shared-tint))}
+
+
+/* FIX: taxi's upper navigation and floating driver header use the active palette. */
+body .taxi-top{background:var(--shared-tint)!important;border-bottom:2px solid color-mix(in srgb,var(--shared-accent) 35%,var(--shared-line))!important}
+body .brand-mark{background:var(--shared-accent)!important;color:#fff!important;box-shadow:0 3px 12px color-mix(in srgb,var(--shared-accent) 25%,transparent)!important}
+body .taxi-shortcuts a{color:var(--shared-accent)!important}
+body .driver-map-topbar{background:var(--shared-tint)!important;border:1px solid color-mix(in srgb,var(--shared-accent) 30%,var(--shared-line))!important}
+body .driver-brand-mark{background:var(--shared-accent)!important;color:#fff!important}
+body .driver-map-brand{color:var(--shared-ink)!important}
+body .driver-map-brand small{color:var(--shared-muted)!important}
+body .driver-gps-chip{background:color-mix(in srgb,var(--shared-accent) 12%,var(--shared-tint))!important;color:var(--shared-accent)!important;border-color:var(--shared-line)!important}
+body[data-market-mode="dark"] .taxi-top,body[data-market-mode="dark"] .driver-map-topbar{background:var(--surface)!important}

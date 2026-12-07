@@ -1,6 +1,25 @@
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
+ const sharedThemes=["royal","ocean","emerald","gold","rose","sunset","ruby","cyber","minimal","carbon"];
+ function applySharedTheme(){
+  const theme=sharedThemes.includes(localStorage.getItem("market-theme"))?localStorage.getItem("market-theme"):"royal";
+  const mode=localStorage.getItem("market-mode")==="dark"?"dark":"light";
+  document.body.dataset.marketTheme=theme;document.body.dataset.marketMode=mode;
+  const picker=document.getElementById("ulugbek-shared-theme"),toggle=document.getElementById("ulugbek-shared-mode");
+  if(picker)picker.value=theme;
+  if(toggle){toggle.textContent=mode==="dark"?"☀":"☾";toggle.setAttribute("aria-label",mode==="dark"?"Yorug‘ rejimga o‘tish":"Qorong‘i rejimga o‘tish")}
+  document.documentElement.style.colorScheme=mode;
+ }
+ function initSharedTheme(){
+  applySharedTheme();
+  const picker=document.getElementById("ulugbek-shared-theme"),toggle=document.getElementById("ulugbek-shared-mode");
+  if(picker)picker.addEventListener("change",()=>{if(sharedThemes.includes(picker.value))localStorage.setItem("market-theme",picker.value);applySharedTheme()});
+  if(toggle)toggle.addEventListener("click",()=>{localStorage.setItem("market-mode",document.body.dataset.marketMode==="dark"?"light":"dark");applySharedTheme()});
+  window.addEventListener("storage",event=>{if(event.key==="market-theme"||event.key==="market-mode")applySharedTheme()});
+ }
+
+ initSharedTheme();
 const API_BASE_VALUE = typeof window.ULUGBEK_API_BASE_URL === "string" && window.ULUGBEK_API_BASE_URL.trim() ? window.ULUGBEK_API_BASE_URL.trim() : (window.Capacitor?.isNativePlatform?.() ? "https://ulugbek-ai1.onrender.com" : window.location.origin);
 const API_BASE = API_BASE_VALUE.endsWith("/") ? API_BASE_VALUE.slice(0, -1) : API_BASE_VALUE;
 const API = API_BASE + "/api/taxi";
