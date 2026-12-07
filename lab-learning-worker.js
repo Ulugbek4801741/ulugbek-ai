@@ -487,10 +487,9 @@ async function cycle() {
     state.lastOpenWebError = state.lastError;
   } finally {
     inFlight = false;
+    state.running = false;
     if (state.enabled && !stopRequested) {
       timer = setTimeout(cycle, INTERVAL_MS);
-    } else {
-      state.running = false;
     }
   }
 }
