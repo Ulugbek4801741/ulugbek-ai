@@ -50,7 +50,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 18);
+    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 51);
     assert.ok(calls.some(url => new URL(url).pathname.startsWith("/wiki/")));
     assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
