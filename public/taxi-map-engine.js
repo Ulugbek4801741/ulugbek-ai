@@ -150,7 +150,9 @@
     }
     invalidateSize() { this.map.resize(); return this; }
     fitBounds(bounds, options = {}) {
-      this.map.fitBounds(bounds, { padding: options.padding || 24, duration: 700, maxZoom: 17 });
+      const raw = options.padding || 24;
+      const padding = Array.isArray(raw) ? { top: Number(raw[0]) || 24, right: Number(raw[1]) || 24, bottom: Number(raw[0]) || 24, left: Number(raw[1]) || 24 } : raw;
+      this.map.fitBounds(bounds, { padding, duration: 700, maxZoom: 17 });
       return this;
     }
     removeLayer(layer) { if (layer && layer.remove) layer.remove(); return this; }
@@ -166,8 +168,18 @@
     }
     addTo(adapter) { this.adapter = adapter; this.marker.addTo(adapter._map || adapter.map || adapter); return this; }
     setLatLng(position) {
+      const from = this.marker.getLngLat();
+      const to = { lng: Number(position[1]), lat: Number(position[0]) };
       this.position = position;
-      this.marker.setLngLat([Number(position[1]), Number(position[0])]);
+      const start = performance.now();
+      const duration = 420;
+      const step = now => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t * (2 - t);
+        this.marker.setLngLat([from.lng + (to.lng - from.lng) * eased, from.lat + (to.lat - from.lat) * eased]);
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
       return this;
     }
     bindPopup(content) {
