@@ -53,6 +53,7 @@ let lastError = null;
 let lastAdded = 0;
 let running = false;
 let lastCounts = { uz: 0, en: 0, ru: 0 };
+let lastSyncMetrics = { rawResults: 0, uniqueSentences: 0, acceptedNewEntries: 0, requestCount: 0, durationMs: 0, entriesPerMinute: 0 };
 let lastWikipediaSyncAt = null;
 let lastWikipediaFetched = 0;
 let lastWikipediaError = null;
