@@ -32,12 +32,14 @@
 
     const dock = document.createElement("div");
     dock.className = "ulugbek-3d-map-controls";
-    dock.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top) + 66px);right:10px;" +
-      "z-index:" + (Number.isFinite(z) ? z + 20 : 40) + ";display:flex;flex-direction:column;gap:7px;" +
-      "pointer-events:auto;font:700 12px system-ui,sans-serif;";
+    dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);" +
+      "z-index:" + (Number.isFinite(z) ? z + 20 : 40) + ";display:flex;flex-direction:column;align-items:flex-end;gap:8px;" +
+      "pointer-events:auto;font:700 12px system-ui,sans-serif;touch-action:none;";
     const buttonStyle = "min-width:150px;min-height:42px;padding:0 12px;border:1px solid #d8dee7;" +
       "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
       "font:800 12px system-ui,sans-serif;";
+    const menuPanel = document.createElement("div");
+    menuPanel.style.cssText = "display:none;flex-direction:column;gap:7px;align-items:stretch;max-height:65vh;overflow:auto;";
     const layerButton = document.createElement("button");
     layerButton.type = "button";
     layerButton.textContent = "🛰 Sun’iy yo‘ldosh";
@@ -53,7 +55,7 @@
     viewButton.textContent = "3D: YOQIQ";
     viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
     viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
-    dock.append(layerButton, roadButton, viewButton);
+    menuPanel.append(layerButton, roadButton, viewButton);
     {
       const gpsButton = document.createElement("button");
       gpsButton.type = "button";
@@ -82,8 +84,50 @@
           setTimeout(() => { gpsButton.textContent = "◎ Jonli GPS"; }, 2400);
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
       };
-      dock.append(gpsButton);
+      menuPanel.append(gpsButton);
     }
+    const menuButton = document.createElement("button");
+    menuButton.type = "button";
+    menuButton.textContent = "☰";
+    menuButton.setAttribute("aria-label", "Xarita funksiyalari menyusi. Ko‘chirish uchun 2 soniya ushlab turing.");
+    menuButton.title = "Menyuni ochish · ko‘chirish uchun 2 soniya ushlab turing";
+    menuButton.style.cssText = "width:48px;height:48px;border:2px solid #fff;border-radius:50%;background:#173b5e;color:#fff;" +
+      "box-shadow:0 3px 14px #10203055;font:900 23px system-ui;touch-action:none;cursor:grab;";
+    dock.append(menuPanel, menuButton);
+    let menuOpen = false, dragReady = false, dragging = false, pressTimer = null, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    const savedPosition = (() => { try { return JSON.parse(localStorage.getItem("ulugbek-map-menu-position") || "null"); } catch (_) { return null; } })();
+    if (savedPosition && Number.isFinite(savedPosition.left) && Number.isFinite(savedPosition.top)) {
+      dock.style.left = Math.max(4, Math.min(innerWidth - 58, savedPosition.left)) + "px";
+      dock.style.top = Math.max(60, Math.min(innerHeight - 58, savedPosition.top)) + "px";
+      dock.style.transform = "none";
+    }
+    menuButton.addEventListener("click", () => {
+      if (dragging) return;
+      menuOpen = !menuOpen;
+      menuPanel.style.display = menuOpen ? "flex" : "none";
+      menuButton.textContent = menuOpen ? "×" : "☰";
+    });
+    menuButton.addEventListener("pointerdown", event => {
+      dragReady = false; dragging = false; startX = event.clientX; startY = event.clientY;
+      const rect = dock.getBoundingClientRect(); startLeft = rect.left; startTop = rect.top;
+      pressTimer = setTimeout(() => { dragReady = true; menuButton.style.cursor = "grabbing"; }, 2000);
+    });
+    menuButton.addEventListener("pointermove", event => {
+      if (!dragReady) return;
+      if (!dragging) { dragging = true; menuButton.setPointerCapture?.(event.pointerId); dock.style.transform = "none"; }
+      dock.style.left = Math.max(4, Math.min(innerWidth - dock.offsetWidth - 4, startLeft + event.clientX - startX)) + "px";
+      dock.style.top = Math.max(60, Math.min(innerHeight - dock.offsetHeight - 4, startTop + event.clientY - startY)) + "px";
+    });
+    const endMenuPointer = () => {
+      clearTimeout(pressTimer);
+      if (dragging) {
+        try { localStorage.setItem("ulugbek-map-menu-position", JSON.stringify({left: dock.offsetLeft, top: dock.offsetTop})); } catch (_) {}
+        setTimeout(() => { dragging = false; }, 80);
+      }
+      dragReady = false; menuButton.style.cursor = "grab";
+    };
+    menuButton.addEventListener("pointerup", endMenuPointer);
+    menuButton.addEventListener("pointercancel", endMenuPointer);
     document.body.appendChild(dock);
 
     const attribution = document.createElement("div");
@@ -218,7 +262,7 @@
           try { map.setTerrain(null); } catch (_) {}
         }
         map.easeTo({ pitch: threeD ? 56 : 0, duration: 450 });
-        viewButton.textContent = threeD ? "3D: YOQIQ" : "3D: O‘CHIQ";
+        viewButton.textContent = threeD ? "3D ko‘rinish: YOQIQ" : "3D ko‘rinish: O‘CHIQ";
         viewButton.style.background = threeD ? "#173b5e" : "#fff";
         viewButton.style.color = threeD ? "#fff" : "#17212b";
       };
