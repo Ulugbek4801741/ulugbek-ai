@@ -472,14 +472,14 @@ app.post("/api/admin/pin/setup", requireAdmin, (req, res) => {
   res.append("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000");
   return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
 });
-app.post("/api/admin/pin/login", (req, res) => {
+app.post("/api/admin/pin/login", async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     if (!isSameOriginRequest(req)) {
       return res.status(403).json({ error: "PIN so‘rovi faqat shu saytdan yuborilishi mumkin." });
     }
     const identifier = getAdminDeviceIdentifier(req, res);
-    const result = adminAuth.loginWithPin({
+    const result = await adminAuth.loginWithPin({
       pin: req.body?.pin,
       rememberToken: readCookie(req, "ulugbek_admin_pin"),
       identifier
