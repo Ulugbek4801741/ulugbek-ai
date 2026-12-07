@@ -21,10 +21,12 @@ const next=()=>{
 if(finished)return;
 if(index>=chunks.length){finish();return}
 const utterance=new SpeechSynthesisUtterance(chunks[index++]);
-utterance.lang="uz-UZ";utterance.rate=0.94;utterance.pitch=1;utterance.volume=1;
+utterance.rate=0.94;utterance.pitch=1;utterance.volume=1;
 const voices=engine.getVoices();
 const uzbekVoice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith("uz"));
+const defaultVoice=voices.find(v=>v.default)||voices[0];
 if(uzbekVoice){utterance.voice=uzbekVoice;utterance.lang=uzbekVoice.lang}
+else if(defaultVoice){utterance.voice=defaultVoice;utterance.lang=defaultVoice.lang}
 utterance.onend=()=>{if(!finished)next()};
 utterance.onerror=event=>{if(event.error==="canceled"||event.error==="interrupted"){finish();return}finish();note("Ovozli o‘qish ishlamadi. Telefonning matnni ovozga aylantirish xizmatini tekshiring.")};
 try{engine.speak(utterance)}catch(_){finish();note("Telefon ovoz xizmatini ishga tushirib bo‘lmadi.")}
