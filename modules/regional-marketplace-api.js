@@ -817,5 +817,21 @@ router.post("/admin/requests/:id/status", adminOnly, async (req, res) => {
   } catch (_) { fail(res, 503, "Xaridor so‘rovi holati saqlanmadi."); }
 });
 
+
+router.authorizePrivateCall = async (contextId, token) => {
+  const req = { get: name => name.toLowerCase() === "authorization" ? "Bearer " + token : "" };
+  const conversation = await conversationAccess(contextId, req);
+  const order = conversation ? null : await orderAccess(contextId, req);
+  const access = conversation || order;
+  if (!access) return null;
+  const record = access.conversation || access.order;
+  if (record.status && ["cancelled", "rejected", "closed"].includes(record.status)) return null;
+  const buyerId = "buyer:" + record.buyerTokenHash;
+  const sellerId = "seller:" + record.sellerPhone;
+  return access.role === "buyer"
+    ? { userId: buyerId, role: "Xaridor", peerUserId: sellerId, peerRole: "Sotuvchi" }
+    : { userId: sellerId, role: "Sotuvchi", peerUserId: buyerId, peerRole: "Xaridor" };
+};
+
 module.exports = router;
 module.exports.databaseSslOptions = databaseSslOptions;
