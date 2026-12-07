@@ -123,3 +123,36 @@ test("does not accept unrelated sources just because they mention Bukhara", () =
   });
   assert.equal(score.relevant, false);
 });
+
+
+test("accepts relevant pages when the first query terms are not repeated together", () => {
+  const score = relevance.scoreSource(
+    "Iltimos menga Buxoro viloyati Kogon shahri tarixi haqida batafsil gapirib ber",
+    {
+      title: "Kogon city history",
+      snippet: "Kogon is a city in Bukhara Region. Its history is closely connected with the railway and regional development."
+    }
+  );
+  assert.equal(score.relevant, true);
+  assert.ok(score.matchedTerms.includes("kogon"));
+  assert.ok(score.matchedTerms.includes("tarix"));
+});
+
+test("does not reject a relevant source because extra request words dilute coverage", () => {
+  const score = relevance.scoreSource(
+    "Iltimos menga Hindiston aholisi soni haqida batafsil ma'lumot berib tushuntirib ber",
+    {
+      title: "India population 2026 estimate",
+      snippet: "India population in 2026 is estimated at 1,476,625,576 people."
+    }
+  );
+  assert.equal(score.relevant, true);
+});
+
+test("still rejects a source where the subject words only appear in unrelated sentences", () => {
+  const score = relevance.scoreSource("Hindiston tarixi", {
+    title: "General medical history",
+    snippet: "The history of medicine is long. Egypt, India and Central Asia all developed medical traditions."
+  });
+  assert.equal(score.relevant, false);
+});
