@@ -204,3 +204,37 @@
 /* Keep the modal backdrop translucent; theme tokens belong to its content card. */
 .marketplace-dialog[data-market-mode="light"]{background:#0008}
 .marketplace-dialog[data-market-mode="dark"]{background:#000a}
+
+
+/* Theme-aware marketplace header: remove the old fixed navy/white palette */
+.marketplace-shell .marketplace-head{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--mk-accent) 20%,var(--mk-surface)),var(--mk-surface))!important;
+  color:var(--mk-ink)!important;
+  border:0!important;
+  border-bottom:2px solid color-mix(in srgb,var(--mk-accent) 72%,transparent)!important;
+}
+.marketplace-shell .marketplace-brand{color:var(--mk-accent)!important}
+.marketplace-shell .marketplace-region,
+.marketplace-shell .marketplace-district{
+  background:var(--mk-bg)!important;
+  color:var(--mk-ink)!important;
+  border:1px solid color-mix(in srgb,var(--mk-accent) 42%,var(--mk-line))!important;
+}
+.marketplace-shell .marketplace-theme-open,
+.marketplace-shell .marketplace-mode-toggle,
+.marketplace-shell .marketplace-close{
+  background:color-mix(in srgb,var(--mk-accent) 13%,var(--mk-surface))!important;
+  color:var(--mk-accent)!important;
+  border:1px solid color-mix(in srgb,var(--mk-accent) 48%,var(--mk-line))!important;
+  border-radius:12px;
+}
+.marketplace-shell .marketplace-theme-open{width:38px;height:38px;flex:0 0 38px;font-size:18px}
+.marketplace-shell .marketplace-mode-toggle{font-size:18px}
+.marketplace-shell[data-market-mode="dark"] .marketplace-head{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--mk-accent) 24%,var(--mk-surface)),var(--mk-surface))!important;
+  color:var(--mk-ink)!important;
+}
+.marketplace-shell[data-market-mode="dark"] .marketplace-region,
+.marketplace-shell[data-market-mode="dark"] .marketplace-district{
+  background:var(--mk-bg)!important;color:var(--mk-ink)!important;
+}
