@@ -74,18 +74,16 @@ function scoreSource(question, source) {
   const score = Math.min(1, coverage * 0.7 + titleCoverage * 0.2 + (phrase ? 0.1 : 0));
   const minimumMatches = queryTerms.length >= 4 ? 2 : 1;
 
-  // Require two real subject terms in one sentence, but not necessarily the
-  // first two query terms. Request wording must not block a valid source.
-  const sentenceTexts = [title, body].flatMap(text => text.split(/[.!?\n]+/u));
-  const maxSentenceMatches = queryTerms.length >= 2
-    ? Math.max(0, ...sentenceTexts.map(sentence => {
+  // Keep the two leading meaningful subject terms together in one sentence.
+  // Request/filler words are removed above so they cannot become false anchors.
+  const subjectPair = queryTerms.length >= 2 ? queryTerms.slice(0, 2) : [];
+  const pairInSameSentence = !subjectPair.length || [title, body]
+    .some(text => text.split(/[.!?\n]+/u).some(sentence => {
       const sentenceTerms = new Set(terms(sentence));
-      return queryTerms.filter(term => sentenceTerms.has(term)).length;
-    }))
-    : matchedTerms.length;
-  const sentenceGate = queryTerms.length < 2 || maxSentenceMatches >= 2;
+      return subjectPair.every(term => sentenceTerms.has(term));
+    }));
   const relevant = matchedTerms.length >= minimumMatches &&
-    (coverage >= 0.25 || phrase) && sentenceGate;
+    (coverage >= 0.34 || phrase) && pairInSameSentence;
   return { relevant, score: Number(score.toFixed(3)), matchedTerms, queryTerms };
 }
 
