@@ -502,7 +502,7 @@ async function init(){
 const openTaxiMapButton=$("taxi-open-map"),closeTaxiMapButton=$("taxi-close-map"),taxiMapOverlay=document.querySelector(".map-search-overlay"),taxiMapNode=$("taxi-map");
 function openTaxiMap(){
  if(!taxiMapNode)return;
- taxiMapNode.hidden=false;if(taxiMapOverlay)taxiMapOverlay.hidden=true;document.body.classList.add("taxi-map-open");
+ taxiMapNode.hidden=false;if(taxiMapOverlay)taxiMapOverlay.hidden=false;document.body.classList.add("taxi-map-open");
  requestAnimationFrame(()=>{initializeTaxiMap();if(taxiMap)taxiMap.invalidateSize(true);});
 }
 function closeTaxiMap(){
@@ -523,6 +523,7 @@ if(mapSearch){
   catch(_){toast("Manzil qidirilmadi. Manzilni buyurtma oynasida kiriting.")}
  });
 }
+if(closeTaxiMapButton)closeTaxiMapButton.addEventListener("click",()=>{if(mapSearch){mapSearch.value="";mapSearch.focus();}});
 const quickLocation=$("map-my-location");if(quickLocation)quickLocation.addEventListener("click",()=>$("use-location").click());
 const mapMic=$("map-search-mic");
 if(mapMic&&("webkitSpeechRecognition" in window||"SpeechRecognition" in window)){mapMic.addEventListener("click",()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition,recognition=new Speech();recognition.lang="uz-UZ";recognition.onresult=e=>{mapSearch.value=e.results[0][0].transcript;mapSearch.dispatchEvent(new Event("change"))};recognition.onerror=()=>toast("Ovozli qidiruv ishlamadi.");recognition.start()})}else if(mapMic){mapMic.addEventListener("click",()=>toast("Ovozli qidiruv bu brauzerda mavjud emas."))}

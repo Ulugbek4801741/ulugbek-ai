@@ -45,16 +45,14 @@ footer{display:none}
 
 
 /* Compact destination pill inside the logistics map */
-.map-search-overlay{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:auto;width:174px}
-.map-search{height:36px;width:174px;box-sizing:border-box;gap:4px;padding:0 5px 0 10px;border-radius:20px;background:#fff;box-shadow:0 2px 10px #0002}
-.map-pin-logo,#logistics-map-mic{display:none!important}
-.map-search input{flex:1;width:116px;min-width:0;font-size:12px;font-weight:650;white-space:nowrap}
+.map-search-overlay{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;width:auto;max-width:440px}
+.map-search{height:48px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;border-radius:24px;background:#fff;box-shadow:0 3px 16px #0002;pointer-events:auto}
+.map-search input{flex:1;width:auto;min-width:0;font-size:14px;font-weight:650;white-space:nowrap}
 .map-search input::placeholder{color:#344054;opacity:1}
-.logistics-map-close{width:25px;height:25px;flex-basis:25px;padding:0;border-radius:50%;font-size:19px;line-height:25px;background:#f0f2f4}
-.map-category-row{display:none!important}
+.logistics-map-close{width:34px;height:34px;flex:0 0 34px;padding:0;border-radius:50%;font-size:22px;line-height:34px;background:#f0f2f4}
 
 
 /* User-requested map-only view: no search bar, close button, panels or launcher. */
 html,body{width:100%;height:100%;margin:0!important;overflow:hidden!important}
 #map{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:10!important}
-.shell,.map-search-overlay,.logistics-map-launch{display:none!important}
+.shell,.logistics-map-launch{display:none!important}
