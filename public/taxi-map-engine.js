@@ -3,6 +3,7 @@
   const ml = window.maplibregl;
   if (!ml || !ml.Map) return; // Leaflet remains the safe fallback.
   const STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
   const DEFAULT_MODE = "3d";
   let sequence = 0;
@@ -42,6 +43,7 @@
       });
       this.map.addControl(new ml.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
       this.map.on("load", () => {
+        this.addSatelliteLayer();
         this.addBuildings();
         this.applyMode(false);
         this.addModeControl();
@@ -53,6 +55,28 @@
           console.warn("Taxi 3D map resource:", event.error.message || event.error);
         }
       });
+    }
+    addSatelliteLayer() {
+      try {
+        if (this.map.getSource("taxi-satellite")) return;
+        this.map.addSource("taxi-satellite", {
+          type: "raster",
+          tiles: [SATELLITE],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: "Imagery © Esri, Maxar, Earthstar Geographics"
+        });
+        const layers = this.map.getStyle().layers || [];
+        const overlay = layers.find(layer => ["line", "symbol", "fill-extrusion"].includes(layer.type));
+        this.map.addLayer({
+          id: "taxi-satellite-imagery",
+          type: "raster",
+          source: "taxi-satellite",
+          paint: { "raster-opacity": 1, "raster-fade-duration": 150 }
+        }, overlay && overlay.id);
+      } catch (error) {
+        console.warn("Satellite imagery is unavailable; vector map remains active.", error);
+      }
     }
     addBuildings() {
       try {
