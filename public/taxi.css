@@ -486,3 +486,7 @@ body #taxi-map{display:block!important;position:fixed!important;inset:0!importan
 [data-ulugbek-movable="true"]{box-sizing:border-box!important;max-width:calc(100vw - 8px)!important;max-height:calc(100dvh - 8px)!important;z-index:22000!important}
 .ulugbek-control-grip{position:absolute!important;left:-5px!important;top:-7px!important;z-index:22002!important;width:24px!important;height:22px!important;min-width:24px!important;min-height:22px!important;padding:0!important;border:1px solid #b8c3cf!important;border-radius:8px!important;background:#fff!important;color:#263746!important;font:900 15px/18px system-ui!important;box-shadow:0 1px 5px #0003!important;touch-action:none!important;cursor:move!important}
 .ulugbek-control-resize{position:absolute!important;right:-4px!important;bottom:-4px!important;z-index:22003!important;width:18px!important;height:18px!important;border:2px solid #fff!important;border-radius:5px!important;background:#246b9b!important;box-shadow:0 1px 5px #0005!important;touch-action:none!important;cursor:nwse-resize!important}
+
+/* Touch-safe 2-second hold-to-drag controls (mobile Pointer Events). */
+[data-ulugbek-movable="true"]{touch-action:none!important;-webkit-user-select:none!important;user-select:none!important}
+[data-ulugbek-movable="true"].ulugbek-longpress-active{outline:3px solid #1b9bdf!important;outline-offset:3px!important;filter:drop-shadow(0 4px 12px #168bd966)!important;cursor:grabbing!important}
