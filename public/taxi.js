@@ -501,8 +501,8 @@ async function init(){
 
 const openTaxiMapButton=$("taxi-open-map"),closeTaxiMapButton=$("taxi-close-map"),taxiMapOverlay=document.querySelector(".map-search-overlay"),taxiMapNode=$("taxi-map");
 function openTaxiMap(){
- if(!taxiMapNode||!taxiMapOverlay)return;
- taxiMapNode.hidden=false;taxiMapOverlay.hidden=false;document.body.classList.add("taxi-map-open");
+ if(!taxiMapNode)return;
+ taxiMapNode.hidden=false;if(taxiMapOverlay)taxiMapOverlay.hidden=true;document.body.classList.add("taxi-map-open");
  requestAnimationFrame(()=>{initializeTaxiMap();if(taxiMap)taxiMap.invalidateSize(true);});
 }
 function closeTaxiMap(){
@@ -510,8 +510,8 @@ function closeTaxiMap(){
  if(taxiMapOverlay)taxiMapOverlay.hidden=true;
  document.body.classList.remove("taxi-map-open");
 }
-if(openTaxiMapButton)openTaxiMapButton.addEventListener("click",openTaxiMap);
-if(closeTaxiMapButton)closeTaxiMapButton.addEventListener("click",closeTaxiMap);
+
+
 openTaxiMap();
 const mapSearch=$("map-search-text");
 if(mapSearch){
