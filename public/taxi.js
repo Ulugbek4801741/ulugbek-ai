@@ -389,6 +389,7 @@ async function refreshDriverRides(){
   const assigned=data.rides.filter(r=>r.driver&&r.status!=="completed"&&r.status!=="cancelled");
   $("driver-rides").innerHTML=open.length?open.map(renderDriverRide).join(""):'<div class="empty-state">Hozircha yangi buyurtma yo‘q. Onlayn holatda kuting.</div>';
   $("assigned-ride").innerHTML=assigned.length?assigned.map(renderAssignedRide).join(""):'<div class="empty-state">Hozircha sizga biriktirilgan safar yo‘q.</div>';
+  for(const ride of assigned)refreshDriverChat(ride.id);
  }catch(err){$("driver-rides").innerHTML='<div class="empty-state">'+esc(err.message)+'</div>';}
 }
 function renderDriverRide(ride){
@@ -396,7 +397,7 @@ function renderDriverRide(ride){
 }
 function renderAssignedRide(ride){
  const next={accepted:["arrived","Yo‘lovchiga yetib keldim"],arrived:["in_progress","Safar boshlandi"],in_progress:["completed","Safar tugadi"]}[ride.status];
- return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(ride.status==="arrived"&&!ride.pinVerified?'<div class="taxi-pin-verify"><label>Yo‘lovchi PIN-kodi<input inputmode="numeric" maxlength="4" id="taxi-pin-'+esc(ride.id)+'" placeholder="4 xonali kod"></label><button type="button" data-pin-verify="'+esc(ride.id)+'">PIN tekshirish</button></div>':'')+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'" '+(next[0]==="in_progress"&&!ride.pinVerified?'disabled':'')+'>'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-route-start="'+esc(ride.id)+'">Navigatorni boshlash</button><button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div></article>';
+ return '<article class="ride-card"><div class="ride-card-head"><b>'+esc(ride.passengerName)+'</b><span class="status-pill">'+esc(statusText(ride.status))+'</span></div><p>● '+esc(ride.pickup)+'<br>◆ '+esc(ride.destination)+'</p><div class="ride-card-foot"><b class="ride-fare">'+money(ride.agreedFare||ride.offeredFare)+'</b>'+(ride.status==="arrived"&&!ride.pinVerified?'<div class="taxi-pin-verify"><label>Yo‘lovchi PIN-kodi<input inputmode="numeric" maxlength="4" id="taxi-pin-'+esc(ride.id)+'" placeholder="4 xonali kod"></label><button type="button" data-pin-verify="'+esc(ride.id)+'">PIN tekshirish</button></div>':'')+(next?'<button type="button" data-next="'+esc(ride.id)+'" data-status="'+next[0]+'" '+(next[0]==="in_progress"&&!ride.pinVerified?'disabled':'')+'>'+next[1]+'</button>':'')+'<button type="button" class="location-btn" data-route-start="'+esc(ride.id)+'">Navigatorni boshlash</button><button type="button" class="location-btn" data-gps-start="'+esc(ride.id)+'">Jonli GPS kuzatuvni yoqish</button></div><section class="taxi-private-chat driver-chat"><h4>🔒 Yo‘lovchi bilan chat</h4><div id="driver-chat-'+esc(ride.id)+'" class="taxi-chat-messages">Xabarlar yuklanmoqda...</div><form data-driver-chat="'+esc(ride.id)+'" class="taxi-chat-form"><input name="message" maxlength="1000" placeholder="Yo‘lovchiga yozing" required><button type="submit">Yuborish</button></form></section></article>';
 }
 
 $("driver-rides").addEventListener("click",async e=>{
@@ -414,6 +415,8 @@ $("stop-driver-gps").addEventListener("click",async()=>{
   toast("GPS ulashish to‘xtatildi.");
  }catch(err){toast(err.message);}
 });
+$("assigned-ride").addEventListener("submit",async e=>{const form=e.target.closest("[data-driver-chat]");if(!form)return;e.preventDefault();const input=form.elements.message,button=form.querySelector("button"),message=input.value.trim();if(!message)return;button.disabled=true;try{await api("/rides/"+encodeURIComponent(form.dataset.driverChat)+"/messages",{method:"POST",body:{message}});input.value="";await refreshDriverChat(form.dataset.driverChat);}catch(err){toast(err.message);}finally{button.disabled=false;}});
+async function refreshDriverChat(rideId){const host=$("driver-chat-"+rideId);if(!host)return;try{const d=await api("/rides/"+encodeURIComponent(rideId)+"/messages");host.innerHTML=d.messages.length?d.messages.map(m=>'<div class="taxi-chat-message '+(m.role==="driver"?"mine":"theirs")+'"><span>'+esc(m.role==="driver"?"Siz":"Yo‘lovchi")+'</span><p>'+esc(m.message)+'</p><small>'+new Date(m.createdAt).toLocaleTimeString("uz-UZ")+'</small></div>').join(""):'<p class="empty-state">Hali xabar yo‘q.</p>';host.scrollTop=host.scrollHeight;}catch(err){host.textContent=err.message;}}
 $("assigned-ride").addEventListener("click",async e=>{
  const routeButton=e.target.closest("[data-route-start]");
  if(routeButton){startTaxiNavigation(routeButton.dataset.routeStart);return;}
