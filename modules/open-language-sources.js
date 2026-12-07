@@ -6,15 +6,16 @@ const crypto = require("node:crypto");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
-const REFRESH_MS = 30 * 60 * 1000;
+const REFRESH_MS = 60 * 1000;
 const WIKIPEDIA_TITLES = { uz:["Oʻzbekiston","Buxoro","Sunʼiy intellekt"], en:["Uzbekistan","Bukhara","Artificial intelligence"], ru:["Узбекистан","Бухара","Искусственный интеллект"] };
 const wikiRobotsCache = new Map();
 const wikiCrawlDelayMs = new Map();
-const MAX_PER_LANGUAGE = 240;
+const MAX_PER_LANGUAGE = 600;
+const TATOEBA_REQUEST_GAP_MS = 500;
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab"], name: "O‘zbekcha", share: 60, maxSentences: 240 },
-  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn"], name: "English", share: 25, maxSentences: 100 },
-  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа", "семья", "школа", "время", "учиться"], name: "Русский", share: 15, maxSentences: 60 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab", "ta'lim", "do'st", "uy", "shahar", "suv", "non", "bola", "ona", "ota", "kun", "kecha", "ertaga", "yordam", "sevgi", "dunyo", "til", "so'z", "o'qish"], name: "O‘zbekcha", share: 60, maxSentences: 600 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn", "world"], name: "English", share: 25, maxSentences: 260 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа"], name: "Русский", share: 15, maxSentences: 160 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "Tatoeba text: CC BY 2.0 FR by default; CC0 1.0 where the sentence API reports it", mode: "api-sync", factualUse: false },
@@ -117,6 +118,7 @@ async function fetchTatoeba(language, options = {}) {
       if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
     }
     if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
+    if (query !== queries[queries.length - 1]) await wait(TATOEBA_REQUEST_GAP_MS);
   }
   return collected;
 }
@@ -380,8 +382,11 @@ function status() {
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
-    syncIntervalHours: 0.5,
-    syncIntervalMinutes: 30,
+    syncIntervalHours: 1 / 60,
+    syncIntervalMinutes: 1,
+    targetNewSentencesPerMinute: 1000,
+    maxRawResultsPerMinute: LANGUAGE_CONFIG.reduce((sum, item) => sum + item.queries.length * 20, 0),
+    requestGapMs: TATOEBA_REQUEST_GAP_MS,
     maxSentencesPerLanguage: LANGUAGE_CONFIG.map(({code,maxSentences})=>({language:code,limit:maxSentences})),
     queriesPerLanguage: LANGUAGE_CONFIG.map(item => ({ language: item.code, count: item.queries.length })),
     lastSyncAt,
@@ -389,7 +394,7 @@ function status() {
     lastCounts,
     running,
     lastError,
-    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
+    rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. The 1,000/minute figure is a collection target and raw-result ceiling, not a guarantee of 1,000 new unique sentences; actual accepted counts depend on API availability, deduplication, language coverage and license checks. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
     attributionRequired: true
   };
 }
