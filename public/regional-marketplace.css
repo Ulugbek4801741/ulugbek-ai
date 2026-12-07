@@ -200,3 +200,7 @@
 .marketplace-dialog .marketplace-theme-option{background:var(--mk-surface);color:var(--mk-ink)}
 .marketplace-shell[data-market-mode="dark"] .marketplace-form input,.marketplace-shell[data-market-mode="dark"] .marketplace-form select,.marketplace-shell[data-market-mode="dark"] .marketplace-form textarea,.marketplace-dialog[data-market-mode="dark"] .marketplace-form input,.marketplace-dialog[data-market-mode="dark"] .marketplace-form select,.marketplace-dialog[data-market-mode="dark"] .marketplace-form textarea{color-scheme:dark}
 @media(max-width:520px){.marketplace-theme-open,.marketplace-mode-toggle,.marketplace-close{width:34px;height:34px;flex-basis:34px}.marketplace-theme-picker{grid-template-columns:1fr 1fr}.marketplace-theme-option{padding:9px 7px;font-size:11px}}
+
+/* Keep the modal backdrop translucent; theme tokens belong to its content card. */
+.marketplace-dialog[data-market-mode="light"]{background:#0008}
+.marketplace-dialog[data-market-mode="dark"]{background:#000a}
