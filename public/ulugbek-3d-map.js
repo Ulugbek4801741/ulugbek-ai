@@ -39,7 +39,7 @@
       "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
       "font:800 12px system-ui,sans-serif;";
     const menuPanel = document.createElement("div");
-    menuPanel.style.cssText = "display:none;flex-direction:column;gap:7px;align-items:stretch;max-height:65vh;overflow:auto;";
+    menuPanel.style.cssText = "display:none;flex-direction:column;gap:8px;align-items:stretch;max-height:65vh;overflow:auto;" + "padding:9px;background:#10283eeF;border:1px solid #ffffff66;border-radius:16px;box-shadow:0 8px 26px #06142166;backdrop-filter:blur(12px);";
     const layerButton = document.createElement("button");
     layerButton.type = "button";
     layerButton.textContent = "🛰 Sun’iy yo‘ldosh";
@@ -55,7 +55,7 @@
     viewButton.textContent = "3D: YOQIQ";
     viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
     viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
-    menuPanel.append(layerButton, roadButton, viewButton);
+    menuPanel.append(layerButton, roadButton);
     {
       const gpsButton = document.createElement("button");
       gpsButton.type = "button";
@@ -86,12 +86,13 @@
       };
       menuPanel.append(gpsButton);
     }
+    menuPanel.append(viewButton);
     const menuButton = document.createElement("button");
     menuButton.type = "button";
-    menuButton.textContent = "☰";
+    menuButton.textContent = "🛰";
     menuButton.setAttribute("aria-label", "Xarita funksiyalari menyusi. Ko‘chirish uchun 2 soniya ushlab turing.");
     menuButton.title = "Menyuni ochish · ko‘chirish uchun 2 soniya ushlab turing";
-    menuButton.style.cssText = "width:48px;height:48px;border:2px solid #fff;border-radius:50%;background:#173b5e;color:#fff;" +
+    menuButton.style.cssText = "width:52px;height:52px;border:2px solid #fff;border-radius:50%;background:#173b5e;color:#fff;" +
       "box-shadow:0 3px 14px #10203055;font:900 23px system-ui;touch-action:none;cursor:grab;";
     dock.append(menuPanel, menuButton);
     let menuOpen = false, dragReady = false, dragging = false, pressTimer = null, startX = 0, startY = 0, startLeft = 0, startTop = 0;
@@ -105,7 +106,7 @@
       if (dragging) return;
       menuOpen = !menuOpen;
       menuPanel.style.display = menuOpen ? "flex" : "none";
-      menuButton.textContent = menuOpen ? "×" : "☰";
+      menuButton.textContent = menuOpen ? "×" : "🛰";
     });
     menuButton.addEventListener("pointerdown", event => {
       dragReady = false; dragging = false; startX = event.clientX; startY = event.clientY;
@@ -226,6 +227,8 @@
 
     map.on("load", () => {
       loaded = true;
+      layerButton.style.background = "#173b5e"; layerButton.style.color = "#fff";
+      viewButton.style.background = "#173b5e"; viewButton.style.color = "#fff";
       if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "0"; }
       leafletNode.style.setProperty("background", "transparent", "important");
       try {
@@ -320,7 +323,7 @@
     dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);z-index:9999;" +
       "display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:700 12px system-ui;touch-action:none;";
     const panel = document.createElement("div");
-    panel.style.cssText = "display:none;flex-direction:column;gap:7px;max-height:65vh;overflow:auto;";
+    panel.style.cssText = "display:none;flex-direction:column;gap:8px;max-height:65vh;overflow:auto;padding:9px;background:#10283eef;border:1px solid #ffffff66;border-radius:16px;box-shadow:0 8px 26px #06142166;backdrop-filter:blur(12px);";
     const style = "min-width:150px;min-height:42px;padding:0 12px;border:1px solid #d8dee7;border-radius:12px;" +
       "background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;font:800 12px system-ui;";
     const make = label => { const b=document.createElement("button"); b.type="button"; b.textContent=label; b.style.cssText=style; panel.appendChild(b); return b; };
@@ -329,14 +332,14 @@
     road.onclick=()=>{if(leafletMap.hasLayer(layers.satellite))leafletMap.removeLayer(layers.satellite);if(!leafletMap.hasLayer(layers.road))layers.road.addTo(leafletMap);};
     gps.onclick=()=>{if(!navigator.geolocation){gps.textContent="GPS mavjud emas";return;}gps.textContent="GPS aniqlanmoqda…";navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];leafletMap.setView(ll,17);if(leafletNode._ulugbekGpsMarker)leafletNode._ulugbekGpsMarker.setLatLng(ll);else leafletNode._ulugbekGpsMarker=window.L.circleMarker(ll,{radius:9,color:"#fff",weight:3,fillColor:"#1688e8",fillOpacity:1}).addTo(leafletMap);leafletNode._ulugbekGpsMarker.bindPopup("Sizning joylashuvingiz").openPopup();gps.textContent="◎ Jonli GPS";},e=>{gps.textContent=e.code===1?"GPS ruxsati kerak":"GPS topilmadi";setTimeout(()=>gps.textContent="◎ Jonli GPS",2400);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});};
     view.onclick=()=>{view.textContent="3D uchun WebGL xaritasi kerak";setTimeout(()=>view.textContent="3D ko‘rinish",2600);};
-    const trigger=document.createElement("button");trigger.type="button";trigger.textContent="☰";
+    const trigger=document.createElement("button");trigger.type="button";trigger.textContent="🛰";
     trigger.setAttribute("aria-label","Xarita menyusi. Ko‘chirish uchun 2 soniya ushlab turing.");
-    trigger.style.cssText="width:48px;height:48px;border:2px solid #fff;border-radius:50%;background:#173b5e;color:#fff;" +
+    trigger.style.cssText="width:52px;height:52px;border:2px solid #fff;border-radius:50%;background:#173b5e;color:#fff;" +
       "box-shadow:0 3px 14px #10203055;font:900 23px system-ui;touch-action:none;cursor:grab;";
     dock.append(panel,trigger);
     let open=false,ready=false,moving=false,timer=null,sx=0,sy=0,left=0,top=0;
     try{const p=JSON.parse(localStorage.getItem("ulugbek-map-menu-position")||"null");if(p&&Number.isFinite(p.left)&&Number.isFinite(p.top)){dock.style.left=Math.max(4,Math.min(innerWidth-58,p.left))+"px";dock.style.top=Math.max(60,Math.min(innerHeight-58,p.top))+"px";dock.style.transform="none";}}catch(_){}
-    trigger.onclick=()=>{if(moving)return;open=!open;panel.style.display=open?"flex":"none";trigger.textContent=open?"×":"☰";};
+    trigger.onclick=()=>{if(moving)return;open=!open;panel.style.display=open?"flex":"none";trigger.textContent=open?"×":"🛰";};
     trigger.onpointerdown=e=>{moving=false;ready=false;sx=e.clientX;sy=e.clientY;const r=dock.getBoundingClientRect();left=r.left;top=r.top;timer=setTimeout(()=>{ready=true;trigger.style.cursor="grabbing";},2000);};
     trigger.onpointermove=e=>{if(!ready)return;if(!moving){moving=true;trigger.setPointerCapture?.(e.pointerId);dock.style.transform="none";}dock.style.left=Math.max(4,Math.min(innerWidth-dock.offsetWidth-4,left+e.clientX-sx))+"px";dock.style.top=Math.max(60,Math.min(innerHeight-dock.offsetHeight-4,top+e.clientY-sy))+"px";};
     const finish=()=>{clearTimeout(timer);if(moving){try{localStorage.setItem("ulugbek-map-menu-position",JSON.stringify({left:dock.offsetLeft,top:dock.offsetTop}));}catch(_){}setTimeout(()=>{moving=false;},80);}ready=false;trigger.style.cursor="grab";};
