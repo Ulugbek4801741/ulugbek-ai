@@ -58,7 +58,7 @@
     document.body.appendChild(attribution);
 
     const center = leafletMap.getCenter();
-    let loaded = false, satelliteMode = true, threeD = true;
+    let loaded = false, satelliteMode = true, threeD = true, satelliteErrors = 0;
     const map = new window.maplibregl.Map({
       container: bg,
       center: [center.lng, center.lat],
@@ -193,7 +193,17 @@
     syncVisibility();
 
     map.on("error", event => {
-      console.warn("ULUGBEK 3D map resource error:", event && event.error ? event.error.message : event);
+      if (event && event.sourceId === "satellite" && ++satelliteErrors >= 3 && loaded) {
+        satelliteMode = false;
+        try {
+          map.setLayoutProperty("satellite-base", "visibility", "none");
+          map.setLayoutProperty("road-raster-base", "visibility", "visible");
+          layerButton.textContent = "Sun’iy yo‘ldosh";
+        } catch (_) {}
+        console.warn("Satellite tiles unavailable; switched to road map.");
+      } else {
+        console.warn("ULUGBEK 3D map resource error:", event && event.error ? event.error.message : event);
+      }
     });
     map.once("idle", () => {
       if (!loaded) return;
