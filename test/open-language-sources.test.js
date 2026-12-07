@@ -57,7 +57,7 @@ test("sync imports bounded open sentences for all three languages as review-pend
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
-    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:120},{language:"en",limit:50},{language:"ru",limit:30}]);
+    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:600},{language:"en",limit:260},{language:"ru",limit:160}]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -103,16 +103,19 @@ test("Wikipedia article HTML is imported only when its footer declares CC BY-SA"
 });
 
 test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",async()=>{
+ const queryIds = new Map();
  const fetchImpl=async url=>{
   const q=new URL(url).searchParams.get("q")||"x";
-  const base=Array.from(q).reduce((sum,ch)=>sum+ch.charCodeAt(0),0)*100;
+  const queryIndex = queryIds.has(q) ? queryIds.get(q) : queryIds.size;
+  queryIds.set(q, queryIndex);
+  const base = queryIndex * 100;
   const rows=Array.from({length:20},(_,i)=>({id:String(base+i),text:"This is a sufficiently long corpus sentence for the quota test "+q+" "+i+"."}));
   return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
  };
  const [uz,en,ru]=await Promise.all(["uz","en","ru"].map(language=>sources.fetchTatoeba(language,{fetchImpl})));
- assert.equal(uz.length,120);
- assert.equal(en.length,50);
- assert.equal(ru.length,30);
+ assert.equal(uz.length,600);
+ assert.equal(en.length,260);
+ assert.equal(ru.length,160);
 });
 
 test("Wikimedia robots policy honors allow rules and crawl-delay",()=>{
