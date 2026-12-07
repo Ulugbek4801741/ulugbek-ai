@@ -1,8 +1,8 @@
-/* ULUGBEK AI: touch-friendly movable/resizable map controls. Preferences are local to this device. */
+/* ULUGBEK AI: hold any map control for 2 seconds, then drag it. */
 (() => {
   "use strict";
   const pageKey = location.pathname.includes("logistics") ? "logistics" : "taxi";
-  const storageKey = "ulugbek-map-control-layout-v1:" + pageKey;
+  const storageKey = "ulugbek-map-control-layout-v2:" + pageKey;
   const selectors = ["#taxi-map-my-location", ".ulugbek-3d-map-controls", "#taxi-map .leaflet-control-zoom", "#map .leaflet-control-zoom", "#taxi-map .maplibregl-ctrl-top-right", "#map .maplibregl-ctrl-top-right"];
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch (_) {}
@@ -12,8 +12,9 @@
     const rect = node.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
     seen.add(node);
-    const key = node.id || node.className.toString().split(" ").filter(Boolean)[0] || ("control-" + index);
+    const key = node.id || (typeof node.className === "string" ? node.className.split(" ").filter(Boolean)[0] : "") || ("control-" + index);
     node.dataset.ulugbekMovable = "true";
+    node.title = (node.title ? node.title + " · " : "") + "Joyini o‘zgartirish uchun 2 soniya bosib turing, keyin suring";
     node.style.position = "fixed";
     node.style.left = "auto"; node.style.right = "auto";
     node.style.top = "auto"; node.style.bottom = "auto";
@@ -23,12 +24,11 @@
     node.style.left = x + "px"; node.style.top = y + "px";
     if (preset.w) node.style.width = Math.max(44, Math.min(innerWidth - 8, preset.w)) + "px";
     if (preset.h) node.style.height = Math.max(36, Math.min(innerHeight - 8, preset.h)) + "px";
-    const grip = document.createElement("button");
-    grip.type = "button"; grip.className = "ulugbek-control-grip";
-    grip.textContent = "⠿"; grip.setAttribute("aria-label", "Tugmani ekranda surish uchun ushlang");
     const resize = document.createElement("span");
-    resize.className = "ulugbek-control-resize"; resize.setAttribute("aria-label", "Tugma o‘lchamini o‘zgartirish");
-    node.append(grip, resize);
+    resize.className = "ulugbek-control-resize";
+    resize.setAttribute("aria-label", "Tugma o‘lchamini o‘zgartirish");
+    resize.setAttribute("role", "img");
+    node.append(resize);
     function save() {
       const r = node.getBoundingClientRect();
       saved[key] = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
@@ -37,32 +37,54 @@
     function clamp(left, top, width, height) {
       return { x: Math.max(0, Math.min(innerWidth - width, left)), y: Math.max(0, Math.min(innerHeight - height, top)) };
     }
-    function pointerStart(ev, mode) {
-      ev.preventDefault(); ev.stopPropagation();
-      const r = node.getBoundingClientRect(), sx = ev.clientX, sy = ev.clientY;
-      const start = { x:r.left, y:r.top, w:r.width, h:r.height };
-      grip.setPointerCapture?.(ev.pointerId);
-      const move = e => {
-        const dx=e.clientX-sx, dy=e.clientY-sy;
-        if (mode === "drag") {
-          const p=clamp(start.x+dx,start.y+dy,start.w,start.h);
-          node.style.left=p.x+"px"; node.style.top=p.y+"px";
-        } else {
-          node.style.width=Math.max(52,Math.min(innerWidth-start.x-4,start.w+dx))+"px";
-          node.style.height=Math.max(38,Math.min(innerHeight-start.y-4,start.h+dy))+"px";
-        }
-      };
-      const end = () => { window.removeEventListener("pointermove",move); window.removeEventListener("pointerup",end); window.removeEventListener("pointercancel",end); save(); };
-      window.addEventListener("pointermove",move,{passive:false});
-      window.addEventListener("pointerup",end,{once:true});
-      window.addEventListener("pointercancel",end,{once:true});
+    let holdTimer = null, active = null, startPoint = null, longPressed = false, suppressClick = false;
+    function clearHold() { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; }
+    node.addEventListener("pointerdown", ev => {
+      if (ev.target === resize || resize.contains(ev.target) || ev.button !== 0) return;
+      clearHold();
+      startPoint = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+      longPressed = false;
+      holdTimer = setTimeout(() => {
+        if (!startPoint) return;
+        longPressed = true;
+        active = { x: node.getBoundingClientRect().left, y: node.getBoundingClientRect().top, w: node.getBoundingClientRect().width, h: node.getBoundingClientRect().height, sx: startPoint.x, sy: startPoint.y, id: startPoint.id };
+        node.classList.add("ulugbek-longpress-active");
+        try { node.setPointerCapture(startPoint.id); } catch (_) {}
+      }, 2000);
+    });
+    node.addEventListener("pointermove", ev => {
+      if (!startPoint || ev.pointerId !== startPoint.id) return;
+      if (!longPressed && Math.hypot(ev.clientX-startPoint.x, ev.clientY-startPoint.y) > 9) { clearHold(); startPoint = null; return; }
+      if (!active || ev.pointerId !== active.id) return;
+      ev.preventDefault();
+      const p = clamp(active.x + ev.clientX-active.sx, active.y + ev.clientY-active.sy, active.w, active.h);
+      node.style.left = p.x + "px"; node.style.top = p.y + "px";
+      suppressClick = true;
+    }, {passive:false});
+    function endMove(ev) {
+      if (!startPoint || (ev && ev.pointerId !== startPoint.id)) return;
+      clearHold();
+      if (active) {
+        node.classList.remove("ulugbek-longpress-active");
+        save();
+        active = null;
+        if (suppressClick) setTimeout(() => { suppressClick = false; }, 0);
+      }
+      startPoint = null;
     }
-    grip.addEventListener("pointerdown",ev=>pointerStart(ev,"drag"));
-    resize.addEventListener("pointerdown",ev=>pointerStart(ev,"resize"));
+    node.addEventListener("pointerup", endMove);
+    node.addEventListener("pointercancel", endMove);
+    node.addEventListener("lostpointercapture", endMove);
+    node.addEventListener("click", ev => { if (suppressClick) { ev.preventDefault(); ev.stopImmediatePropagation(); suppressClick = false; } }, true);
+    resize.addEventListener("pointerdown", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const r=node.getBoundingClientRect(), sx=ev.clientX, sy=ev.clientY;
+      const move=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;node.style.width=Math.max(52,Math.min(innerWidth-r.left-4,r.width+dx))+"px";node.style.height=Math.max(38,Math.min(innerHeight-r.top-4,r.height+dy))+"px";};
+      const end=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);save();};
+      window.addEventListener("pointermove",move,{passive:false});window.addEventListener("pointerup",end,{once:true});window.addEventListener("pointercancel",end,{once:true});
+    });
   }
-  function scan() {
-    selectors.forEach((selector,i)=>document.querySelectorAll(selector).forEach(node=>install(node,i)));
-  }
+  function scan() { selectors.forEach((selector,i)=>document.querySelectorAll(selector).forEach(node=>install(node,i))); }
   scan();
   const observer = new MutationObserver(scan);
   observer.observe(document.documentElement,{childList:true,subtree:true});
