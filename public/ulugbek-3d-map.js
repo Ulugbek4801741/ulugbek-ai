@@ -226,8 +226,8 @@
     visibilityObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "style", "hidden"] });
     syncVisibility();
 
-    map.on("error", event => {
-      if (event && event.sourceId === "satellite" && ++satelliteErrors >= 3 && loaded) {
+    function restoreLeafletTiles(reason) {\n      bg.style.display = "none";\n      if (tilePane) { tilePane.style.display = originalTileDisplay; tilePane.style.opacity = "1"; }\n      leafletNode.style.setProperty("background", "#e7edf0", "important");\n      leafletNode.dataset.mapState = "2d-fallback";\n      console.warn("ULUGBEK 3D map switched to Leaflet tiles:", reason);\n    }\n    const fallbackTimer = setTimeout(() => { if (!loaded) restoreLeafletTiles("3D xarita 12 soniyada yuklanmadi"); }, 12000);\n    map.on("load", () => clearTimeout(fallbackTimer));\n    map.on("error", event => {
+      if (event && event.sourceId === "satellite" && ++satelliteErrors >= 2) {
         satelliteMode = false;
         try {
           map.setLayoutProperty("satellite-base", "visibility", "none");
