@@ -4,9 +4,12 @@ const assert = require("node:assert/strict");
 const sources = require("./open-language-sources");
 
 test("licensed multilingual collection has a faster bounded schedule", () => {
-  assert.equal(sources.status().syncIntervalMinutes, 30);
-  assert.deepEqual(sources.LANGUAGE_CONFIG.map(item => item.maxSentences), [240, 100, 60]);
-  assert.deepEqual(sources.LANGUAGE_CONFIG.map(item => item.queries.length), [12, 12, 12]);
+  assert.equal(sources.status().syncIntervalMinutes, 1);
+  assert.equal(sources.status().targetNewSentencesPerMinute, 1000);
+  assert.equal(sources.status().maxRawResultsPerMinute, 1020);
+  assert.equal(sources.status().requestGapMs, 500);
+  assert.deepEqual(sources.LANGUAGE_CONFIG.map(item => item.maxSentences), [600, 260, 160]);
+  assert.deepEqual(sources.LANGUAGE_CONFIG.map(item => item.queries.length), [30, 13, 8]);
 });
 
 test("Tatoeba records retain attribution and language-only scope", () => {
