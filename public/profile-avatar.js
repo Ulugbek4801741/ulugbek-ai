@@ -32,5 +32,8 @@
  const style=document.createElement("style");style.textContent='.ulugbek-avatar-map-icon{background:transparent!important;border:0!important}.ulugbek-avatar-map-pin{display:flex;width:44px;height:44px;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50% 50% 50% 8px;transform:rotate(-45deg);overflow:hidden;background:#146bd1;box-shadow:0 3px 14px #0008}.ulugbek-avatar-map-pin img,.ulugbek-avatar-map-pin b{width:100%;height:100%;object-fit:cover;border-radius:50%;transform:rotate(45deg)}.ulugbek-avatar-map-pin b{display:grid;place-items:center;color:#fff;font:900 19px system-ui}';
  document.head.append(style);
  window.ULUGBEKAvatar={get,set,icon,place};
- document.addEventListener("ulugbek:avatar-updated",()=>document.querySelectorAll("[data-profile-avatar-preview]").forEach(img=>{img.src=get();img.hidden=!get()}));
+ const syncPreviews=()=>document.querySelectorAll("[data-profile-avatar-preview]").forEach(img=>{img.src=get();img.hidden=!get()});
+ syncPreviews();
+ if(window.MutationObserver)new MutationObserver(syncPreviews).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener("ulugbek:avatar-updated",syncPreviews);
 })();
