@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T16:29:57.889Z",
+  "generatedAt": "2026-12-07T16:34:37.525Z",
   "mode": "read-only-public-source-review",
   "automaticCodeImport": false,
   "automaticDependencyInstall": false,
@@ -10,7 +10,7 @@
     {
       "repository": "nodejs/node",
       "reason": "Node.js runtime used by the backend",
-      "fetchedAt": "2026-12-07T16:29:56.854Z",
+      "fetchedAt": "2026-12-07T16:34:36.606Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "Node.js JavaScript runtime ✨🐢🚀✨",
@@ -28,7 +28,7 @@
     {
       "repository": "expressjs/express",
       "reason": "HTTP server framework used by the backend",
-      "fetchedAt": "2026-12-07T16:29:56.891Z",
+      "fetchedAt": "2026-12-07T16:34:36.636Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Fast, unopinionated, minimalist web framework for node.",
@@ -49,28 +49,28 @@
     {
       "repository": "ionic-team/capacitor",
       "reason": "Android application bridge",
-      "fetchedAt": "2026-12-07T16:29:56.892Z",
+      "fetchedAt": "2026-12-07T16:34:36.637Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Build cross-platform Native Progressive Web Apps for iOS, Android, and the Web ⚡️",
       "htmlUrl": "https://github.com/ionic-team/capacitor",
       "defaultBranch": "main",
       "stars": 17237,
-      "pushedAt": "2026-12-07T16:28:50Z",
+      "pushedAt": "2026-12-07T16:30:39Z",
       "license": "MIT",
       "licenseDecision": "permissive-license-review-still-required",
       "latestRelease": {
-        "tag": "9.1.0",
-        "publishedAt": "2026-12-04T21:58:58Z",
-        "url": "https://github.com/ionic-team/capacitor/releases/tag/9.1.0",
-        "notes": "# [9.1.0](https://github.com/ionic-team/capacitor/compare/9.0.0...9.1.0) (2026-12-04) ### Bug Fixes * **android:** read CapacitorHttp enabled state from injected native config ([#8745](https://github.com/ionic-team/capacitor/issues/8745)) ([629327a](https://github.com/ionic-team/capacitor/commit/629327a283ece5f1363604a9802444c9ced19ec5)) * **ci:** apply nexus publish plugin from the android root project ([#8758](https://github.com/ionic-team/capacitor/issues/8758)) ([7310cb0](https://github.com/ionic-team/capacitor/commit/7310cb08a098cb4692488067c15a47d1cc107b8c)) * **ci:** run android publish gradle build from the android project dir ([#8757](https://github.com/ionic-team/capacitor/issues/8757)) ([c00e0e9](https://github.com/ionic-team/capacitor/commit/c00e0e927dcdca1ca029eda74928c8211b33fb63)) * **cli:** resolve Capacitor path from symlink folder for SPM plugins with symlink option ([#8773](https://github.com/ionic-team/capacitor/issues/8773)) ([248e888](https://github.com/ionic-team/capacitor/commit/248e888115f92ff63db3790f2e8f80ea37234b09)) ### Features * add disabled option to CapacitorHttp, CapacitorCookies and SystemBars ([#8615](https://github.com/ionic-team/capacitor/issues/8615)) ([49187a8](https://github.com/ionic-team/capacitor/commit/49187a8248c3ebdf25251f89fa52122252240fec))"
+        "tag": "9.1.1",
+        "publishedAt": "2026-12-07T16:30:40Z",
+        "url": "https://github.com/ionic-team/capacitor/releases/tag/9.1.1",
+        "notes": "## [9.1.1](https://github.com/ionic-team/capacitor/compare/9.1.0...9.1.1) (2026-12-07) ### Bug Fixes * **cli:** give the Capacitor SPM dependency a capacitor-ios identity ([#8781](https://github.com/ionic-team/capacitor/issues/8781)) ([e203f09](https://github.com/ionic-team/capacitor/commit/e203f093908388b5fbf04f2de19566f5fa70cfec))"
       },
       "readmeExcerpt": "<br /> <div align=\"center\"> <img src=\"https://user-images.githubusercontent.com/236501/105104854-e5e42e80-5a67-11eb-8cb8-46fccb079062.png\" width=\"560\" /> </div> <div align=\"center\"> ⚡️ Cross-platform apps with JavaScript and the Web ⚡️ </div> <br /> <p align=\"center\"> <a href=\"https://github.com/ionic-team/capacitor/actions?query=workflow%3ACI\"><img src=\"https://img.shields.io/github/actions/workflow/status/ionic-team/capacitor/ci.yml?style=flat-square\" /></a> <a href=\"https://www.npmjs.com/package/@capacitor/core\"><img src=\"https://img.shields.io/npm/dw/@capacitor/core?style=flat-square\" /></a> <a href=\"https://www.npmjs.com/package/@capacitor/core\"><img src=\"https://img.shields.io/npm/v/@capacitor/core?style=flat-square\" /></a> <a href=\"https://www.npmjs.com/package/@capacitor/core\"><img src=\"https://img.shields.io/npm/l/@capacitor/core?style=flat-square\" /></a> </p> <p align=\"center\"> <a href=\"https://capacitorjs.com/docs\"><img src=\"https://img.shields.io/static/v1?label=docs&message=capacitorjs.com&color=blue&style=flat-square\" /></a> <a href=\"https://twitter.com/capacitorjs\"><img src=\"https://img.shields.io/twitter/follow/capacitorjs\" /></a> </p> --- Capacitor lets you run web apps natively on iOS, Android, Web, and more with a single codebase and cross-platform APIs. Capacitor provides a cross-platform API and code execution layer that makes it easy to call Native SDKs from web code and to write custom native plugins"
     },
     {
       "repository": "OWASP/NodeGoat",
       "reason": "Node.js application security learning reference",
-      "fetchedAt": "2026-12-07T16:29:56.893Z",
+      "fetchedAt": "2026-12-07T16:34:36.638Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The OWASP NodeGoat project provides an environment to learn how OWASP Top 10 security risks apply to web applications developed using Node.js and how to effectively address them.",
@@ -91,7 +91,7 @@
     {
       "repository": "langchain-ai/langchainjs",
       "reason": "Agent orchestration and retrieval patterns to evaluate",
-      "fetchedAt": "2026-12-07T16:29:56.894Z",
+      "fetchedAt": "2026-12-07T16:34:36.639Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The agent engineering platform",
@@ -112,7 +112,7 @@
     {
       "repository": "modelcontextprotocol/typescript-sdk",
       "reason": "Tool integration and capability protocol reference",
-      "fetchedAt": "2026-12-07T16:29:56.896Z",
+      "fetchedAt": "2026-12-07T16:34:36.640Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "The official TypeScript SDK for Model Context Protocol servers and clients",
@@ -130,7 +130,7 @@
     {
       "repository": "actions/runner",
       "reason": "CI runner and automation infrastructure reference",
-      "fetchedAt": "2026-12-07T16:29:56.897Z",
+      "fetchedAt": "2026-12-07T16:34:36.641Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The Runner for GitHub Actions :rocket:",
