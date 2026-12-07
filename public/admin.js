@@ -27,6 +27,19 @@ async function loadOverview() {
     metric("Ishlayotgan vazifalar", data.runningTasks ?? 0),
     metric("Xotira (RSS)", Math.round(data.memory.rssBytes / 1024 / 1024) + " MB")
   );
+  const aiStatus = $("ai-connection-status");
+  if (aiStatus) {
+    const configured = data.aiConfigured === true;
+    aiStatus.replaceChildren(
+      metric("Ulanish holati", configured ? "Sozlangan" : "Ulanmagan"),
+      metric("Provayder", data.modelProvider || data.model?.provider || "Aniqlanmagan"),
+      metric("Model", data.modelName || data.model?.model || "Tanlanmagan"),
+      metric("API kaliti", configured ? "Server sozlamasida mavjud" : "Sozlanmagan yoki noto‘g‘ri")
+    );
+    $("ai-connection-message").textContent = configured
+      ? "Server AI provayder sozlanganini tasdiqladi. Bu belgi API so‘rovi muvaffaqiyatli bajarilganini o‘zi tasdiqlamaydi."
+      : "AI API hali sozlanmagan. Render Environment’da OPENAI_API_KEY ni xavfsiz kiriting va serverni qayta ishga tushiring.";
+  }
   $("details").textContent = JSON.stringify(data, null, 2);
 }
 async function loadLanguageCorpusReview() {
@@ -525,6 +538,7 @@ $("permissions-refresh").addEventListener("click", () => loadAgentPermissions().
 $("permissions-save").addEventListener("click", saveAgentPermissions);
 $("logout").addEventListener("click", async () => { try { await request("/api/admin/logout", { method: "POST", body: "{}" }); } finally { showDashboard(false); } });
 $("refresh").addEventListener("click", async () => { try { await loadOverview(); $("status").textContent = "Yangilandi"; } catch (error) { $("details").textContent = error.message; } });
+$("ai-connection-refresh")?.addEventListener("click", async () => { const button=$("ai-connection-refresh"); button.disabled=true; try { await loadOverview(); $("ai-connection-message").textContent="AI ulanish holati serverdan yangilandi."; } catch(error) { $("ai-connection-message").textContent=error.message; } finally { button.disabled=false; } });
 $("refresh-tasks").addEventListener("click", async () => { try { await loadTasks(); $("task-message").textContent = ""; } catch (error) { $("task-message").textContent = error.message; } });
 $("task-form").addEventListener("submit", async (event) => {
   event.preventDefault();
