@@ -243,17 +243,13 @@ marketplaceRouter.setAssistant(async ({ message, senderRole, order, recentMessag
 app.use("/api/marketplace", marketplaceRouter);
 const taxiPlatformRouter = require("./modules/taxi-platform-api");
 app.use("/api/taxi", taxiPlatformRouter);
-const privateCallIceServers = (() => {
-  try {
-    const configured = process.env.WEBRTC_ICE_SERVERS ? JSON.parse(process.env.WEBRTC_ICE_SERVERS) : [];
-    return [{ urls: "stun:stun.l.google.com:19302" }, ...(Array.isArray(configured) ? configured : [])];
-  } catch (_) {
-    console.error("WEBRTC_ICE_SERVERS JSON noto‘g‘ri; STUN fallback ishlatiladi.");
-    return [{ urls: "stun:stun.l.google.com:19302" }];
-  }
-})();
+const privateCallIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+const privateCallTurnUrls = String(process.env.WEBRTC_TURN_URLS || "").split(",").map(value => value.trim()).filter(Boolean);
+const privateCallTurnSecret = String(process.env.WEBRTC_TURN_SHARED_SECRET || "");
 const privateCallsRouter = require("./modules/private-in-app-calls").createPrivateCalls({
   iceServers: privateCallIceServers,
+  turnUrls: privateCallTurnUrls,
+  turnSharedSecret: privateCallTurnSecret,
   authorize: async ({ service, contextId, token }) => {
     if (service === "taxi") return taxiPlatformRouter.authorizePrivateCall(contextId, token);
     if (service === "marketplace") return marketplaceRouter.authorizePrivateCall(contextId, token);
