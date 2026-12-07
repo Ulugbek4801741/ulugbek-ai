@@ -68,3 +68,24 @@ test("decodes decimal and hexadecimal HTML apostrophes in search snippets", () =
   assert.equal(item.title, "O'lmasbek");
   assert.equal(item.snippet, "Bu bo'lgan va O'lmasbek haqida & boshqa ma'lumot.");
 });
+
+
+test("search queries DuckDuckGo and Bing concurrently and merges provenance", async () => {
+  const started = [];
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    started.push(url.hostname);
+    await Promise.resolve();
+    if (url.hostname === "html.duckduckgo.com") {
+      return { ok: true, status: 200, text: async () => '<a class="result__a" href="https://example.org/ddg">DDG result</a><a class="result__snippet">Public DDG result</a>' };
+    }
+    if (url.hostname === "www.bing.com") {
+      return { ok: true, status: 200, text: async () => '<rss><channel><item><title>Bing result</title><link>https://example.net/bing</link><description>Public Bing result</description></item></channel></rss>' };
+    }
+    throw new Error("Unexpected provider");
+  };
+  const results = await research.search("parallel-provider-test-unique", { fetchImpl });
+  assert.deepEqual(new Set(started), new Set(["html.duckduckgo.com", "www.bing.com"]));
+  assert.equal(results.length, 2);
+  assert.deepEqual(new Set(results.map(item => item.provider)), new Set(["duckduckgo-html", "bing-rss"]));
+});
