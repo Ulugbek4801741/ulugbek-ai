@@ -132,9 +132,11 @@ async function fetchTatoeba(language, options = {}) {
       const raw = await response.text();
       if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
       const payload = JSON.parse(raw);
-      return Array.isArray(payload.data) ? payload.data :
+      const rows = Array.isArray(payload.data) ? payload.data :
         Array.isArray(payload.results) ? payload.results :
         Array.isArray(payload.sentences) ? payload.sentences : [];
+      if (options.metrics) { options.metrics.rawResults += rows.length; options.metrics.requestCount += 1; }
+      return rows;
     } finally {
       releaseTatoebaSlot();
     }
@@ -368,6 +370,8 @@ async function sync(options = {}) {
   if (running) return status();
   if (!options.force && lastSyncAt && Date.now() - Date.parse(lastSyncAt) < REFRESH_MS) return status();
   running = true;
+  const startedAt = Date.now();
+  const metrics = { rawResults: 0, requestCount: 0 };
   lastWikipediaError = null;
   try {
     const fetchImpl = options.fetchImpl || globalThis.fetch;
@@ -379,7 +383,7 @@ async function sync(options = {}) {
     for (const config of LANGUAGE_CONFIG) {
       let count = 0;
       try {
-        const rows = await fetchTatoeba(config.code, { fetchImpl });
+        const rows = await fetchTatoeba(config.code, { fetchImpl, metrics });
         for (const row of rows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Tatoeba: " + String(error.message || error).slice(0, 100)); }
       try {
@@ -394,12 +398,23 @@ async function sync(options = {}) {
     if (additions.length) await writeKnowledge([...current, ...additions], options.knowledgeFile || KNOWLEDGE_FILE);
     lastAdded = additions.length;
     lastSyncAt = new Date().toISOString();
+    const durationMs = Math.max(1, Date.now() - startedAt);
+    const uniqueSentences = LANGUAGE_CONFIG.reduce((sum, config) => sum + (lastCounts[config.code] || 0), 0);
+    lastSyncMetrics = {
+      rawResults: metrics.rawResults,
+      uniqueSentences,
+      acceptedNewEntries: additions.length,
+      requestCount: metrics.requestCount,
+      durationMs,
+      entriesPerMinute: Number((additions.length * 60000 / durationMs).toFixed(1))
+    };
     lastError = errors.length ? errors.join("; ") : null;
     return status();
   } finally {
     running = false;
   }
 }
+
 function status() {
   return {
     ready: true,
@@ -424,6 +439,7 @@ function status() {
     lastSyncAt,
     lastAdded,
     lastCounts,
+    lastSyncMetrics,
     running,
     lastError,
     rightsPolicy: "Tatoeba text uses its default CC BY 2.0 FR license, preserving each contributor; CC0 is retained where the API reports it. The 1,000/minute figure is a collection target and raw-result ceiling, not a guarantee of 1,000 new unique sentences; actual accepted counts depend on API availability, deduplication, language coverage and license checks. Wikipedia article HTML is fetched only on robots-allowed /wiki/ paths and accepted only when its visible footer links to CC BY-SA 3.0/4.0. Both remain pending-review and are used only for language-pattern statistics; never auto-approved as factual knowledge.",
