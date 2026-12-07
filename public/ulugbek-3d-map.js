@@ -31,9 +31,9 @@
     const originalTileDisplay = tilePane ? tilePane.style.display : "";
 
     const dock = document.createElement("div");
-    dock.className = "ulugbek-3d-map-controls";
+    dock.className = "ulugbek-3d-map-controls ulugbek-map-menu-dock";
     dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);" +
-      "z-index:" + (Number.isFinite(z) ? z + 20 : 40) + ";display:flex;flex-direction:column;align-items:flex-end;gap:8px;" +
+      "z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;" +
       "pointer-events:auto;font:700 12px system-ui,sans-serif;touch-action:none;";
     const buttonStyle = "min-width:150px;min-height:42px;padding:0 12px;border:1px solid #d8dee7;" +
       "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
@@ -99,6 +99,7 @@
     const savedPosition = (() => { try { return JSON.parse(localStorage.getItem("ulugbek-map-menu-position") || "null"); } catch (_) { return null; } })();
     if (savedPosition && Number.isFinite(savedPosition.left) && Number.isFinite(savedPosition.top)) {
       dock.style.left = Math.max(4, Math.min(innerWidth - 58, savedPosition.left)) + "px";
+      dock.style.right = "auto";
       dock.style.top = Math.max(60, Math.min(innerHeight - 58, savedPosition.top)) + "px";
       dock.style.transform = "none";
     }
@@ -320,7 +321,8 @@
     if (!leafletMap || !leafletNode || !window.L || leafletNode._ulugbekFallbackMenu) return;
     leafletNode._ulugbekFallbackMenu = true;
     const dock = document.createElement("div");
-    dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);z-index:9999;" +
+    dock.className = "ulugbek-map-menu-dock";
+    dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);z-index:2147483647;pointer-events:auto;" +
       "display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:700 12px system-ui;touch-action:none;";
     const panel = document.createElement("div");
     panel.style.cssText = "display:none;flex-direction:column;gap:8px;max-height:65vh;overflow:auto;padding:9px;background:#10283eef;border:1px solid #ffffff66;border-radius:16px;box-shadow:0 8px 26px #06142166;backdrop-filter:blur(12px);";
@@ -338,7 +340,7 @@
       "box-shadow:0 3px 14px #10203055;font:900 23px system-ui;touch-action:none;cursor:grab;";
     dock.append(panel,trigger);
     let open=false,ready=false,moving=false,timer=null,sx=0,sy=0,left=0,top=0;
-    try{const p=JSON.parse(localStorage.getItem("ulugbek-map-menu-position")||"null");if(p&&Number.isFinite(p.left)&&Number.isFinite(p.top)){dock.style.left=Math.max(4,Math.min(innerWidth-58,p.left))+"px";dock.style.top=Math.max(60,Math.min(innerHeight-58,p.top))+"px";dock.style.transform="none";}}catch(_){}
+    try{const p=JSON.parse(localStorage.getItem("ulugbek-map-menu-position")||"null");if(p&&Number.isFinite(p.left)&&Number.isFinite(p.top)){dock.style.left=Math.max(4,Math.min(innerWidth-58,p.left))+"px";dock.style.right="auto";dock.style.top=Math.max(60,Math.min(innerHeight-58,p.top))+"px";dock.style.transform="none";}}catch(_){}
     trigger.onclick=()=>{if(moving)return;open=!open;panel.style.display=open?"flex":"none";trigger.textContent=open?"×":"🛰";};
     trigger.onpointerdown=e=>{moving=false;ready=false;sx=e.clientX;sy=e.clientY;const r=dock.getBoundingClientRect();left=r.left;top=r.top;timer=setTimeout(()=>{ready=true;trigger.style.cursor="grabbing";},2000);};
     trigger.onpointermove=e=>{if(!ready)return;if(!moving){moving=true;trigger.setPointerCapture?.(e.pointerId);dock.style.transform="none";}dock.style.left=Math.max(4,Math.min(innerWidth-dock.offsetWidth-4,left+e.clientX-sx))+"px";dock.style.top=Math.max(60,Math.min(innerHeight-dock.offsetHeight-4,top+e.clientY-sy))+"px";};
