@@ -11,7 +11,31 @@ const WIKIPEDIA_TITLES = { uz:["Oʻzbekiston","Buxoro","Sunʼiy intellekt"], en:
 const wikiRobotsCache = new Map();
 const wikiCrawlDelayMs = new Map();
 const MAX_PER_LANGUAGE = 600;
-const TATOEBA_REQUEST_GAP_MS = 500;
+const TATOEBA_REQUEST_GAP_MS = 100;
+const TATOEBA_MAX_CONCURRENT_REQUESTS = 8;
+let tatoebaActiveRequests = 0;
+let tatoebaRequestQueue = [];
+let tatoebaStartQueue = Promise.resolve();
+let tatoebaLastRequestStartedAt = 0;
+async function acquireTatoebaSlot() {
+  if (tatoebaActiveRequests >= TATOEBA_MAX_CONCURRENT_REQUESTS) await new Promise(resolve => tatoebaRequestQueue.push(resolve));
+  tatoebaActiveRequests++;
+}
+function releaseTatoebaSlot() {
+  tatoebaActiveRequests = Math.max(0, tatoebaActiveRequests - 1);
+  const next = tatoebaRequestQueue.shift();
+  if (next) next();
+}
+async function paceTatoebaRequest() {
+  const previous = tatoebaStartQueue;
+  let unlock;
+  tatoebaStartQueue = new Promise(resolve => { unlock = resolve; });
+  await previous;
+  const delay = Math.max(0, tatoebaLastRequestStartedAt + TATOEBA_REQUEST_GAP_MS - Date.now());
+  if (delay) await wait(delay);
+  tatoebaLastRequestStartedAt = Date.now();
+  unlock();
+}
 const LANGUAGE_CONFIG = [
   { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab", "ta'lim", "do'st", "uy", "shahar", "suv", "non", "bola", "ona", "ota", "kun", "kecha", "ertaga", "yordam", "sevgi", "dunyo", "til", "so'z", "o'qish"], name: "O‘zbekcha", share: 60, maxSentences: 600 },
   { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn", "world"], name: "English", share: 25, maxSentences: 260 },
@@ -88,37 +112,42 @@ async function fetchTatoeba(language, options = {}) {
   if (!config) throw new Error("Unsupported language");
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const queries = Array.isArray(config.queries) && config.queries.length ? config.queries : [config.query].filter(Boolean);
+  const queryResults = await Promise.all(queries.map(async query => {
+    await acquireTatoebaSlot();
+    try {
+      const url = new URL("https://api.tatoeba.org/v1/sentences");
+      url.searchParams.set("lang", config.api);
+      url.searchParams.set("q", query);
+      url.searchParams.set("sort", "relevance");
+      url.searchParams.set("limit", "20");
+      url.searchParams.set("showtrans", "all");
+      await paceTatoebaRequest();
+      const response = await fetchImpl(url.href, {
+        headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
+        redirect: "error",
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
+      const raw = await response.text();
+      if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
+      const payload = JSON.parse(raw);
+      return Array.isArray(payload.data) ? payload.data :
+        Array.isArray(payload.results) ? payload.results :
+        Array.isArray(payload.sentences) ? payload.sentences : [];
+    } finally {
+      releaseTatoebaSlot();
+    }
+  }));
   const collected = [];
   const seen = new Set();
-  for (const query of queries) {
-    const url = new URL("https://api.tatoeba.org/v1/sentences");
-    url.searchParams.set("lang", config.api);
-    url.searchParams.set("q", query);
-    // Tatoeba API v1 requires an explicit sort for sentence searches.
-    url.searchParams.set("sort", "relevance");
-    url.searchParams.set("limit", "20");
-    url.searchParams.set("showtrans", "all");
-    const response = await fetchImpl(url.href, {
-      headers: { Accept: "application/json", "User-Agent": "ULUGBEK-AI-Language-Corpus/1.0 (open dataset learning)" },
-      redirect: "error",
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw new Error("Tatoeba HTTP " + response.status);
-    const raw = await response.text();
-    if (Buffer.byteLength(raw, "utf8") > 1_000_000) throw new Error("Tatoeba response too large");
-    const payload = JSON.parse(raw);
-    const rows = Array.isArray(payload.data) ? payload.data :
-      Array.isArray(payload.results) ? payload.results :
-      Array.isArray(payload.sentences) ? payload.sentences : [];
+  for (const rows of queryResults) {
     for (const item of rows) {
       const row = safeSentence(item, language);
       if (!row || seen.has(row.id)) continue;
       seen.add(row.id);
       collected.push(row);
-      if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
+      if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) return collected;
     }
-    if (collected.length >= (config.maxSentences || MAX_PER_LANGUAGE)) break;
-    if (query !== queries[queries.length - 1]) await wait(TATOEBA_REQUEST_GAP_MS);
   }
   return collected;
 }
@@ -387,6 +416,8 @@ function status() {
     targetNewSentencesPerMinute: 1000,
     maxRawResultsPerMinute: LANGUAGE_CONFIG.reduce((sum, item) => sum + item.queries.length * 20, 0),
     requestGapMs: TATOEBA_REQUEST_GAP_MS,
+    maxConcurrentRequests: TATOEBA_MAX_CONCURRENT_REQUESTS,
+    parallelCollection: true,
     maxSentencesPerLanguage: LANGUAGE_CONFIG.map(({code,maxSentences})=>({language:code,limit:maxSentences})),
     queriesPerLanguage: LANGUAGE_CONFIG.map(item => ({ language: item.code, count: item.queries.length })),
     lastSyncAt,
