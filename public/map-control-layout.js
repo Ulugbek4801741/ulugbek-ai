@@ -47,6 +47,7 @@
       holdTimer = setTimeout(() => {
         if (!startPoint) return;
         longPressed = true;
+        suppressClick = true;
         active = { x: node.getBoundingClientRect().left, y: node.getBoundingClientRect().top, w: node.getBoundingClientRect().width, h: node.getBoundingClientRect().height, sx: startPoint.x, sy: startPoint.y, id: startPoint.id };
         node.classList.add("ulugbek-longpress-active");
         try { node.setPointerCapture(startPoint.id); } catch (_) {}
