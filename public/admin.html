@@ -16,11 +16,19 @@
 <button id="login-submit" type="submit">10 bosqichli xavfsiz kirish</button>
 </form>
 <p id="login-error" class="error" aria-live="polite"></p>
+<p class="hint">Admin sahifasi ochiq manzil orqali ko‘rinadi, ammo tizim ma’lumotlari va boshqaruv amallari faqat administratorning himoyalangan sessiyasida ochiladi.</p>
 <p class="hint">Kirish muvaffaqiyatli bo‘lsa, administrator sessiyasi 1 soat davom etadi. Server HTTPS orqali ishlashi kerak.</p>
 </section>
 <section id="dashboard" hidden>
 <div class="welcome"><div><p class="eyebrow">TIZIM NAZORATI</p><h1>Holat va diagnostika</h1><p class="muted">Faqat server tasdiqlagan ma’lumotlar. Bu panel server sozlamalarini o‘zi o‘zgartirmaydi.</p></div><button id="logout" class="secondary">Chiqish</button></div>
 <div id="cards" class="grid"></div>
+<section class="panel" id="ai-connection-panel">
+<div class="panel-heading"><div><p class="eyebrow">SUN’IY INTELLEKT API</p><h2>AI ulanish holati</h2></div><button id="ai-connection-refresh" class="secondary" type="button">Holatni yangilash</button></div>
+<p class="muted">Bu bo‘lim serverdagi AI provayder sozlamasini ko‘rsatadi. Maxfiy API kaliti hech qachon brauzerga chiqarilmaydi.</p>
+<div id="ai-connection-status" class="grid"><article class="metric"><span>Ulanish holati</span><strong>Tekshirilmoqda…</strong></article></div>
+<div class="notice"><strong>OpenAI API kalitini xavfsiz ulash</strong><p>Render Environment sozlamalarida <code>OPENAI_API_KEY</code> nomli maxfiy o‘zgaruvchini kiriting. Kalitni GitHub kodiga, chatga yoki frontendga yozmang. Saqlangandan keyin server qayta ishga tushadi; keyin ushbu panelda holatni yangilang.</p><p><a href="https://dashboard.render.com/web/srv-dbicaf8u01pc73995su0/env" target="_blank" rel="noopener noreferrer">Render Environment sozlamalarini ochish</a></p></div>
+<p id="ai-connection-message" class="error" aria-live="polite"></p>
+</section>
 <section class="panel" id="admin-code-panel">
 <h2>Maxfiy administrator kodini almashtirish</h2>
 <p class="muted">Har bir kod kamida 16 belgidan iborat bo‘lishi kerak. Serverda scrypt xeshlari saqlanadi.</p>
