@@ -1,0 +1,186 @@
+/* ULUGBEK AI shared 3D satellite map layer.
+ * MapLibre renders satellite imagery, OSM-derived 3D buildings and terrain.
+ * Leaflet remains as a transparent interaction overlay for existing markers,
+ * routes, GPS and address selection. If WebGL is unavailable, Leaflet tiles stay visible.
+ */
+(() => {
+  "use strict";
+  const instances = new WeakMap();
+  const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+  const OSM = "https://{a-c}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
+
+  function attach(leafletMap, leafletNode) {
+    if (!leafletMap || !leafletNode || !window.maplibregl ||
+        !window.maplibregl.supported({ failIfMajorPerformanceCaveat: false })) {
+      return null;
+    }
+    if (instances.has(leafletNode)) return instances.get(leafletNode);
+
+    const bg = document.createElement("div");
+    bg.className = "ulugbek-3d-map-bg";
+    bg.setAttribute("aria-hidden", "true");
+    const z = Number.parseInt(getComputedStyle(leafletNode).zIndex, 10);
+    bg.style.cssText = "position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;" +
+      "pointer-events:none;z-index:" + (Number.isFinite(z) ? Math.max(0, z - 1) : 9) + ";" +
+      "background:#dce5e8;touch-action:none;";
+    leafletNode.parentNode.insertBefore(bg, leafletNode);
+    leafletNode.style.background = "transparent";
+    const tilePane = leafletNode.querySelector(".leaflet-tile-pane");
+    const originalTileDisplay = tilePane ? tilePane.style.display : "";
+
+    const dock = document.createElement("div");
+    dock.className = "ulugbek-3d-map-controls";
+    dock.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top) + 66px);right:10px;" +
+      "z-index:" + (Number.isFinite(z) ? z + 20 : 40) + ";display:flex;flex-direction:column;gap:7px;" +
+      "pointer-events:auto;font:700 12px system-ui,sans-serif;";
+    const buttonStyle = "min-width:76px;min-height:38px;padding:0 12px;border:1px solid #d8dee7;" +
+      "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
+      "font:800 12px system-ui,sans-serif;";
+    const layerButton = document.createElement("button");
+    layerButton.type = "button";
+    layerButton.textContent = "Yo‘l xaritasi";
+    layerButton.setAttribute("aria-label", "Yo‘l va sun’iy yo‘ldosh xaritasini almashtirish");
+    layerButton.style.cssText = buttonStyle;
+    const viewButton = document.createElement("button");
+    viewButton.type = "button";
+    viewButton.textContent = "3D: YOQIQ";
+    viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
+    viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
+    dock.append(layerButton, viewButton);
+    document.body.appendChild(dock);
+
+    const attribution = document.createElement("div");
+    attribution.textContent = "Tasvir: Esri · Bino va xarita ma’lumoti: OpenStreetMap / OpenFreeMap";
+    attribution.style.cssText = "position:fixed;left:7px;bottom:5px;z-index:" +
+      (Number.isFinite(z) ? z + 20 : 40) + ";padding:3px 6px;border-radius:5px;" +
+      "background:#ffffffd9;color:#25313d;font:9px system-ui,sans-serif;pointer-events:none;";
+    document.body.appendChild(attribution);
+
+    const center = leafletMap.getCenter();
+    let loaded = false, satelliteMode = true, threeD = true;
+    const map = new window.maplibregl.Map({
+      container: bg,
+      center: [center.lng, center.lat],
+      zoom: leafletMap.getZoom(),
+      pitch: 56,
+      bearing: 0,
+      maxPitch: 68,
+      minZoom: 2,
+      maxZoom: 19,
+      attributionControl: false,
+      antialias: false,
+      fadeDuration: 0,
+      refreshExpiredTiles: false,
+      maxTileCacheSize: 48,
+      renderWorldCopies: false,
+      style: {
+        version: 8,
+        glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+        sources: {
+          satellite: {
+            type: "raster", tiles: [SATELLITE], tileSize: 256, maxzoom: 19,
+            attribution: "Imagery © Esri, Maxar, Earthstar Geographics"
+          },
+          roadRaster: {
+            type: "raster", tiles: [OSM], tileSize: 256, maxzoom: 19,
+            attribution: "© OpenStreetMap contributors"
+          },
+          openfreemap: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+          terrainDem: { type: "raster-dem", url: TERRAIN, tileSize: 256 }
+        },
+        layers: [
+          { id: "satellite-base", type: "raster", source: "satellite", layout: { visibility: "visible" } },
+          { id: "road-raster-base", type: "raster", source: "roadRaster", layout: { visibility: "none" } },
+          {
+            id: "water-shapes", type: "fill", source: "openfreemap", "source-layer": "water",
+            paint: { "fill-color": "#5c91ad", "fill-opacity": 0.42 }
+          },
+          {
+            id: "road-casing", type: "line", source: "openfreemap", "source-layer": "transportation",
+            paint: { "line-color": "#fff1c9", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 16, 3.5], "line-opacity": 0.88 }
+          },
+          {
+            id: "road-lines", type: "line", source: "openfreemap", "source-layer": "transportation",
+            paint: { "line-color": "#b75b32", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.25, 16, 1.8], "line-opacity": 0.95 }
+          },
+          {
+            id: "buildings-3d", type: "fill-extrusion", source: "openfreemap", "source-layer": "building",
+            minzoom: 14, filter: ["!=", ["get", "hide_3d"], true],
+            paint: {
+              "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#d9d6cf", 30, "#c7c4bc", 120, "#aaa79f"],
+              "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, ["coalesce", ["get", "render_height"], 8]],
+              "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, ["coalesce", ["get", "render_min_height"], 0]],
+              "fill-extrusion-opacity": 0.94
+            }
+          },
+          {
+            id: "place-labels", type: "symbol", source: "openfreemap", "source-layer": "place",
+            layout: {
+              "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+              "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 14, 14],
+              "text-max-width": 8
+            },
+            paint: { "text-color": "#fff", "text-halo-color": "#18222d", "text-halo-width": 1.5 }
+          }
+        ]
+      }
+    });
+
+    function syncFromLeaflet() {
+      if (!loaded) return;
+      const p = leafletMap.getCenter();
+      map.jumpTo({ center: [p.lng, p.lat], zoom: leafletMap.getZoom(), pitch: threeD ? 56 : 0, bearing: 0 });
+    }
+    leafletMap.on("move zoom", syncFromLeaflet);
+
+    map.on("load", () => {
+      loaded = true;
+      if (tilePane) tilePane.style.display = "none";
+      leafletNode.style.background = "transparent";
+      try {
+        map.setTerrain({ source: "terrainDem", exaggeration: 1.12 });
+        map.addLayer({
+          id: "terrain-shade", type: "hillshade", source: "terrainDem",
+          paint: { "hillshade-exaggeration": 0.24, "hillshade-shadow-color": "#24313b" }
+        }, "road-casing");
+      } catch (error) {
+        console.warn("ULUGBEK 3D terrain unavailable; 3D buildings remain enabled.", error);
+      }
+      syncFromLeaflet();
+      map.resize();
+      layerButton.onclick = () => {
+        satelliteMode = !satelliteMode;
+        map.setLayoutProperty("satellite-base", "visibility", satelliteMode ? "visible" : "none");
+        map.setLayoutProperty("road-raster-base", "visibility", satelliteMode ? "none" : "visible");
+        layerButton.textContent = satelliteMode ? "Yo‘l xaritasi" : "Sun’iy yo‘ldosh";
+      };
+      viewButton.onclick = () => {
+        threeD = !threeD;
+        map.setLayoutProperty("buildings-3d", "visibility", threeD ? "visible" : "none");
+        if (threeD) {
+          try { map.setTerrain({ source: "terrainDem", exaggeration: 1.12 }); } catch (_) {}
+        } else {
+          try { map.setTerrain(null); } catch (_) {}
+        }
+        map.easeTo({ pitch: threeD ? 56 : 0, duration: 450 });
+        viewButton.textContent = threeD ? "3D: YOQIQ" : "3D: O‘CHIQ";
+        viewButton.style.background = threeD ? "#173b5e" : "#fff";
+        viewButton.style.color = threeD ? "#fff" : "#17212b";
+      };
+      window.addEventListener("resize", () => map.resize(), { passive: true });
+      requestAnimationFrame(() => map.resize());
+    });
+    map.on("error", event => {
+      console.warn("ULUGBEK 3D map resource error:", event && event.error ? event.error.message : event);
+    });
+    map.once("idle", () => {
+      if (!loaded) return;
+      syncFromLeaflet();
+    });
+    instances.set(leafletNode, map);
+    return map;
+  }
+
+  window.Ulugbek3DMap = { attach };
+})();
