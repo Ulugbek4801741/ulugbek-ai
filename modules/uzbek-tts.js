@@ -2,6 +2,7 @@
 
 const MAX_TEXT_LENGTH = 2500;
 let enginePromise = null;
+let engineReady = false;
 let queue = Promise.resolve();
 
 function getEngine() {
@@ -14,9 +15,11 @@ function getEngine() {
         model: process.env.ULUGBEK_TTS_MODEL === "nano" ? "nano" : "edge",
         threads: 1
       });
+      engineReady = true;
       return { engine, wav };
     }).catch(error => {
       enginePromise = null;
+      engineReady = false;
       throw error;
     });
   }
@@ -52,7 +55,8 @@ async function generate(text, options = {}) {
 function status() {
   return {
     provider: "gapiring-uzbek-edge-v2",
-    ready: Boolean(enginePromise),
+    ready: engineReady,
+    loading: Boolean(enginePromise) && !engineReady,
     format: "audio/wav",
     sampleRate: 24000,
     license: "CC-BY-4.0",
