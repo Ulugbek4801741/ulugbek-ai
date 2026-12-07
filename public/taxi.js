@@ -61,14 +61,15 @@ async function startTaxiNavigation(rideId){try{const d=await api("/driver/rides"
 function addResilientMapLayers(map,node){
  const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
  const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"});
- let roadErrors=0,satelliteErrors=0,carto=null;
+ let roadErrors=0,carto=null;
  road.on("tileload",()=>{node.dataset.tileState="road-ready";});
  road.on("tileerror",()=>{if(++roadErrors>=3&&!carto){carto=L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:20,attribution:"© OpenStreetMap © CARTO"});if(map.hasLayer(road))map.removeLayer(road);carto.addTo(map);node.dataset.tileState="fallback-carto";}});
  satellite.on("tileload",()=>{node.dataset.tileState="satellite-ready";});
- satellite.on("tileerror",()=>{if(++satelliteErrors>=3){if(map.hasLayer(satellite))map.removeLayer(satellite);road.addTo(map);node.dataset.tileState="satellite-fallback-road";}});
  road.addTo(map);
- L.control.layers({"Yo‘l xaritasi":road,"Sun’iy yo‘ldosh":satellite},null,{collapsed:true}).addTo(map);
- return {road,satellite};
+ const earth=window.Ulugbek3DMap&&window.Ulugbek3DMap.attach(map,node);
+ if(!earth)L.control.layers({"Yo‘l xaritasi":road,"Sun’iy yo‘ldosh":satellite},null,{collapsed:true}).addTo(map);
+ else node.dataset.mapState="3d-loading";
+ return {road,satellite,earth};
 }
 function initializeTaxiMap(){
  const node=$("taxi-map");
