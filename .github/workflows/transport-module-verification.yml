@@ -1,0 +1,26 @@
+name: Transport module verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feat/transport-navigation-and-logistics-lifecycle-2026-12-07"]
+
+jobs:
+  syntax-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Check changed transport JavaScript syntax
+        run: |
+          node --check modules/logistics-platform-api.js
+          node --check public/taxi.js
+          node --check public/logistics.js
+          node --check public/transport-track-recorder.js
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run project tests
+        run: npm test
