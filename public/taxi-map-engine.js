@@ -1,7 +1,11 @@
 "use strict";
 (() => {
   const ml = window.maplibregl;
-  if (!ml || !ml.Map) return; // Leaflet remains the safe fallback.
+  const leafletFallback = window.L;
+  if (!ml || !ml.Map || (typeof ml.supported === "function" && !ml.supported({ failIfMajorPerformanceCaveat: false }))) {
+    window.ULUGBEK_TAXI_MAP_ENGINE = "leaflet-fallback";
+    return;
+  }
   const STYLE = "https://tiles.openfreemap.org/styles/liberty";
   const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
@@ -290,17 +294,27 @@
   // A small Leaflet-compatible surface keeps existing taxi GPS, route and marker logic intact.
   const originalMap = mapApi.map;
   mapApi.map = function(node, options) {
-    const adapter = new MapAdapter(node, options);
-    const result = {
-      setView(center, zoom) { adapter.setView(center, zoom); return result; },
-      on(name, callback) { adapter.on(name, callback); return result; },
-      invalidateSize() { adapter.invalidateSize(); return result; },
-      fitBounds(bounds, settings) { adapter.fitBounds(bounds, settings); return result; },
-      removeLayer(layer) { adapter.removeLayer(layer); return result; },
-      remove() { adapter.remove(); },
-      get _map() { return adapter.map; }
-    };
-    return result;
+    try {
+      const adapter = new MapAdapter(node, options);
+      const result = {
+        setView(center, zoom) { adapter.setView(center, zoom); return result; },
+        on(name, callback) { adapter.on(name, callback); return result; },
+        invalidateSize() { adapter.invalidateSize(); return result; },
+        fitBounds(bounds, settings) { adapter.fitBounds(bounds, settings); return result; },
+        removeLayer(layer) { adapter.removeLayer(layer); return result; },
+        remove() { adapter.remove(); },
+        get _map() { return adapter.map; }
+      };
+      return result;
+    } catch (error) {
+      console.warn("MapLibre could not start; switching to Leaflet.", error);
+      if (leafletFallback && typeof leafletFallback.map === "function") {
+        window.L = leafletFallback;
+        node.dataset.mapState = "leaflet-fallback";
+        return leafletFallback.map(node, options);
+      }
+      throw error;
+    }
   };
   window.L = mapApi;
   window.ULUGBEK_TAXI_MAP_ENGINE = "maplibre-3d";
