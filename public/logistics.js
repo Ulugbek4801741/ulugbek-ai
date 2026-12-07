@@ -6,7 +6,7 @@
  road.on("tileerror",()=>{if(++roadErrors>=3&&!carto){carto=L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:20,attribution:"© OpenStreetMap © CARTO"});if(map.hasLayer(road))map.removeLayer(road);carto.addTo(map);node.dataset.tileState="fallback-carto";}});
  satellite.on("tileload",()=>{node.dataset.tileState="satellite-ready";});
  road.addTo(map);
- const earth=window.Ulugbek3DMap&&window.Ulugbek3DMap.attach(map,node);
+ const earth=window.Ulugbek3DMap&&window.Ulugbek3DMap.attach(map,node,{showGps:true});
  if(!earth)L.control.layers({"Yo‘l xaritasi":road,"Sun’iy yo‘ldosh":satellite},null,{collapsed:true}).addTo(map);
  else node.dataset.mapState="3d-loading";
  return {road,satellite,earth};
