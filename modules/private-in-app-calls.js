@@ -12,7 +12,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
   const relayOnly = iceServers.some(x => (Array.isArray(x.urls) ? x.urls : [x.urls]).some(url => /^turns?:/i.test(String(url || ""))));
 
   function tokenFrom(req) {
-    const match = String(req.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
     return match ? match[1].trim() : "";
   }
   async function identity(req, service, contextId) {
