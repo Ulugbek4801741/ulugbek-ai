@@ -55,6 +55,8 @@ function status() {
     ready: Boolean(enginePromise),
     format: "audio/wav",
     sampleRate: 24000,
+    license: "CC-BY-4.0",
+    attribution: "Gapiring by Gapi, an adaptation of Kyutai Pocket TTS",
     maxTextLength: MAX_TEXT_LENGTH
   };
 }
