@@ -262,8 +262,8 @@ async function assertResearchPermissions() {
 }
 
 async function learnTopic(topic, language = "uz") {
-  await assertResearchPermissions();
   if (!Object.hasOwn(TOPICS, language)) throw new Error("Qo‘llab-quvvatlanmaydigan til.");
+  await assertResearchPermissions();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -551,7 +551,7 @@ function status() {
     chatUsesOnlyApprovedKnowledge: true,
     modelWeightsRetrained: false,
     uptimeGuarantee: "host-process-and-persistent-storage-dependent",
-    note: "Matnlar Tatoeba API orqali har 30 daqiqada ko‘pi bilan bir marta olinadi; CC BY 2.0 FR litsenziyasi va muallif attributioni yozuvlarda saqlanadi. Olingan gaplar pending-review holatida va faqat til andozalarini o‘rganishga mo‘ljallangan; fakt sifatida avtomatik tasdiqlanmaydi. Bu neyron model vaznlarini o‘qitmaydi."
+    note: "Matnlar Tatoeba API orqali har 1 daqiqada ko‘pi bilan bir marta olinadi; CC BY 2.0 FR litsenziyasi va muallif attributioni yozuvlarda saqlanadi. Olingan gaplar pending-review holatida va faqat til andozalarini o‘rganishga mo‘ljallangan; fakt sifatida avtomatik tasdiqlanmaydi. Bu neyron model vaznlarini o‘qitmaydi."
   };
 }
 async function searchKnowledge(query, limit = 5) {
