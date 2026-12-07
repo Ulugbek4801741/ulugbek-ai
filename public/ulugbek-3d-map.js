@@ -32,8 +32,8 @@
 
     const dock = document.createElement("div");
     dock.className = "ulugbek-3d-map-controls ulugbek-map-menu-dock";
-    dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);" +
-      "z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;" +
+    dock.style.cssText = "position:absolute;top:50%;right:12px;left:auto;transform:translateY(-50%);" +
+      "z-index:1000000;display:flex;flex-direction:column;align-items:flex-end;gap:8px;" +
       "pointer-events:auto;font:700 12px system-ui,sans-serif;touch-action:none;";
     const buttonStyle = "min-width:150px;min-height:42px;padding:0 12px;border:1px solid #d8dee7;" +
       "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
@@ -98,9 +98,9 @@
     let menuOpen = false, dragReady = false, dragging = false, pressTimer = null, startX = 0, startY = 0, startLeft = 0, startTop = 0;
     const savedPosition = (() => { try { return JSON.parse(localStorage.getItem("ulugbek-map-menu-position") || "null"); } catch (_) { return null; } })();
     if (savedPosition && Number.isFinite(savedPosition.left) && Number.isFinite(savedPosition.top)) {
-      dock.style.left = Math.max(4, Math.min(innerWidth - 58, savedPosition.left)) + "px";
+      dock.style.left = Math.max(4, Math.min(leafletNode.clientWidth - 58, savedPosition.left)) + "px";
       dock.style.right = "auto";
-      dock.style.top = Math.max(60, Math.min(innerHeight - 58, savedPosition.top)) + "px";
+      dock.style.top = Math.max(4, Math.min(leafletNode.clientHeight - 58, savedPosition.top)) + "px";
       dock.style.transform = "none";
     }
     menuButton.addEventListener("click", () => {
@@ -111,14 +111,15 @@
     });
     menuButton.addEventListener("pointerdown", event => {
       dragReady = false; dragging = false; startX = event.clientX; startY = event.clientY;
-      const rect = dock.getBoundingClientRect(); startLeft = rect.left; startTop = rect.top;
+      const rect = dock.getBoundingClientRect(), mapRect = leafletNode.getBoundingClientRect(); startLeft = rect.left - mapRect.left; startTop = rect.top - mapRect.top;
       pressTimer = setTimeout(() => { dragReady = true; menuButton.style.cursor = "grabbing"; }, 2000);
     });
     menuButton.addEventListener("pointermove", event => {
       if (!dragReady) return;
       if (!dragging) { dragging = true; menuButton.setPointerCapture?.(event.pointerId); dock.style.transform = "none"; }
-      dock.style.left = Math.max(4, Math.min(innerWidth - dock.offsetWidth - 4, startLeft + event.clientX - startX)) + "px";
-      dock.style.top = Math.max(60, Math.min(innerHeight - dock.offsetHeight - 4, startTop + event.clientY - startY)) + "px";
+      dock.style.left = Math.max(4, Math.min(leafletNode.clientWidth - dock.offsetWidth - 4, startLeft + event.clientX - startX)) + "px";
+      dock.style.right = "auto";
+      dock.style.top = Math.max(4, Math.min(leafletNode.clientHeight - dock.offsetHeight - 4, startTop + event.clientY - startY)) + "px";
     });
     const endMenuPointer = () => {
       clearTimeout(pressTimer);
@@ -130,7 +131,7 @@
     };
     menuButton.addEventListener("pointerup", endMenuPointer);
     menuButton.addEventListener("pointercancel", endMenuPointer);
-    document.body.appendChild(dock);
+    leafletNode.appendChild(dock);
 
     const attribution = document.createElement("div");
     attribution.innerHTML = '<a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics, GIS User Community · © OpenStreetMap contributors · OpenFreeMap · © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>';
@@ -322,7 +323,7 @@
     leafletNode._ulugbekFallbackMenu = true;
     const dock = document.createElement("div");
     dock.className = "ulugbek-map-menu-dock";
-    dock.style.cssText = "position:fixed;top:50%;left:calc(100% - 64px);transform:translateY(-50%);z-index:2147483647;pointer-events:auto;" +
+    dock.style.cssText = "position:absolute;top:50%;right:12px;left:auto;transform:translateY(-50%);z-index:1000000;pointer-events:auto;" +
       "display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:700 12px system-ui;touch-action:none;";
     const panel = document.createElement("div");
     panel.style.cssText = "display:none;flex-direction:column;gap:8px;max-height:65vh;overflow:auto;padding:9px;background:#10283eef;border:1px solid #ffffff66;border-radius:16px;box-shadow:0 8px 26px #06142166;backdrop-filter:blur(12px);";
@@ -340,13 +341,13 @@
       "box-shadow:0 3px 14px #10203055;font:900 23px system-ui;touch-action:none;cursor:grab;";
     dock.append(panel,trigger);
     let open=false,ready=false,moving=false,timer=null,sx=0,sy=0,left=0,top=0;
-    try{const p=JSON.parse(localStorage.getItem("ulugbek-map-menu-position")||"null");if(p&&Number.isFinite(p.left)&&Number.isFinite(p.top)){dock.style.left=Math.max(4,Math.min(innerWidth-58,p.left))+"px";dock.style.right="auto";dock.style.top=Math.max(60,Math.min(innerHeight-58,p.top))+"px";dock.style.transform="none";}}catch(_){}
+    try{const p=JSON.parse(localStorage.getItem("ulugbek-map-menu-position")||"null");if(p&&Number.isFinite(p.left)&&Number.isFinite(p.top)){dock.style.left=Math.max(4,Math.min(leafletNode.clientWidth-58,p.left))+"px";dock.style.right="auto";dock.style.top=Math.max(4,Math.min(leafletNode.clientHeight-58,p.top))+"px";dock.style.transform="none";}}catch(_){}
     trigger.onclick=()=>{if(moving)return;open=!open;panel.style.display=open?"flex":"none";trigger.textContent=open?"×":"🛰";};
-    trigger.onpointerdown=e=>{moving=false;ready=false;sx=e.clientX;sy=e.clientY;const r=dock.getBoundingClientRect();left=r.left;top=r.top;timer=setTimeout(()=>{ready=true;trigger.style.cursor="grabbing";},2000);};
-    trigger.onpointermove=e=>{if(!ready)return;if(!moving){moving=true;trigger.setPointerCapture?.(e.pointerId);dock.style.transform="none";}dock.style.left=Math.max(4,Math.min(innerWidth-dock.offsetWidth-4,left+e.clientX-sx))+"px";dock.style.top=Math.max(60,Math.min(innerHeight-dock.offsetHeight-4,top+e.clientY-sy))+"px";};
+    trigger.onpointerdown=e=>{moving=false;ready=false;sx=e.clientX;sy=e.clientY;const r=dock.getBoundingClientRect(),mr=leafletNode.getBoundingClientRect();left=r.left-mr.left;top=r.top-mr.top;timer=setTimeout(()=>{ready=true;trigger.style.cursor="grabbing";},2000);};
+    trigger.onpointermove=e=>{if(!ready)return;if(!moving){moving=true;trigger.setPointerCapture?.(e.pointerId);dock.style.transform="none";}dock.style.left=Math.max(4,Math.min(leafletNode.clientWidth-dock.offsetWidth-4,left+e.clientX-sx))+"px";dock.style.right="auto";dock.style.top=Math.max(4,Math.min(leafletNode.clientHeight-dock.offsetHeight-4,top+e.clientY-sy))+"px";};
     const finish=()=>{clearTimeout(timer);if(moving){try{localStorage.setItem("ulugbek-map-menu-position",JSON.stringify({left:dock.offsetLeft,top:dock.offsetTop}));}catch(_){}setTimeout(()=>{moving=false;},80);}ready=false;trigger.style.cursor="grab";};
     trigger.addEventListener("pointerup",finish);trigger.addEventListener("pointercancel",finish);
-    document.body.appendChild(dock);
+    leafletNode.appendChild(dock);
     let shown = null;
     const sync = () => { const visible = leafletNode.getClientRects().length > 0; if (visible === shown) return; shown = visible; dock.style.display = visible ? "flex" : "none"; };
     const observer = new MutationObserver(sync);
