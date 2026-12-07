@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const dataDir = path.join(os.tmpdir(), "ulugbek-on-demand-research-test-" + process.pid);
 process.env.ULUGBEK_DATA_DIR = dataDir;
+process.env.AGENT_PERMISSIONS_STORE = path.join(dataDir, "agent-permissions.json");
 const worker = require("../lab-learning-worker");
 
 test("on-demand research searches allowed language sources and saves unapproved candidates", async () => {
@@ -32,6 +33,8 @@ test("on-demand research searches allowed language sources and saves unapproved 
     });
   };
   try {
+    await fs.mkdir(dataDir, { recursive: true });
+    await fs.writeFile(process.env.AGENT_PERMISSIONS_STORE, JSON.stringify({ capabilities: { internet_research: true, knowledge_save: true } }));
     const findings = await worker.researchQuestion("sun'iy intellekt nima");
     assert.ok(findings.length >= 1);
     assert.ok(requested.includes("uz.wikipedia.org"));
