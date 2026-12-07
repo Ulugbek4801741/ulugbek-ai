@@ -1,0 +1,7 @@
+#ulugbek-private-call{position:fixed;z-index:99999;right:12px;bottom:16px;width:min(340px,calc(100vw - 24px));background:#111827;color:#fff;border:1px solid #475569;border-radius:16px;padding:13px;box-shadow:0 12px 40px #0005;font:14px system-ui}
+#ulugbek-private-call .upc-head,#ulugbek-private-call .upc-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#ulugbek-private-call p{font-size:13px;color:#cbd5e1;margin:10px 0}
+#ulugbek-private-call button{border:0;border-radius:9px;padding:9px 11px;background:#334155;color:#fff;font-weight:600}
+#ulugbek-private-call #upc-call,#ulugbek-private-call #upc-answer{background:#047857}
+#ulugbek-private-call #upc-end{background:#b91c1c}
+#ulugbek-private-call audio{width:100%;height:24px;margin-top:6px}

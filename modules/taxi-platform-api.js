@@ -470,6 +470,17 @@ router.post("/admin/drivers/:id/documents/:type/review", (req, res, next) => adm
   } catch (_) { fail(res, 503, "Hujjat tekshiruv qarorini saqlab bo‘lmadi."); }
 });
 
+
+router.authorizePrivateCall = async (contextId, token) => {
+  const access = await rideAccess(contextId, token);
+  if (!access || !access.ride.driverId || !["accepted", "arrived", "in_progress"].includes(access.ride.status)) return null;
+  const passengerId = "passenger:" + access.ride.passengerTokenHash;
+  const driverId = "driver:" + access.ride.driverId;
+  return access.role === "passenger"
+    ? { userId: passengerId, role: "Yo‘lovchi", peerUserId: driverId, peerRole: "Haydovchi" }
+    : { userId: driverId, role: "Haydovchi", peerUserId: passengerId, peerRole: "Yo‘lovchi" };
+};
+
 router.initializeStorage = async () => { if (pool) await ensureSchema(); };
 
 module.exports = router;

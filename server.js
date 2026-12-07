@@ -243,6 +243,21 @@ marketplaceRouter.setAssistant(async ({ message, senderRole, order, recentMessag
 app.use("/api/marketplace", marketplaceRouter);
 const taxiPlatformRouter = require("./modules/taxi-platform-api");
 app.use("/api/taxi", taxiPlatformRouter);
+const privateCallIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+const privateCallTurnUrls = String(process.env.WEBRTC_TURN_URLS || "").split(",").map(value => value.trim()).filter(Boolean);
+const privateCallTurnSecret = String(process.env.WEBRTC_TURN_SHARED_SECRET || "");
+const privateCallsRouter = require("./modules/private-in-app-calls").createPrivateCalls({
+  iceServers: privateCallIceServers,
+  turnUrls: privateCallTurnUrls,
+  turnSharedSecret: privateCallTurnSecret,
+  authorize: async ({ service, contextId, token }) => {
+    if (service === "taxi") return taxiPlatformRouter.authorizePrivateCall(contextId, token);
+    if (service === "marketplace") return marketplaceRouter.authorizePrivateCall(contextId, token);
+    if (service === "learning") return vizorLearning.authorizePrivateCall(contextId, token);
+    return null;
+  }
+});
+app.use("/api/private-calls", privateCallsRouter);
 const logisticsPlatformRouter = require("./modules/logistics-platform-api");
 app.use("/api/logistics", logisticsPlatformRouter);
 const transportSafetyRouter = require("./modules/transport-safety-api");
