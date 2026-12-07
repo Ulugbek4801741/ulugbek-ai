@@ -75,7 +75,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     if (!actor || actor.userId !== s.recipient.userId || actor.peerUserId !== s.caller.userId) return res.status(403).json({ error: "Bu qo‘ng‘iroqqa javob berish huquqi yo‘q." });
     s.recipient.token = actor.token;
     s.status = "accepted"; s.updatedAt = Date.now();
-    s.events.push({ seq: 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
+    s.events.push({ seq: (s.events.at(-1)?.seq || 0) + 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
     res.json({ ok: true, session: safeSession(s), iceServers });
   });
 
