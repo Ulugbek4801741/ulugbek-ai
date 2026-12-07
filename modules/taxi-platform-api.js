@@ -269,10 +269,11 @@ router.post("/rides", createLimit, async (req, res) => {
     const ride = {
       id: crypto.randomUUID(), ...checked.ride, status: "searching",
       passengerTokenHash: hash(token), driverId: null, driver: null, agreedFare: null,
-      offers: [], createdAt: new Date().toISOString()
+      pinVerified: false, pinAttempts: 0, messages: [], rating: null, offers: [], createdAt: new Date().toISOString()
     };
+    const ridePin = String(crypto.randomInt(1000, 10000)); ride.pinHash = hash(ridePin);
     await mutate("rides", rows => { rows.unshift(ride); });
-    res.status(201).json({ ok: true, ride: safeRide(ride), token });
+    res.status(201).json({ ok: true, ride: safeRide(ride), token, pin: ridePin });
   } catch (_) { fail(res, 503, "Safar buyurtmasini saqlab bo‘lmadi."); }
 });
 router.get("/rides/:id", async (req, res) => {
@@ -329,6 +330,11 @@ router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
     res.json({ ok: true, ride: safeRide(selected) });
   } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
 });
+
+router.get("/rides/:id/messages",async(req,res)=>{const a=await rideAccess(req.params.id,tokenFrom(req));if(!a)return fail(res,404,"Chatga kirish ruxsati topilmadi.");res.set("Cache-Control","no-store").json({ok:true,messages:(a.ride.messages||[]).slice(-100)});});
+router.post("/rides/:id/messages",createLimit,async(req,res)=>{const a=await rideAccess(req.params.id,tokenFrom(req));if(!a)return fail(res,404,"Chatga kirish ruxsati topilmadi.");if(["completed","cancelled"].includes(a.ride.status))return fail(res,409,"Safar yakunlangan; chat yopilgan.");const message=rules.clean(req.body?.message,1000);if(!message)return fail(res,400,"Xabar matnini kiriting.");const item={id:crypto.randomUUID(),role:a.role,message,createdAt:new Date().toISOString()};try{await mutate("rides",rows=>{const ride=rows.find(x=>x.id===req.params.id);if(!ride||["completed","cancelled"].includes(ride.status))throw Error("CHAT_CLOSED");ride.messages=Array.isArray(ride.messages)?ride.messages:[];ride.messages.push(item);ride.messages=ride.messages.slice(-100);});res.status(201).json({ok:true,message:item});}catch(e){fail(res,e.message==="CHAT_CLOSED"?409:503,"Xabarni saqlab bo‘lmadi.");}});
+router.post("/rides/:id/verify-pin",createLimit,async(req,res)=>{const d=await driverByToken(tokenFrom(req));if(!d)return fail(res,401,"Haydovchi sessiyasi talab qilinadi.");const pin=String(req.body?.pin||"").trim();if(!/^\\d{4}$/.test(pin))return fail(res,400,"4 xonali PIN-kodni kiriting.");let result="NOT_FOUND";try{await mutate("rides",rows=>{const r=rows.find(x=>x.id===req.params.id);if(!r||r.driverId!==d.id)return;if(r.status!=="arrived"){result="WRONG_STATUS";return;}if(Number(r.pinAttempts||0)>=5){result="LOCKED";return;}if(!sameHash(r.pinHash,hash(pin))){r.pinAttempts=Number(r.pinAttempts||0)+1;result="INVALID";return;}r.pinVerified=true;r.pinVerifiedAt=new Date().toISOString();result="OK";});if(result==="OK")return res.json({ok:true,verified:true});if(result==="INVALID")return fail(res,400,"PIN-kod noto‘g‘ri.");if(result==="LOCKED")return fail(res,429,"PIN tekshiruvi bloklandi.");if(result==="WRONG_STATUS")return fail(res,409,"PIN faqat haydovchi yetib kelganidan keyin tekshiriladi.");return fail(res,404,"Faol safar topilmadi.");}catch(_){fail(res,503,"PIN-kodni tekshirib bo‘lmadi.");}});
+router.post("/rides/:id/rating",async(req,res)=>{const a=await rideAccess(req.params.id,tokenFrom(req));if(!a||a.role!=="passenger")return fail(res,404,"Yo‘lovchi sessiyasi talab qilinadi.");const score=Number(req.body?.score);if(!Number.isInteger(score)||score<1||score>5)return fail(res,400,"Baho 1 dan 5 yulduzgacha bo‘lishi kerak.");if(a.ride.status!=="completed"||!a.ride.driverId)return fail(res,409,"Faqat yakunlangan safarni baholash mumkin.");if(a.ride.rating)return fail(res,409,"Bu safar avval baholangan.");try{await mutate("rides",rows=>{const r=rows.find(x=>x.id===req.params.id);if(!r||r.rating)throw Error("ALREADY_RATED");r.rating={score,createdAt:new Date().toISOString()};});await mutate("drivers",rows=>{const d=rows.find(x=>x.id===a.ride.driverId);if(d){const n=Number(d.ratingCount||d.completedRides||0),avg=Number(d.rating||5);d.rating=Number(((avg*n+score)/(n+1)).toFixed(2));d.ratingCount=n+1;}});res.json({ok:true,rating:score});}catch(e){fail(res,e.message==="ALREADY_RATED"?409:503,"Bahoni saqlab bo‘lmadi.");}});
 router.post("/driver/location", gpsLimit, async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
   if (!driver) return fail(res, 401, "Haydovchi kaliti noto‘g‘ri.");
@@ -398,6 +404,7 @@ router.post("/rides/:id/status", async (req, res) => {
       const ride = rows.find(item => item.id === req.params.id);
       if (!ride || ride.driverId !== driver.id) { error = "Bu safar sizga biriktirilmagan."; return; }
       if (!rules.canTransition(ride.status, next)) { error = "Safar holatini bu tartibda o‘zgartirib bo‘lmaydi."; return; }
+      if (next === "in_progress" && ride.pinVerified !== true) { error = "Safar boshlanishi uchun yo‘lovchining 4 xonali PIN-kodini tekshiring."; return; }
       ride.status = next;
       ride.updatedAt = new Date().toISOString();
       if (next === "completed" || next === "cancelled") delete ride.lastLocation;
