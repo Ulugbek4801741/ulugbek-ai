@@ -108,7 +108,7 @@ test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",asy
   const q=new URL(url).searchParams.get("q")||"x";
   const queryIndex = queryIds.has(q) ? queryIds.get(q) : queryIds.size;
   queryIds.set(q, queryIndex);
-  const base = queryIndex * 100;
+  const base = (queryIndex + 1) * 100;
   const rows=Array.from({length:20},(_,i)=>({id:String(base+i),text:"This is a sufficiently long corpus sentence for the quota test "+q+" "+i+"."}));
   return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
  };
