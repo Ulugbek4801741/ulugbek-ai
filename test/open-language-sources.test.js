@@ -203,5 +203,5 @@ test("Tatoeba searches are parallel but globally bounded and rate paced", async 
   assert.ok(peak > 1, "more than one Tatoeba request should overlap");
   assert.ok(peak <= 8, "the global concurrency limit must not be exceeded");
   assert.equal(sources.status().parallelCollection, true);
-  assert.equal(sources.status().maxConcurrentRequests, 8);
+  assert.equal(sources.status().maxConcurrentRequests, 8);\n  assert.ok(sources.status().lastSyncMetrics === undefined || sources.status().lastSyncMetrics.entriesPerMinute >= 0);
 });
