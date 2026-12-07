@@ -490,3 +490,33 @@ body #taxi-map{display:block!important;position:fixed!important;inset:0!importan
 /* Touch-safe 2-second hold-to-drag controls (mobile Pointer Events). */
 [data-ulugbek-movable="true"]{touch-action:none!important;-webkit-user-select:none!important;user-select:none!important}
 [data-ulugbek-movable="true"].ulugbek-longpress-active{outline:3px solid #1b9bdf!important;outline-offset:3px!important;filter:drop-shadow(0 4px 12px #168bd966)!important;cursor:grabbing!important}
+
+
+
+/* Restore transport controls over the full-screen taxi map; keep the map as the background. */
+body.taxi-map-open .taxi-shell{
+ display:block!important;position:fixed!important;inset:0!important;z-index:1200!important;
+ width:100%!important;max-width:none!important;margin:0!important;padding:0 12px 24px!important;
+ overflow-y:auto!important;overscroll-behavior:contain!important;pointer-events:none!important;
+ background:linear-gradient(180deg,#ffffffed 0%,#ffffffd9 62%,#ffffffee 100%)!important;
+}
+body.taxi-map-open .taxi-shell>*{pointer-events:auto!important}
+body.taxi-map-open .taxi-top{position:relative!important;top:auto!important;left:auto!important;right:auto!important;height:auto!important;min-height:54px!important;padding:8px 4px!important;background:transparent!important}
+body.taxi-map-open .taxi-shell main{display:block!important;padding-bottom:24px!important}
+body.taxi-map-open .taxi-hero{display:flex!important;padding:14px 0 10px!important}
+body.taxi-map-open .taxi-hero h1{font-size:clamp(22px,5vw,32px)!important}
+body.taxi-map-open .taxi-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+body.taxi-map-open .taxi-tabs{display:flex!important;position:sticky!important;top:0!important;z-index:1250!important;background:#eef1f5f5!important}
+body.taxi-map-open .taxi-panel{display:block!important;position:relative!important;inset:auto!important;max-height:none!important;overflow:visible!important;margin:10px 0 20px!important;padding:16px!important;border-radius:18px!important;background:#fffffff2!important;color:#17191c!important;box-shadow:0 5px 24px #17202a22!important}
+body.taxi-map-open .taxi-panel[hidden]{display:none!important}
+body.taxi-map-open .taxi-footer,body.taxi-map-open .taxi-admin-review{display:block!important}
+body.taxi-map-open #taxi-map{z-index:0!important}
+body.taxi-map-open .taxi-map-my-location{z-index:1400!important;top:calc(env(safe-area-inset-top) + 12px)!important;right:12px!important}
+@media(max-width:620px){
+ body.taxi-map-open .taxi-shell{padding-left:9px!important;padding-right:9px!important}
+ body.taxi-map-open .taxi-hero .hero-mark{width:52px!important;height:52px!important;font-size:28px!important}
+ body.taxi-map-open .taxi-tabs button{min-width:0!important;padding:10px 5px!important;font-size:10px!important}
+ body.taxi-map-open .ride-form{grid-template-columns:minmax(0,1fr)!important}
+ body.taxi-map-open .field-row{grid-template-columns:1fr 1fr!important}
+}
+
