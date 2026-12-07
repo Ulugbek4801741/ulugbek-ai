@@ -35,7 +35,7 @@
     dock.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top) + 66px);right:10px;" +
       "z-index:" + (Number.isFinite(z) ? z + 20 : 40) + ";display:flex;flex-direction:column;gap:7px;" +
       "pointer-events:auto;font:700 12px system-ui,sans-serif;";
-    const buttonStyle = "min-width:76px;min-height:38px;padding:0 12px;border:1px solid #d8dee7;" +
+    const buttonStyle = "min-width:150px;min-height:42px;padding:0 12px;border:1px solid #d8dee7;" +
       "border-radius:12px;background:#fff;color:#17212b;box-shadow:0 2px 12px #10203030;" +
       "font:800 12px system-ui,sans-serif;";
     const layerButton = document.createElement("button");
@@ -43,12 +43,17 @@
     layerButton.textContent = "🛰 Sun’iy yo‘ldosh";
     layerButton.setAttribute("aria-label", "Yo‘l va sun’iy yo‘ldosh xaritasini almashtirish");
     layerButton.style.cssText = buttonStyle;
+    const roadButton = document.createElement("button");
+    roadButton.type = "button";
+    roadButton.textContent = "🗺 Yo‘l xaritasi";
+    roadButton.setAttribute("aria-label", "Oddiy yo‘l xaritasini ko‘rsat");
+    roadButton.style.cssText = buttonStyle;
     const viewButton = document.createElement("button");
     viewButton.type = "button";
     viewButton.textContent = "3D: YOQIQ";
     viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
     viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
-    dock.append(layerButton, viewButton);
+    dock.append(layerButton, roadButton, viewButton);
     {
       const gpsButton = document.createElement("button");
       gpsButton.type = "button";
@@ -191,10 +196,18 @@
       syncFromLeaflet();
       map.resize();
       layerButton.onclick = () => {
-        satelliteMode = !satelliteMode;
-        map.setLayoutProperty("satellite-base", "visibility", satelliteMode ? "visible" : "none");
-        map.setLayoutProperty("road-raster-base", "visibility", satelliteMode ? "none" : "visible");
-        layerButton.textContent = satelliteMode ? "🛰 Sun’iy yo‘ldosh" : "🗺 Yo‘l xaritasi";
+        satelliteMode = true;
+        map.setLayoutProperty("satellite-base", "visibility", "visible");
+        map.setLayoutProperty("road-raster-base", "visibility", "none");
+        layerButton.style.background = "#173b5e"; layerButton.style.color = "#fff";
+        roadButton.style.background = "#fff"; roadButton.style.color = "#17212b";
+      };
+      roadButton.onclick = () => {
+        satelliteMode = false;
+        map.setLayoutProperty("satellite-base", "visibility", "none");
+        map.setLayoutProperty("road-raster-base", "visibility", "visible");
+        roadButton.style.background = "#173b5e"; roadButton.style.color = "#fff";
+        layerButton.style.background = "#fff"; layerButton.style.color = "#17212b";
       };
       viewButton.onclick = () => {
         threeD = !threeD;
