@@ -176,12 +176,13 @@ function parseBingRss(xml) {
   }
   return results;
 }
-async function searchBingRss(query) {
+async function searchBingRss(query, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5500);
   try {
     const endpoint = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
-    const response = await fetch(endpoint, {
+    const response = await fetchImpl(endpoint, {
       headers: { "User-Agent": "ULUGBEK-AI-PublicResearch/1.0 (read-only search)", "Accept": "application/rss+xml, application/xml, text/xml" },
       signal: controller.signal,
       redirect: "error"
@@ -192,39 +193,50 @@ async function searchBingRss(query) {
     return parseBingRss(xml);
   } finally { clearTimeout(timeout); }
 }
-async function search(query) {
+async function search(query, options = {}) {
   const q = clean(query, MAX_QUERY);
   if (q.length < 3) return [];
   const cacheKey = q.toLocaleLowerCase();
   const cached = searchCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.results.map(item => ({ ...item }));
   if (cached) searchCache.delete(cacheKey);
-  let primaryError = null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7000);
-  try {
-    const endpoint = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q);
-    const response = await fetch(endpoint, {
-      method: "GET",
-      headers: { "User-Agent": "ULUGBEK-AI-PublicResearch/1.0 (read-only search)", "Accept": "text/html" },
-      signal: controller.signal,
-      redirect: "error"
-    });
-    if (!response.ok) throw new Error("Public search HTTP " + response.status);
-    const html = await response.text();
-    if (Buffer.byteLength(html, "utf8") > 1000000) throw new Error("Search response too large");
-    const results = parseResults(html);
-    if (results.length) {
-      rememberSearch(cacheKey, results);
-      return results.map(item => ({ ...item }));
-    }
-  } catch (error) { primaryError = error; }
-  finally { clearTimeout(timeout); }
-  try {
-    const results = await searchBingRss(q);
-    rememberSearch(cacheKey, results);
-    return results.map(item => ({ ...item }));
-  } catch (fallbackError) { if (primaryError) throw primaryError; throw fallbackError; }
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const primarySearch = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    try {
+      const endpoint = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q);
+      const response = await fetchImpl(endpoint, {
+        method: "GET",
+        headers: { "User-Agent": "ULUGBEK-AI-PublicResearch/1.0 (read-only search)", "Accept": "text/html" },
+        signal: controller.signal,
+        redirect: "error"
+      });
+      if (!response.ok) throw new Error("Public search HTTP " + response.status);
+      const html = await response.text();
+      if (Buffer.byteLength(html, "utf8") > 1000000) throw new Error("Search response too large");
+      return parseResults(html).map(item => ({ ...item, provider: "duckduckgo-html" }));
+    } finally { clearTimeout(timeout); }
+  })();
+  // Query providers independently at the same time. A blocked or slow provider
+  // must not delay the other provider's usable results.
+  const settled = await Promise.allSettled([
+    primarySearch,
+    searchBingRss(q, { fetchImpl }).then(items => items.map(item => ({ ...item, provider: "bing-rss" })))
+  ]);
+  const fulfilled = settled.filter(item => item.status === "fulfilled");
+  if (!fulfilled.length) throw settled.find(item => item.status === "rejected")?.reason || new Error("All public search providers failed");
+  const results = [];
+  const seen = new Set();
+  for (const item of fulfilled) for (const result of item.value) {
+    const key = String(result.url || "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    results.push(result);
+    if (results.length >= MAX_RESULTS) break;
+  }
+  rememberSearch(cacheKey, results);
+  return results.map(item => ({ ...item }));
 }
 async function fetchOfficialJob(value, options = {}) {
   return require("./job-board-connectors").fetchOfficialJob(value, options);
