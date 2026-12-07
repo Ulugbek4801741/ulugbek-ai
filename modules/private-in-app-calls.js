@@ -3,13 +3,20 @@
 const crypto = require("node:crypto");
 const express = require("express");
 
-function createPrivateCalls({ authorize, iceServers = [] } = {}) {
+function createPrivateCalls({ authorize, iceServers = [], turnUrls = [], turnSharedSecret = "" } = {}) {
   if (typeof authorize !== "function") throw new TypeError("authorize callback required");
   const router = express.Router();
   const sessions = new Map();
   const MAX_EVENTS = 160;
   const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
-  const relayOnly = iceServers.some(x => (Array.isArray(x.urls) ? x.urls : [x.urls]).some(url => /^turns?:/i.test(String(url || ""))));
+  const relayOnly = turnUrls.length > 0 && Boolean(turnSharedSecret);
+  function iceServersFor(userId) {
+    if (!relayOnly) return iceServers;
+    const expiry = Math.floor(Date.now() / 1000) + 600;
+    const username = expiry + ":" + userId;
+    const credential = crypto.createHmac("sha1", turnSharedSecret).update(username).digest("base64");
+    return [...iceServers, { urls: turnUrls, username, credential }];
+  }
 
   function tokenFrom(req) {
     const match = String(req.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
@@ -37,7 +44,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
   router.get("/status", (_req, res) => res.json({
     ok: true, service: "private-in-app-calls", signaling: "authenticated-http-polling",
     media: "browser-webrtc-peer-to-peer-audio", turnConfigured: relayOnly, relayOnly, peerToPeerIpExposurePossible: !relayOnly,
-    iceServers: iceServers.map(x => ({ urls: x.urls }))
+    iceServers: iceServers.map(x => ({ urls: x.urls })).concat(relayOnly ? [{ urls: turnUrls }] : [])
   }));
 
   router.post("/sessions", async (req, res) => {
@@ -56,7 +63,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
       events: [], createdAt: new Date().toISOString(), updatedAt: now
     };
     sessions.set(session.id, session);
-    res.status(201).json({ ok: true, session: safeSession(session), iceServers, relayOnly });
+    res.status(201).json({ ok: true, session: safeSession(session), iceServers: iceServersFor(actor.userId), relayOnly });
   });
 
   router.get("/incoming", async (req, res) => {
@@ -77,7 +84,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     if (!actor || actor.userId !== s.recipient.userId || (actor.peerUserId !== s.caller.userId && !(s.service === "learning" && actor.role === "O‘qituvchi" && String(actor.peerUserId).startsWith("course-students:")))) return res.status(403).json({ error: "Bu qo‘ng‘iroqqa javob berish huquqi yo‘q." });
     s.status = "accepted"; s.updatedAt = Date.now();
     s.events.push({ seq: (s.events.at(-1)?.seq || 0) + 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
-    res.json({ ok: true, session: safeSession(s), iceServers, relayOnly });
+    res.json({ ok: true, session: safeSession(s), iceServers: iceServersFor(actor.userId), relayOnly });
   });
 
   async function access(req, res) {
