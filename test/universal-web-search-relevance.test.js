@@ -55,3 +55,23 @@ test("explicit weather questions retain weather evidence", () => {
   const source = "Kogon — Hozirgi ob-havo 14°C Namlik 42% Open-Meteo API";
   assert.equal(removeWeatherWidgetContent(source, "Kogon ob-havo hozir qanday?"), source);
 });
+
+
+test("searchWeb launches three independent research queries concurrently", async () => {
+  let active = 0;
+  let peak = 0;
+  const adapter = {
+    async search(query) {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise(resolve => setTimeout(resolve, 15));
+      active -= 1;
+      return [{ title: "Buxoro tarixiy ma'lumot", url: "https://example.org/bukhara", snippet: "Buxoro shahri tarixi va madaniy merosi haqida." }];
+    },
+    async fetchPage(url) { return { title: "Buxoro tarixiy ma'lumot", url, content: "Buxoro shahri tarixi va madaniy merosi haqida batafsil ma'lumot." }; }
+  };
+  const result = await searchWeb("Buxoro tarixi haqida batafsil ma'lumot ber", adapter);
+  assert.equal(result.queries.length, 3);
+  assert.ok(peak >= 3, "all three independent queries should overlap");
+  assert.equal(result.parallelSearch.queryCount, 3);
+});
