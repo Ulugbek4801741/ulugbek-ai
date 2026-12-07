@@ -4,7 +4,7 @@
  const get=()=>localStorage.getItem(KEY)||"";
  const set=value=>{try{localStorage.setItem(KEY,value);document.dispatchEvent(new CustomEvent("ulugbek:avatar-updated",{detail:{avatar:value}}));return true}catch(_){return false}};
  async function compress(file){
-  if(!file||!/^image\\/(jpeg|png|webp)$/i.test(file.type))throw Error("Avatar uchun JPG, PNG yoki WEBP rasm tanlang.");
+  if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("Avatar uchun JPG, PNG yoki WEBP rasm tanlang.");
   if(file.size>8*1024*1024)throw Error("Rasm hajmi 8 MB dan oshmasin.");
   const source=await new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Rasmni ochib bo‘lmadi."))};img.src=url});
   const scale=Math.min(1,320/Math.max(source.width,source.height)),canvas=document.createElement("canvas");
