@@ -9,6 +9,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
   const sessions = new Map();
   const MAX_EVENTS = 160;
   const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+  const relayOnly = iceServers.some(x => (Array.isArray(x.urls) ? x.urls : [x.urls]).some(url => /^turns?:/i.test(String(url || ""))));
 
   function tokenFrom(req) {
     const match = String(req.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i);
@@ -29,13 +30,13 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
   }
   function prune() {
     const cutoff = Date.now() - SESSION_TTL_MS;
-    for (const [id, s] of sessions) if (s.updatedAt < cutoff || s.status === "ended" && s.updatedAt < Date.now() - 300000) sessions.delete(id);
+    for (const [id, s] of sessions) if (s.updatedAt < cutoff || s.status === "ringing" && s.updatedAt < Date.now() - 90000 || s.status === "ended" && s.updatedAt < Date.now() - 300000) sessions.delete(id);
   }
   setInterval(prune, 60000).unref?.();
 
   router.get("/status", (_req, res) => res.json({
     ok: true, service: "private-in-app-calls", signaling: "authenticated-http-polling",
-    media: "browser-webrtc-peer-to-peer-audio", turnConfigured: iceServers.some(x => String(x.urls || "").includes("turn:" ) || String(x.urls || "").includes("turns:")),
+    media: "browser-webrtc-peer-to-peer-audio", turnConfigured: relayOnly, relayOnly, peerToPeerIpExposurePossible: !relayOnly,
     iceServers: iceServers.map(x => ({ urls: x.urls }))
   }));
 
@@ -55,7 +56,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
       events: [], createdAt: new Date().toISOString(), updatedAt: now
     };
     sessions.set(session.id, session);
-    res.status(201).json({ ok: true, session: safeSession(session), iceServers });
+    res.status(201).json({ ok: true, session: safeSession(session), iceServers, relayOnly });
   });
 
   router.get("/incoming", async (req, res) => {
@@ -77,7 +78,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     s.recipient.token = actor.token;
     s.status = "accepted"; s.updatedAt = Date.now();
     s.events.push({ seq: (s.events.at(-1)?.seq || 0) + 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
-    res.json({ ok: true, session: safeSession(s), iceServers });
+    res.json({ ok: true, session: safeSession(s), iceServers, relayOnly });
   });
 
   async function access(req, res) {
