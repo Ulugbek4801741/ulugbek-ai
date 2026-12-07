@@ -1,8 +1,11 @@
 "use strict";
 
 const MAX_TEXT_LENGTH = 2500;
+const MAX_PENDING_REQUESTS = 2;
+const MODEL = process.env.ULUGBEK_TTS_MODEL === "nano" ? "nano" : "edge";
 let enginePromise = null;
 let engineReady = false;
+let pendingRequests = 0;
 let queue = Promise.resolve();
 
 function getEngine() {
@@ -11,10 +14,7 @@ function getEngine() {
       if (typeof Gapiring?.load !== "function" || typeof wav !== "function") {
         throw new Error("Gapiring TTS kutubxonasi kerakli API ni bermadi.");
       }
-      const engine = await Gapiring.load({
-        model: process.env.ULUGBEK_TTS_MODEL === "nano" ? "nano" : "edge",
-        threads: 1
-      });
+      const engine = await Gapiring.load({ model: MODEL, threads: 1 });
       engineReady = true;
       return { engine, wav };
     }).catch(error => {
@@ -27,8 +27,14 @@ function getEngine() {
 }
 
 function enqueue(task) {
+  if (pendingRequests >= MAX_PENDING_REQUESTS) {
+    throw Object.assign(new Error("Ovoz xizmati band. Birozdan keyin qayta urinib ko‘ring."), { status: 429 });
+  }
+  pendingRequests += 1;
   const current = queue.then(task, task);
-  queue = current.catch(() => {});
+  queue = current.catch(() => {}).finally(() => {
+    pendingRequests = Math.max(0, pendingRequests - 1);
+  });
   return current;
 }
 
@@ -40,8 +46,8 @@ async function generate(text, options = {}) {
   }
   return enqueue(async () => {
     const { engine, wav } = await getEngine();
-    const voice = options.voice === "m1" ? "m1" : "f1";
-    const samples = await engine.speak(cleanText, {
+    const voice = MODEL === "nano" ? "f1" : (options.voice === "m1" ? "m1" : "f1");
+    const samples = await engine.speak(cleanText, MODEL === "nano" ? { voice } : {
       voice,
       role: "assistant",
       manner: "warm"
@@ -54,9 +60,12 @@ async function generate(text, options = {}) {
 
 function status() {
   return {
-    provider: "gapiring-uzbek-edge-v2",
+    provider: MODEL === "nano" ? "gapiring-uzbek-nano" : "gapiring-uzbek-edge-v2",
+    model: MODEL,
     ready: engineReady,
     loading: Boolean(enginePromise) && !engineReady,
+    queued: pendingRequests,
+    maxPending: MAX_PENDING_REQUESTS,
     format: "audio/wav",
     sampleRate: 24000,
     license: "CC-BY-4.0",
