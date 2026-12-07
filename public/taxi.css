@@ -467,3 +467,7 @@ body.taxi-map-open .map-category-row{display:none!important}
 html,body{width:100%;height:100%;margin:0!important;overflow:hidden!important}
 #taxi-map{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:10!important}
 .taxi-shell,.map-search-overlay,.taxi-map-launch{display:none!important}
+
+/* 3D satellite map controls */
+#taxi-map .maplibregl-ctrl-top-right{top:calc(env(safe-area-inset-top) + 64px);right:10px}
+#taxi-map .maplibregl-ctrl-group{border-radius:12px;overflow:hidden}
