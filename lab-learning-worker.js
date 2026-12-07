@@ -455,7 +455,13 @@ async function cycle() {
   state.running = true;
   state.lastCycleAt = new Date().toISOString();
   try {
-    await assertResearchPermissions();
+    await agentPermissions.load();
+    const capabilities = agentPermissions.snapshot().capabilities;
+    if (capabilities.internet_research?.enabled !== true || capabilities.knowledge_save?.enabled !== true) {
+      state.lastPermissionWarning = "Internet tadqiqoti yoki bilim saqlash ruxsati o‘chirilgan; avtomatik yig‘ish vaqtincha to‘xtadi.";
+      return;
+    }
+    state.lastPermissionWarning = null;
     // Use the publisher-provided Tatoeba API for sentence collection.
     // Wikipedia's /w/api.php and generic search-engine pages are not crawled:
     // their robots policies may disallow automated access.
