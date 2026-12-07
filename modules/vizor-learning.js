@@ -711,6 +711,31 @@ function createVizorLearning(options = {}) {
       client.release();
     }
   }
+
+  router.authorizePrivateCall = async (contextId, token) => {
+    await initPromise;
+    if (!pool || initError) return null;
+    const parts = String(contextId || "").split(":");
+    const courseId = parts[0];
+    const requestedStudentId = parts[1] || "";
+    const user = await router.verifyToken(token);
+    if (!user || !courseId) return null;
+    const course = await pool.query("SELECT instructor_id FROM vizor_courses WHERE id=$1 AND status='published' AND approval_status='approved'", [courseId]);
+    if (!course.rowCount) return null;
+    const teacherId = course.rows[0].instructor_id;
+    if (user.role === "student") {
+      const enrolled = await pool.query("SELECT 1 FROM vizor_enrollments WHERE course_id=$1 AND student_id=$2", [courseId,user.id]);
+      if (!enrolled.rowCount) return null;
+      return { userId: "student:" + user.id, role: "O‘quvchi", peerUserId: "teacher:" + teacherId, peerRole: "O‘qituvchi" };
+    }
+    if (user.role === "teacher" && user.id === teacherId && requestedStudentId) {
+      const enrolled = await pool.query("SELECT 1 FROM vizor_enrollments WHERE course_id=$1 AND student_id=$2", [courseId,requestedStudentId]);
+      if (!enrolled.rowCount) return null;
+      return { userId: "teacher:" + teacherId, role: "O‘qituvchi", peerUserId: "student:" + requestedStudentId, peerRole: "O‘quvchi" };
+    }
+    return null;
+  };
+
   router.runSmokeTest = runSmokeTest;
 
   async function cleanupQaAccounts() {
