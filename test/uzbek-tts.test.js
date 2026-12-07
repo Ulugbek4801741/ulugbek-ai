@@ -4,12 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const tts = require("../modules/uzbek-tts");
 
-test("Uzbek TTS reports the server-side WAV provider and attribution", () => {
+test("Uzbek TTS reports the configured server-side WAV provider and attribution", () => {
   const status = tts.status();
-  assert.equal(status.provider, "gapiring-uzbek-edge-v2");
+  assert.equal(status.provider, "gapiring-uzbek-nano");
+  assert.equal(status.model, "nano");
   assert.equal(status.format, "audio/wav");
   assert.equal(status.license, "CC-BY-4.0");
   assert.match(status.attribution, /Gapiring by Gapi/);
+  assert.equal(status.maxPending, 2);
 });
 
 test("Uzbek TTS rejects empty input before loading the model", async () => {
