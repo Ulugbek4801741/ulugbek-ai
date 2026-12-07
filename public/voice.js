@@ -94,10 +94,15 @@ async function speak(text){
   if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl="";}
   setStatus("ULUGBEK AI serverida o‘zbekcha audio yaratilmoqda…");
   try{
-    const response=await fetch(apiUrl("/api/voice/generate"),{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({text:value,language:"uz-UZ",voice:"f1"}),cache:"no-store"
-    });
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),120000);
+    let response;
+    try{
+      response=await fetch(apiUrl("/api/voice/generate"),{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({text:value,language:"uz-UZ",voice:"f1"}),cache:"no-store",signal:controller.signal
+      });
+    }finally{clearTimeout(timeout)}
     if(!response.ok){let detail={};try{detail=await response.json();}catch(_){}throw new Error(detail.error||("Ovoz serveri HTTP "+response.status));}
     if(!(response.headers.get("content-type")||"").toLowerCase().includes("audio/wav"))throw new Error("Server haqiqiy WAV audio qaytarmadi.");
     const blob=await response.blob();if(!blob.size)throw new Error("Server bo‘sh audio qaytardi.");
@@ -106,7 +111,7 @@ async function speak(text){
     audioPlayer.onended=()=>{orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");};
     audioPlayer.onerror=()=>{orb.classList.remove("speaking");setStatus("WAV audio ijro etilmadi.");};
     try{await audioPlayer.play();}catch(_){messages.lastElementChild?.appendChild(audioPlayer);setStatus("Audio tayyor. Pastdagi ▶ tugmasini bosing.");}
-  }catch(error){orb.classList.remove("speaking");setStatus("Server ovoz xatosi: "+(error.message||"audio yaratilmadi"));}
+  }catch(error){orb.classList.remove("speaking");setStatus(error.name==="AbortError"?"Ovoz yaratish 120 soniyada tugamadi. Qayta urinib ko‘ring.":"Server ovoz xatosi: "+(error.message||"audio yaratilmadi"));}
 }
 async function send(text){
  const clean=String(text||"").trim();
