@@ -379,11 +379,13 @@ async function sync(options = {}) {
     const known = new Set(current.map(item => item?.source).filter(Boolean));
     const additions = [];
     const errors = [];
+    let uniqueTatoebaSentences = 0;
     lastWikipediaFetched = 0;
     for (const config of LANGUAGE_CONFIG) {
       let count = 0;
       try {
         const rows = await fetchTatoeba(config.code, { fetchImpl, metrics });
+        uniqueTatoebaSentences += rows.length;
         for (const row of rows) if (!known.has(row.source)) { known.add(row.source); additions.push(row); count++; }
       } catch (error) { errors.push(config.code + " Tatoeba: " + String(error.message || error).slice(0, 100)); }
       try {
@@ -402,7 +404,7 @@ async function sync(options = {}) {
     const uniqueSentences = LANGUAGE_CONFIG.reduce((sum, config) => sum + (lastCounts[config.code] || 0), 0);
     lastSyncMetrics = {
       rawResults: metrics.rawResults,
-      uniqueSentences,
+      uniqueSentences: uniqueTatoebaSentences,
       acceptedNewEntries: additions.length,
       requestCount: metrics.requestCount,
       durationMs,
