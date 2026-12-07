@@ -6,15 +6,15 @@ const crypto = require("node:crypto");
 
 const DATA_DIR = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"));
 const KNOWLEDGE_FILE = path.join(DATA_DIR, "knowledge.json");
-const REFRESH_MS = 60 * 60 * 1000;
+const REFRESH_MS = 30 * 60 * 1000;
 const WIKIPEDIA_TITLES = { uz:["Oʻzbekiston","Buxoro","Sunʼiy intellekt"], en:["Uzbekistan","Bukhara","Artificial intelligence"], ru:["Узбекистан","Бухара","Искусственный интеллект"] };
 const wikiRobotsCache = new Map();
 const wikiCrawlDelayMs = new Map();
-const MAX_PER_LANGUAGE = 120;
+const MAX_PER_LANGUAGE = 240;
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak"], name: "O‘zbekcha", share: 60, maxSentences: 120 },
-  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please"], name: "English", share: 25, maxSentences: 50 },
-  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста"], name: "Русский", share: 15, maxSentences: 30 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab"], name: "O‘zbekcha", share: 60, maxSentences: 240 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn"], name: "English", share: 25, maxSentences: 100 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа", "семья", "школа", "время", "учиться"], name: "Русский", share: 15, maxSentences: 60 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "Tatoeba text: CC BY 2.0 FR by default; CC0 1.0 where the sentence API reports it", mode: "api-sync", factualUse: false },
@@ -380,7 +380,8 @@ function status() {
     catalogSources: SOURCE_CATALOG,
     supportedLanguages: LANGUAGE_CONFIG.map(item => item.code),
     languagePriority: LANGUAGE_CONFIG.map(({ code, share }) => ({ language: code, sharePercent: share })),
-    syncIntervalHours: 1,
+    syncIntervalHours: 0.5,
+    syncIntervalMinutes: 30,
     maxSentencesPerLanguage: LANGUAGE_CONFIG.map(({code,maxSentences})=>({language:code,limit:maxSentences})),
     queriesPerLanguage: LANGUAGE_CONFIG.map(item => ({ language: item.code, count: item.queries.length })),
     lastSyncAt,
