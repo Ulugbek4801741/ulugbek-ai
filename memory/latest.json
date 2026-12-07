@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T15:57:15.340Z",
+  "generatedAt": "2026-12-07T16:17:56.057Z",
   "mode": "read-only-public-source-review",
   "automaticCodeImport": false,
   "automaticDependencyInstall": false,
@@ -10,14 +10,14 @@
     {
       "repository": "nodejs/node",
       "reason": "Node.js runtime used by the backend",
-      "fetchedAt": "2026-12-07T15:57:14.382Z",
+      "fetchedAt": "2026-12-07T16:17:54.984Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "Node.js JavaScript runtime ✨🐢🚀✨",
       "htmlUrl": "https://github.com/nodejs/node",
       "defaultBranch": "main",
-      "stars": 123641,
-      "pushedAt": "2026-12-07T15:41:09Z",
+      "stars": 123643,
+      "pushedAt": "2026-12-07T16:11:53Z",
       "license": "NOASSERTION",
       "licenseDecision": "do-not-copy-code-review-license",
       "latestRelease": {
@@ -28,7 +28,7 @@
     {
       "repository": "expressjs/express",
       "reason": "HTTP server framework used by the backend",
-      "fetchedAt": "2026-12-07T15:57:14.404Z",
+      "fetchedAt": "2026-12-07T16:17:55.010Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Fast, unopinionated, minimalist web framework for node.",
@@ -49,7 +49,7 @@
     {
       "repository": "ionic-team/capacitor",
       "reason": "Android application bridge",
-      "fetchedAt": "2026-12-07T15:57:14.404Z",
+      "fetchedAt": "2026-12-07T16:17:55.010Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Build cross-platform Native Progressive Web Apps for iOS, Android, and the Web ⚡️",
@@ -70,7 +70,7 @@
     {
       "repository": "OWASP/NodeGoat",
       "reason": "Node.js application security learning reference",
-      "fetchedAt": "2026-12-07T15:57:14.405Z",
+      "fetchedAt": "2026-12-07T16:17:55.011Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The OWASP NodeGoat project provides an environment to learn how OWASP Top 10 security risks apply to web applications developed using Node.js and how to effectively address them.",
@@ -91,14 +91,14 @@
     {
       "repository": "langchain-ai/langchainjs",
       "reason": "Agent orchestration and retrieval patterns to evaluate",
-      "fetchedAt": "2026-12-07T15:57:14.406Z",
+      "fetchedAt": "2026-12-07T16:17:55.012Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The agent engineering platform",
       "htmlUrl": "https://github.com/langchain-ai/langchainjs",
       "defaultBranch": "main",
       "stars": 18387,
-      "pushedAt": "2026-12-07T14:38:11Z",
+      "pushedAt": "2026-12-07T16:14:45Z",
       "license": "MIT",
       "licenseDecision": "permissive-license-review-still-required",
       "latestRelease": {
@@ -112,7 +112,7 @@
     {
       "repository": "modelcontextprotocol/typescript-sdk",
       "reason": "Tool integration and capability protocol reference",
-      "fetchedAt": "2026-12-07T15:57:14.407Z",
+      "fetchedAt": "2026-12-07T16:17:55.013Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "The official TypeScript SDK for Model Context Protocol servers and clients",
@@ -130,7 +130,7 @@
     {
       "repository": "actions/runner",
       "reason": "CI runner and automation infrastructure reference",
-      "fetchedAt": "2026-12-07T15:57:14.407Z",
+      "fetchedAt": "2026-12-07T16:17:55.014Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The Runner for GitHub Actions :rocket:",
