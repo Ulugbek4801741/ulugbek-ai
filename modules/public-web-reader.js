@@ -176,15 +176,24 @@ function extractReadablePage(html) {
   const source = String(html || "");
   const title = decodeEntities((source.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [,""])[1]
     .replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 240);
-  const text = decodeEntities(source
+
+  // Prefer semantic article content; otherwise remove common site chrome.
+  // Navigation labels and buttons are not factual evidence for answer synthesis.
+  const semantic = source.match(/<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i);
+  let body = semantic ? semantic[1] : source;
+  body = body
     .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|svg|nav|footer|header|form)[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/article|\/section)[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, " "))
-    .replace(/[\t\f\v ]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+    .replace(/<(script|style|noscript|svg|nav|footer|header|form|aside|button|menu)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/article|\/section|\/tr)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ");
+  const decoded = decodeEntities(body);
+  const lines = decoded.split(/\r?\n/)
+    .map(line => line.replace(/[\t\f\v ]+/g, " ").trim())
+    .filter(line => line.length >= 35)
+    .filter(line => !/^(?:asosiy kontentga o['’ʻ]?tish|menyu|bosh sahifa|yangiliklar|faoliyatlar yo['’ʻ]?nalishi|interaktiv xizmatlar|foydali havolalar|hujjatlar|so['’ʻ]?rovnomalar|voqealar taqvimi|barça|barcha)$/iu.test(line));
+  const text = [...new Set(lines)].join("\n").replace(/\n{2,}/g, "\n").trim();
   return { title: title || "Nomsiz sahifa", content: text.slice(0, 8000) };
 }
-
 async function readPublicPage(inputUrl) {
   let url = normalizePublicUrl(inputUrl);
   if (!url) throw new Error("Faqat HTTPS orqali ochiq, oddiy domenli sahifalar qabul qilinadi.");
