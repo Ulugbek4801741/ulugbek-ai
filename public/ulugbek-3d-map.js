@@ -10,7 +10,7 @@
   const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TERRAIN = "https://tiles.mapterhorn.com/tilejson.json";
 
-  function attach(leafletMap, leafletNode) {
+  function attach(leafletMap, leafletNode, options = {}) {
     if (!leafletMap || !leafletNode || !window.maplibregl ||
         !window.maplibregl.supported({ failIfMajorPerformanceCaveat: false })) {
       return null;
@@ -48,6 +48,36 @@
     viewButton.setAttribute("aria-label", "3D ko‘rinishni yoqish yoki o‘chirish");
     viewButton.style.cssText = buttonStyle + "background:#173b5e;color:#fff;border-color:#173b5e;";
     dock.append(layerButton, viewButton);
+    if (options.showGps) {
+      const gpsButton = document.createElement("button");
+      gpsButton.type = "button";
+      gpsButton.textContent = "◎ Meni ko‘rsat";
+      gpsButton.setAttribute("aria-label", "GPS orqali joylashuvimni ko‘rsat");
+      gpsButton.style.cssText = buttonStyle;
+      gpsButton.onclick = () => {
+        if (!navigator.geolocation) {
+          gpsButton.textContent = "GPS mavjud emas";
+          return;
+        }
+        gpsButton.textContent = "GPS aniqlanmoqda…";
+        navigator.geolocation.getCurrentPosition(position => {
+          const lat = position.coords.latitude, lng = position.coords.longitude;
+          leafletMap.setView([lat, lng], 17);
+          if (window.L && window.L.circleMarker) {
+            if (leafletNode._ulugbekGpsMarker) leafletNode._ulugbekGpsMarker.setLatLng([lat, lng]);
+            else leafletNode._ulugbekGpsMarker = window.L.circleMarker([lat, lng], {
+              radius: 9, color: "#fff", weight: 3, fillColor: "#1688e8", fillOpacity: 1
+            }).addTo(leafletMap).bindPopup("Sizning joylashuvingiz");
+            leafletNode._ulugbekGpsMarker.openPopup();
+          }
+          gpsButton.textContent = "◎ Meni ko‘rsat";
+        }, error => {
+          gpsButton.textContent = error.code === 1 ? "GPS ruxsati kerak" : "GPS topilmadi";
+          setTimeout(() => { gpsButton.textContent = "◎ Meni ko‘rsat"; }, 2400);
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+      };
+      dock.append(gpsButton);
+    }
     document.body.appendChild(dock);
 
     const attribution = document.createElement("div");
