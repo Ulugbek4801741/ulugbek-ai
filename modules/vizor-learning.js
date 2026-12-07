@@ -733,6 +733,9 @@ function createVizorLearning(options = {}) {
       if (!enrolled.rowCount) return null;
       return { userId: "teacher:" + teacherId, role: "O‘qituvchi", peerUserId: "student:" + requestedStudentId, peerRole: "O‘quvchi" };
     }
+    if (user.role === "teacher" && user.id === teacherId && !requestedStudentId) {
+      return { userId: "teacher:" + teacherId, role: "O‘qituvchi", peerUserId: "course-students:" + courseId, peerRole: "O‘quvchi" };
+    }
     return null;
   };
 
