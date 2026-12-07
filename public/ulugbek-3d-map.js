@@ -51,10 +51,10 @@
     document.body.appendChild(dock);
 
     const attribution = document.createElement("div");
-    attribution.textContent = "Tasvir: Esri · Bino va xarita ma’lumoti: OpenStreetMap / OpenFreeMap";
+    attribution.innerHTML = '<a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics, GIS User Community · © OpenStreetMap contributors · OpenFreeMap · © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>';
     attribution.style.cssText = "position:fixed;left:7px;bottom:5px;z-index:" +
       (Number.isFinite(z) ? z + 20 : 40) + ";padding:3px 6px;border-radius:5px;" +
-      "background:#ffffffd9;color:#25313d;font:9px system-ui,sans-serif;pointer-events:none;";
+      "background:#ffffffd9;color:#25313d;font:12px system-ui,sans-serif;pointer-events:auto;max-width:calc(100vw - 16px);";
     document.body.appendChild(attribution);
 
     const center = leafletMap.getCenter();
@@ -87,7 +87,7 @@
             attribution: "© OpenStreetMap contributors"
           },
           openfreemap: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
-          terrainDem: { type: "raster-dem", url: TERRAIN, tileSize: 256 }
+          terrainDem: { type: "raster-dem", url: TERRAIN, tileSize: 256, encoding: "terrarium" }
         },
         layers: [
           { id: "satellite-base", type: "raster", source: "satellite", layout: { visibility: "visible" } },
@@ -113,6 +113,16 @@
               "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, ["coalesce", ["get", "render_min_height"], 0]],
               "fill-extrusion-opacity": 0.94
             }
+          },
+          {
+            id: "transportation-labels", type: "symbol", source: "openfreemap", "source-layer": "transportation_name",
+            minzoom: 12,
+            layout: {
+              "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+              "text-font": ["Noto Sans Regular"], "text-size": 10,
+              "symbol-placement": "line", "text-max-angle": 30
+            },
+            paint: { "text-color": "#fff", "text-halo-color": "#25313b", "text-halo-width": 1.4 }
           },
           {
             id: "place-labels", type: "symbol", source: "openfreemap", "source-layer": "place",
