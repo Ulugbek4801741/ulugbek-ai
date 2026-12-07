@@ -527,4 +527,7 @@ const quickLocation=$("map-my-location");if(quickLocation)quickLocation.addEvent
 const mapMic=$("map-search-mic");
 if(mapMic&&("webkitSpeechRecognition" in window||"SpeechRecognition" in window)){mapMic.addEventListener("click",()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition,recognition=new Speech();recognition.lang="uz-UZ";recognition.onresult=e=>{mapSearch.value=e.results[0][0].transcript;mapSearch.dispatchEvent(new Event("change"))};recognition.onerror=()=>toast("Ovozli qidiruv ishlamadi.");recognition.start()})}else if(mapMic){mapMic.addEventListener("click",()=>toast("Ovozli qidiruv bu brauzerda mavjud emas."))}
 init();
+const taxiMapGpsButton=$("taxi-map-my-location");
+if(taxiMapGpsButton)taxiMapGpsButton.addEventListener("click",()=>{const existing=$("use-location");if(existing)existing.click();});
+
 })();
