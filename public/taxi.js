@@ -133,7 +133,7 @@ function startDriverGps(rideId){
  $("driver-online").checked=false;
  syncDriverOnlineUI(false);
  if($("driver-preview-gps"))$("driver-preview-gps").disabled=true;
- stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;if(window.ULUGBEKTrackRecorder){window.ULUGBEKTrackRecorder.start("taxi",rideId);window.ULUGBEKTrackRecorder.mount("gps-driver-status");}
+ stopDriverGps("GPS qayta ulanmoqda…");driverGpsRideId=rideId;if(window.ULUGBEKTrackRecorder){window.ULUGBEKTrackRecorder.start("taxi",rideId);window.ULUGBEKTrackRecorder.mount("driver-dashboard");}
  if(!driverGpsMap)driverGpsMap=makeLiveMap("driver-live-map");
  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
  const nativeStart=nativeGps("start",{endpointUrl:API+"/driver/location",bearerToken:driverToken,bodyFields:{rideId},cameraApiUrl:API_BASE+"/api/transport/cameras",navigationSteps:taxiNavSteps});
