@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T14:35:14.408Z",
+  "generatedAt": "2026-12-07T14:45:17.165Z",
   "mode": "read-only-public-source-review",
   "automaticCodeImport": false,
   "automaticDependencyInstall": false,
@@ -10,7 +10,7 @@
     {
       "repository": "nodejs/node",
       "reason": "Node.js runtime used by the backend",
-      "fetchedAt": "2026-12-07T14:35:13.266Z",
+      "fetchedAt": "2026-12-07T14:45:16.210Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "Node.js JavaScript runtime ✨🐢🚀✨",
@@ -28,7 +28,7 @@
     {
       "repository": "expressjs/express",
       "reason": "HTTP server framework used by the backend",
-      "fetchedAt": "2026-12-07T14:35:13.301Z",
+      "fetchedAt": "2026-12-07T14:45:16.247Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Fast, unopinionated, minimalist web framework for node.",
@@ -49,7 +49,7 @@
     {
       "repository": "ionic-team/capacitor",
       "reason": "Android application bridge",
-      "fetchedAt": "2026-12-07T14:35:13.303Z",
+      "fetchedAt": "2026-12-07T14:45:16.249Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "Build cross-platform Native Progressive Web Apps for iOS, Android, and the Web ⚡️",
@@ -70,7 +70,7 @@
     {
       "repository": "OWASP/NodeGoat",
       "reason": "Node.js application security learning reference",
-      "fetchedAt": "2026-12-07T14:35:13.304Z",
+      "fetchedAt": "2026-12-07T14:45:16.250Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The OWASP NodeGoat project provides an environment to learn how OWASP Top 10 security risks apply to web applications developed using Node.js and how to effectively address them.",
@@ -91,14 +91,14 @@
     {
       "repository": "langchain-ai/langchainjs",
       "reason": "Agent orchestration and retrieval patterns to evaluate",
-      "fetchedAt": "2026-12-07T14:35:13.306Z",
+      "fetchedAt": "2026-12-07T14:45:16.251Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The agent engineering platform",
       "htmlUrl": "https://github.com/langchain-ai/langchainjs",
       "defaultBranch": "main",
       "stars": 18387,
-      "pushedAt": "2026-12-07T14:32:22Z",
+      "pushedAt": "2026-12-07T14:38:11Z",
       "license": "MIT",
       "licenseDecision": "permissive-license-review-still-required",
       "latestRelease": {
@@ -112,7 +112,7 @@
     {
       "repository": "modelcontextprotocol/typescript-sdk",
       "reason": "Tool integration and capability protocol reference",
-      "fetchedAt": "2026-12-07T14:35:13.307Z",
+      "fetchedAt": "2026-12-07T14:45:16.253Z",
       "status": "license-review-required",
       "reviewRequired": true,
       "description": "The official TypeScript SDK for Model Context Protocol servers and clients",
@@ -130,7 +130,7 @@
     {
       "repository": "actions/runner",
       "reason": "CI runner and automation infrastructure reference",
-      "fetchedAt": "2026-12-07T14:35:13.308Z",
+      "fetchedAt": "2026-12-07T14:45:16.254Z",
       "status": "review-candidate",
       "reviewRequired": true,
       "description": "The Runner for GitHub Actions :rocket:",
