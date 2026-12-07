@@ -190,19 +190,19 @@ test("Wikipedia cleaner removes infobox template serialization and rejects conta
 
 
 test("Tatoeba searches are parallel but globally bounded and rate paced", async () => {
-  let active = 0, peak = 0;
+  let active = 0, peak = 0, nextId = 1;
   const fetchImpl = async url => {
     active += 1;
     peak = Math.max(peak, active);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise(resolve => setTimeout(resolve, 250));
     active -= 1;
     const query = new URL(url).searchParams.get("q") || "x";
-    return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: String(query.charCodeAt(0) + Math.floor(Math.random()*1000000)), text: "This is a sufficiently long sentence for testing parallel Tatoeba corpus requests." }] }) };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: String(nextId++), text: "This is a sufficiently long sentence for testing parallel Tatoeba corpus requests with " + query + "." }] }) };
   };
   await sources.fetchTatoeba("en", { fetchImpl });
   assert.ok(peak > 1, "more than one Tatoeba request should overlap");
   assert.ok(peak <= 8, "the global concurrency limit must not be exceeded");
   assert.equal(sources.status().parallelCollection, true);
   assert.equal(sources.status().maxConcurrentRequests, 8);
-  assert.ok(sources.status().lastSyncMetrics === undefined || sources.status().lastSyncMetrics.entriesPerMinute >= 0);
+  assert.ok(sources.status().lastSyncMetrics.entriesPerMinute >= 0);
 });
