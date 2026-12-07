@@ -123,7 +123,7 @@ function makeLiveMap(id, center=[39.7747,64.4286], zoom=14){
 }
 function nativeGps(method,options={}){const C=window.Capacitor;if(C?.Plugins?.BackgroundLocation?.[method])return C.Plugins.BackgroundLocation[method](options);if(typeof C?.nativePromise==="function")return C.nativePromise("BackgroundLocation",method,options);return null;}
 function stopDriverGps(message="GPS kuzatuv to‘xtatildi."){
- if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);const nativeStop=nativeGps("stop");if(nativeStop)nativeStop.catch(()=>{});
+ if(driverWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(driverWatchId);if(window.ULUGBEKTrackRecorder)window.ULUGBEKTrackRecorder.stop();const nativeStop=nativeGps("stop");if(nativeStop)nativeStop.catch(()=>{});
  driverWatchId=null;driverGpsRideId="";driverGpsLastSent=0;
  if($("gps-driver-status"))$("gps-driver-status").textContent=message;
 }
@@ -138,13 +138,14 @@ function startDriverGps(rideId){
  if(driverGpsMap)requestAnimationFrame(()=>driverGpsMap.invalidateSize());
  const nativeStart=nativeGps("start",{endpointUrl:API+"/driver/location",bearerToken:driverToken,bodyFields:{rideId},cameraApiUrl:API_BASE+"/api/transport/cameras",navigationSteps:taxiNavSteps});
  if(nativeStart){nativeStart.then(()=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Android fon GPS faol · doimiy bildirishnoma yoqildi";toast("Android fon GPS kuzatuvi ishga tushdi.");}).catch(err=>{if($("gps-driver-status"))$("gps-driver-status").textContent="Fon GPS xatosi: "+err.message;toast(err.message);});return;}
+ if(window.ULUGBEKTrackRecorder){window.ULUGBEKTrackRecorder.start("taxi",rideId);window.ULUGBEKTrackRecorder.mount("driver-dashboard");}
  if(!navigator.geolocation){toast("Bu qurilmada GPS mavjud emas.");return;}
  if(!window.isSecureContext){toast("GPS uchun HTTPS ulanishi kerak.");return;}
  if($("gps-driver-status"))$("gps-driver-status").textContent="GPS ruxsati kutilmoqda… (brauzer rejimi; ekran o‘chsa uzilishi mumkin)";
  driverWatchId=navigator.geolocation.watchPosition(async pos=>{
   if(!driverGpsRideId||driverGpsRideId!==rideId)return;
   const now=Date.now();if(now-driverGpsLastSent<4500)return;driverGpsLastSent=now;
-  const lat=pos.coords.latitude,lng=pos.coords.longitude;checkTaxiNavigation(lat,lng,pos.coords.speed==null?null:pos.coords.speed*3.6);
+  const lat=pos.coords.latitude,lng=pos.coords.longitude;if(window.ULUGBEKTrackRecorder)window.ULUGBEKTrackRecorder.record({lat,lng,speed:pos.coords.speed,accuracy:pos.coords.accuracy,heading:pos.coords.heading});checkTaxiNavigation(lat,lng,pos.coords.speed==null?null:pos.coords.speed*3.6);
   if(driverGpsMap){
    if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
    else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap).bindPopup("Sizning joylashuvingiz");
