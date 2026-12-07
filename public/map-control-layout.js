@@ -14,6 +14,10 @@
     seen.add(node);
     const key = node.id || (typeof node.className === "string" ? node.className.split(" ").filter(Boolean)[0] : "") || ("control-" + index);
     node.dataset.ulugbekMovable = "true";
+    // Mobile browsers otherwise convert a long touch into page/map panning and cancel Pointer Events.
+    node.style.touchAction = "none";
+    node.style.webkitUserSelect = "none";
+    node.style.userSelect = "none";
     node.title = (node.title ? node.title + " · " : "") + "Joyini o‘zgartirish uchun 2 soniya bosib turing, keyin suring";
     node.style.position = "fixed";
     node.style.left = "auto"; node.style.right = "auto";
@@ -50,12 +54,13 @@
         suppressClick = true;
         active = { x: node.getBoundingClientRect().left, y: node.getBoundingClientRect().top, w: node.getBoundingClientRect().width, h: node.getBoundingClientRect().height, sx: startPoint.x, sy: startPoint.y, id: startPoint.id };
         node.classList.add("ulugbek-longpress-active");
+        node.setAttribute("aria-label", "Tugmani surish rejimi yoqildi. Barmog‘ingizni suring.");
         try { node.setPointerCapture(startPoint.id); } catch (_) {}
       }, 2000);
     });
     node.addEventListener("pointermove", ev => {
       if (!startPoint || ev.pointerId !== startPoint.id) return;
-      if (!longPressed && Math.hypot(ev.clientX-startPoint.x, ev.clientY-startPoint.y) > 9) { clearHold(); startPoint = null; return; }
+      if (!longPressed && Math.hypot(ev.clientX-startPoint.x, ev.clientY-startPoint.y) > 18) { clearHold(); startPoint = null; return; }
       if (!active || ev.pointerId !== active.id) return;
       ev.preventDefault();
       const p = clamp(active.x + ev.clientX-active.sx, active.y + ev.clientY-active.sy, active.w, active.h);
@@ -67,6 +72,7 @@
       clearHold();
       if (active) {
         node.classList.remove("ulugbek-longpress-active");
+        node.removeAttribute("aria-label");
         save();
         active = null;
         if (suppressClick) setTimeout(() => { suppressClick = false; }, 0);
@@ -76,6 +82,7 @@
     node.addEventListener("pointerup", endMove);
     node.addEventListener("pointercancel", endMove);
     node.addEventListener("lostpointercapture", endMove);
+    node.addEventListener("contextmenu", ev => { ev.preventDefault(); });
     node.addEventListener("click", ev => { if (suppressClick) { ev.preventDefault(); ev.stopImmediatePropagation(); suppressClick = false; } }, true);
     resize.addEventListener("pointerdown", ev => {
       ev.preventDefault(); ev.stopPropagation();
