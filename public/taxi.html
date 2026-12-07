@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="private-calls.css">
 </head>
 <body>
+<button id="taxi-open-map" class="taxi-map-launch" type="button" hidden>Xaritani ochish</button>
+<div class="map-search-overlay"><div class="map-search"><span class="map-pin-logo">●</span><input id="map-search-text" type="search" placeholder="Qayerga borasiz?" aria-label="Manzil qidirish"><button type="button" id="map-search-mic" aria-label="Ovozli qidiruv">🎙</button><button id="taxi-close-map" class="taxi-map-close" type="button" aria-label="Qidiruvni tozalash">×</button></div><div class="map-category-row"><span>🚕 Taksi xaritasi</span><button type="button" id="map-my-location">◎ Mening joylashuvim</button></div></div>
 <div id="taxi-map" role="application" aria-label="Safar olish manzilini tanlash xaritasi"></div>
 <div class="taxi-shell">
 <header class="taxi-top">
