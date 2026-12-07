@@ -102,7 +102,7 @@ test("Wikipedia article HTML is imported only when its footer declares CC BY-SA"
  assert.ok(rows.every(row=>row.attribution.includes("Wikimedia contributors")));
 });
 
-test("Tatoeba fetch respects per-language 60/25/15 sentence collection caps",async()=>{
+test("Tatoeba fetch respects expanded per-language sentence collection caps",async()=>{
  const queryIds = new Map();
  const fetchImpl=async url=>{
   const q=new URL(url).searchParams.get("q")||"x";
