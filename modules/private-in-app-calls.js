@@ -46,6 +46,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     const actor = await identity(req, service, contextId);
     if (!actor) return res.status(403).json({ error: "Bu suhbat uchun qo‘ng‘iroq qilish ruxsati yo‘q." });
     if (actor.peerUserId === actor.userId) return res.status(409).json({ error: "O‘zingizga qo‘ng‘iroq qila olmaysiz." });
+    if (String(actor.peerUserId).startsWith("course-students:")) return res.status(400).json({ error: "O‘qituvchi o‘quvchini tanlashi kerak; bu rejim faqat kiruvchi qo‘ng‘iroqlarni qabul qiladi." });
     const now = Date.now();
     const session = {
       id: crypto.randomUUID(), service, contextId, status: "ringing",
@@ -72,7 +73,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
     const s = sessions.get(req.params.id);
     if (!s || s.status !== "ringing") return res.status(404).json({ error: "Kiruvchi qo‘ng‘iroq topilmadi yoki muddati tugagan." });
     const actor = await identity(req, s.service, s.contextId);
-    if (!actor || actor.userId !== s.recipient.userId || actor.peerUserId !== s.caller.userId) return res.status(403).json({ error: "Bu qo‘ng‘iroqqa javob berish huquqi yo‘q." });
+    if (!actor || actor.userId !== s.recipient.userId || (actor.peerUserId !== s.caller.userId && !(s.service === "learning" && actor.role === "O‘qituvchi" && String(actor.peerUserId).startsWith("course-students:")))) return res.status(403).json({ error: "Bu qo‘ng‘iroqqa javob berish huquqi yo‘q." });
     s.recipient.token = actor.token;
     s.status = "accepted"; s.updatedAt = Date.now();
     s.events.push({ seq: (s.events.at(-1)?.seq || 0) + 1, from: "system", type: "accepted", payload: {}, at: Date.now() });
@@ -87,7 +88,7 @@ function createPrivateCalls({ authorize, iceServers = [] } = {}) {
       res.status(403).json({ error: "Qo‘ng‘iroq sessiyasiga kirish taqiqlangan." }); return null;
     }
     const side = actor.userId === s.caller.userId ? "caller" : "recipient";
-    if (side === "caller" && actor.peerUserId !== s.recipient.userId || side === "recipient" && actor.peerUserId !== s.caller.userId) {
+    if (side === "caller" && actor.peerUserId !== s.recipient.userId || side === "recipient" && actor.peerUserId !== s.caller.userId && !(s.service === "learning" && actor.role === "O‘qituvchi" && String(actor.peerUserId).startsWith("course-students:"))) {
       res.status(403).json({ error: "Qo‘ng‘iroq ishtirokchilari mos kelmadi." }); return null;
     }
     return { s, side };
