@@ -171,6 +171,17 @@
       window.addEventListener("resize", () => map.resize(), { passive: true });
       requestAnimationFrame(() => map.resize());
     });
+    function syncVisibility() {
+      const visible = leafletNode.getClientRects().length > 0;
+      bg.style.display = visible ? "block" : "none";
+      dock.style.display = visible ? "flex" : "none";
+      attribution.style.display = visible ? "block" : "none";
+      if (visible && loaded) requestAnimationFrame(() => map.resize());
+    }
+    const visibilityObserver = new MutationObserver(syncVisibility);
+    visibilityObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "style", "hidden"] });
+    syncVisibility();
+
     map.on("error", event => {
       console.warn("ULUGBEK 3D map resource error:", event && event.error ? event.error.message : event);
     });
