@@ -2,6 +2,25 @@
 (()=> {
  const $=s=>document.querySelector(s),api=(window.ULUGBEK_API_BASE_URL||window.location.origin).replace(/\/$/,"")+"/api/learning",key="ulugbek-account-token";
  let token=localStorage.getItem(key)||localStorage.getItem("ulugbek-vizor-token")||"",currentUser=null,allCourses=[],promoIndex=0,currentLessonId=null,currentLiveUrl="";
+ const sharedThemes=["royal","ocean","emerald","gold","rose","sunset","ruby","cyber","minimal","carbon"];
+ function applySharedTheme(){
+  const theme=sharedThemes.includes(localStorage.getItem("market-theme"))?localStorage.getItem("market-theme"):"royal";
+  const mode=localStorage.getItem("market-mode")==="dark"?"dark":"light";
+  document.body.dataset.marketTheme=theme;document.body.dataset.marketMode=mode;
+  const picker=document.getElementById("ulugbek-shared-theme"),toggle=document.getElementById("ulugbek-shared-mode");
+  if(picker)picker.value=theme;
+  if(toggle){toggle.textContent=mode==="dark"?"☀":"☾";toggle.setAttribute("aria-label",mode==="dark"?"Yorug‘ rejimga o‘tish":"Qorong‘i rejimga o‘tish")}
+  document.documentElement.style.colorScheme=mode;
+ }
+ function initSharedTheme(){
+  applySharedTheme();
+  const picker=document.getElementById("ulugbek-shared-theme"),toggle=document.getElementById("ulugbek-shared-mode");
+  if(picker)picker.addEventListener("change",()=>{if(sharedThemes.includes(picker.value))localStorage.setItem("market-theme",picker.value);applySharedTheme()});
+  if(toggle)toggle.addEventListener("click",()=>{localStorage.setItem("market-mode",document.body.dataset.marketMode==="dark"?"light":"dark");applySharedTheme()});
+  window.addEventListener("storage",event=>{if(event.key==="market-theme"||event.key==="market-mode")applySharedTheme()});
+ }
+
+ initSharedTheme();
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const toast=m=>{const n=$("#toast");n.textContent=m;n.classList.add("show");clearTimeout(n._timer);n._timer=setTimeout(()=>n.classList.remove("show"),3000)};
  async function req(path,opts={}){const r=await fetch(api+path,{...opts,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({error:"Server javobi noto‘g‘ri."}));if(!r.ok){const error=Error(d.error||"So‘rov bajarilmadi.");error.data=d;throw error}return d}
