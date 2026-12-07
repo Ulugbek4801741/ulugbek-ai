@@ -324,3 +324,15 @@ body .step-pill,body .driver-live-label,body .driver-gps-chip{border-color:var(-
 /* Light palette surfaces and typography follow the selected marketplace theme. */
 body[data-market-mode="light"]{--bg:var(--shared-tint);--surface:#fff;--surface2:#fff;--text:var(--shared-ink);--ink:var(--shared-ink);--muted:var(--shared-muted);--line:var(--shared-line)}
 body[data-market-mode="light"] .taxi-top,body[data-market-mode="light"] .topbar,body[data-market-mode="light"] .bottom-nav{background:color-mix(in srgb,#fff 92%,var(--shared-tint))}
+
+
+/* FIX: taxi's upper navigation and floating driver header use the active palette. */
+body .taxi-top{background:var(--shared-tint)!important;border-bottom:2px solid color-mix(in srgb,var(--shared-accent) 35%,var(--shared-line))!important}
+body .brand-mark{background:var(--shared-accent)!important;color:#fff!important;box-shadow:0 3px 12px color-mix(in srgb,var(--shared-accent) 25%,transparent)!important}
+body .taxi-shortcuts a{color:var(--shared-accent)!important}
+body .driver-map-topbar{background:var(--shared-tint)!important;border:1px solid color-mix(in srgb,var(--shared-accent) 30%,var(--shared-line))!important}
+body .driver-brand-mark{background:var(--shared-accent)!important;color:#fff!important}
+body .driver-map-brand{color:var(--shared-ink)!important}
+body .driver-map-brand small{color:var(--shared-muted)!important}
+body .driver-gps-chip{background:color-mix(in srgb,var(--shared-accent) 12%,var(--shared-tint))!important;color:var(--shared-accent)!important;border-color:var(--shared-line)!important}
+body[data-market-mode="dark"] .taxi-top,body[data-market-mode="dark"] .driver-map-topbar{background:var(--surface)!important}
