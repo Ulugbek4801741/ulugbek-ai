@@ -53,3 +53,11 @@ body .step-pill,body .driver-live-label,body .driver-gps-chip{border-color:var(-
 /* Light palette surfaces and typography follow the selected marketplace theme. */
 body[data-market-mode="light"]{--bg:var(--shared-tint);--surface:#fff;--surface2:#fff;--text:var(--shared-ink);--ink:var(--shared-ink);--muted:var(--shared-muted);--line:var(--shared-line)}
 body[data-market-mode="light"] .taxi-top,body[data-market-mode="light"] .topbar,body[data-market-mode="light"] .bottom-nav{background:color-mix(in srgb,#fff 92%,var(--shared-tint))}
+
+
+/* FIX: the upper course header must visibly follow the selected palette. */
+body .topbar{background:var(--shared-tint)!important;border-bottom:2px solid color-mix(in srgb,var(--shared-accent) 35%,var(--shared-line))!important}
+body .brand-logo{background:linear-gradient(135deg,var(--shared-accent),color-mix(in srgb,var(--shared-accent) 62%,#18213d))!important;box-shadow:0 3px 12px color-mix(in srgb,var(--shared-accent) 24%,transparent)}
+body .profile-avatar{background:color-mix(in srgb,var(--shared-accent) 14%,var(--shared-tint))!important;color:var(--shared-accent)!important;border:1px solid color-mix(in srgb,var(--shared-accent) 24%,var(--shared-line))}
+body .topbar .account-btn,body .topbar .search-btn{background:var(--shared-accent)!important;border-color:var(--shared-accent)!important;color:#fff!important}
+body[data-market-mode="dark"] .topbar{background:var(--surface)!important}
