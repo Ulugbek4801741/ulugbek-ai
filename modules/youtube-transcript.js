@@ -157,9 +157,9 @@ async function importForLanguageLearning(input, options = {}) {
 }
 
 function status() {
-  return { ready: true, mode: "public-captions-only", loginRequired: false,
-    audioTranscription: false, privateOrMembersOnlyVideos: false,
-    note: "Ochiq subtitr bo‘lsa o‘qiydi. Subtitrsiz videoni audio orqali transkripsiya qilish uchun alohida ASR xizmati kerak." };
+  return { ready: true, mode: "public-manual-or-auto-captions", loginRequired: false,
+    audioTranscription: false, autoCaptionTranscripts: true, privateOrMembersOnlyVideos: false,
+    note: "Qo‘lda yozilgan yoki YouTube taqdim etgan avtomatik nutq subtitrlari matn sifatida o‘qiladi. Audio/video fayl yuklab olinmaydi; subtitrsiz video uchun alohida ruxsatli audio manbasi va ASR xizmati kerak." };
 }
 
 module.exports = { extractVideoId, extractJsonArray, parseTranscriptPayload, getTranscript, importForLanguageLearning, status };
