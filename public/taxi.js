@@ -457,7 +457,7 @@ async function refreshTrip(){
 function renderTrip(ride){
  const renderKey=JSON.stringify(ride);
  // Polling must not destroy/recreate the passenger map when ride data is unchanged.
- if(renderKey===lastTripRenderKey)return;
+ if(renderKey===lastTripRenderKey){if(!["completed","cancelled"].includes(ride.status))refreshTaxiChat();return;}
  lastTripRenderKey=renderKey;
  const offers=ride.offers||[];
  if(passengerGpsTimer){clearInterval(passengerGpsTimer);passengerGpsTimer=null;}
