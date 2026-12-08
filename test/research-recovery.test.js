@@ -6,7 +6,7 @@ const { recoverResearch, readableDistinctSources } = require("../modules/researc
 
 const pages = [
   { title: "Buxoro iqtisodiyoti", url: "https://example.uz/bukhara", pageRead: true, excerpt: "Buxoro viloyatida iqtisodiy faoliyat va ishlab chiqarish haqida batafsil ma'lumot." },
-  { title: "Buxoro statistikasi", url: "https://data.example.org/bukhara", pageRead: true, excerpt: "Buxoro hududida iqtisodiy faoliyat, sanoat va ishlab chiqarish ko'rsatkichlari." }
+  { title: "Buxoro iqtisodiyoti statistikasi", url: "https://data.example.org/bukhara", pageRead: true, excerpt: "Buxoro iqtisodiyoti, iqtisodiy faoliyat, sanoat va ishlab chiqarish ko'rsatkichlari." }
 ];
 
 test("second-pass research accepts an extractive answer only when two readable domains support it", async () => {
