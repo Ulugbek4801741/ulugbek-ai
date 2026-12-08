@@ -1903,7 +1903,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       });
     }
   }
-  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer, taskRouting.category === "education");
+  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer, taskRouting.category === "education" || taskRouting.category === "legal");
   const taskRoles = shouldResearch
     ? [...new Set([...taskRouting.roles, "researcher", "verifier"])].slice(0, 4)
     : taskRouting.roles;

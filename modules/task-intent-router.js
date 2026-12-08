@@ -2,7 +2,7 @@
 const RULES = [
  ["marketplace", /(?:onlayn\s+(?:magazin|do.kon|bozor)|internet\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu],
  ["legal", /(?:qonun|qonuniy|huquq|shartnoma|sud|soliq|litsenziya|mehnat kodeksi|legal|law|contract)/iu],
- ["coding", /(?:kod|dastur|program|debug|xato|bug|github|repo|android|apk|sayt|web.?app|api|render|deploy|python|javascript|kotlin|frontend|backend|interfeys|css|html)/iu],
+ ["coding", /(?:kod|dastur|program|debug|xato|bug|github|repo|android|apk|sayt|web.?app|api|render|deploy|python|javascript|kotlin|frontend|backend|interfeys|css|html|mikroservis|microservice|kubernetes|redis|kafka|grpc|autentifikats|authentication|latency|kechikish|login|parol|password|credential|jwt|oauth|token)/iu],
  ["translation", /(?:tarjima|translate|translation|inglizchaga|ruschaga|o.zbekchaga|tilga o.gir)/iu],
  ["document", /(?:hujjat|pdf|docx|word|excel|xlsx|hisobot|rezyume|resume|ariza|taqdimot|pptx)/iu],
  ["business", /(?:biznes|savdo|bozor|mijoz|daromad|xarajat|marketing|kompaniya|startap|business|sales)/iu],

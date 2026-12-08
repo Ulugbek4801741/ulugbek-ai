@@ -21,10 +21,12 @@ const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizla(?:b)?\s+ber\b
 function shouldRunResearch(intent, hasLocalAnswer, forceResearch = false) {
   if (!intent || intent.shouldSearch !== true) return false;
   if (forceResearch) return true;
-  // Fresh web evidence is mandatory for current, explicit, job and link searches.
-  // For ordinary questions, use a relevant local answer first to avoid needless network latency.
+  // Web access is a deliberate tool, not a prerequisite for answering.
+  // Ordinary conceptual/technical questions continue through local reasoning
+  // even when no cached answer exists or public search providers are unavailable.
+  // Current, explicit, job and link searches still require fresh evidence.
   if (intent.currentInfo || intent.explicitResearch || intent.isJobSearch || intent.isLinkSearch) return true;
-  return hasLocalAnswer !== true;
+  return false;
 }
 
 function detectSearchIntent(value) {

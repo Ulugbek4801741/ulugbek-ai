@@ -42,9 +42,9 @@ test("current, explicit, job and link searches always refresh public evidence", 
   }
 });
 
-test("questions without a relevant local answer fall back to public research", () => {
+test("ordinary conceptual questions stay local when no cached answer exists", () => {
   const intent = search.detectSearchIntent("Fotosintez qanday ishlaydi?");
-  assert.equal(search.shouldRunResearch(intent, false), true);
+  assert.equal(search.shouldRunResearch(intent, false), false);
 });
 
 test("greetings and arithmetic remain local", () => {
