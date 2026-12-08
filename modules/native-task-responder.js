@@ -6,12 +6,12 @@ const core=require("./universal-agent-core");
 const ANALYSIS_INTENT=/(?:tahlil|analiz|tekshir|sinov|test|debug|xato|muammo|algoritm|mantiq|ziddiyat|isbot|race\s*condition|poyga\s+holati|state\s*machine|holat\s+mashinasi|edge\s*case|sabab(?:ini)?\s+top)/iu;
 const PLAN_INTENT=/(?:biznes\s+reja|loyiha\s+reja|reja\s+tuz(?:ib)?|rejalashtir(?:ib)?|roadmap\s+tuz|plan\s+(?:tuz|yarat|create|make)|ishga\s+tushirish\s+reja)/iu;
 const BUSINESS_PLAN_INTENT=/(?:biznes\s+reja|biznesni\s+(?:boshlash|yo'lga\s+qo'yish)|marketing\s+reja|savdo\s+reja|do'kon\s+ochish\s+reja|startap\s+reja)/iu;
-const LOGIN_FAILURE_INTENT=/(?:\\b(?:login|log\\s*in|tizimga\\s+kir|akkauntga\\s+kir)\\b[\\s\\S]{0,180}\\b(?:parol|password|credential)\\w*[\\s\\S]{0,100}\\b(?:noto.?g.?ri|xato|wrong|incorrect|invalid)\\b|\\b(?:parol|password|credential)\\w*[\\s\\S]{0,100}\\b(?:noto.?g.?ri|xato|wrong|incorrect|invalid)\\b[\\s\\S]{0,100}\\b(?:login|kir|akkaunt)\\b)/iu;
+const LOGIN_FAILURE_INTENT=/(?:\b(?:login|log\s*in|tizimga\s+kir|akkauntga\s+kir)\b[\s\S]{0,180}\b(?:parol|password|credential)\w*[\s\S]{0,100}\b(?:noto.?g.?ri|xato|wrong|incorrect|invalid)\b|\b(?:parol|password|credential)\w*[\s\S]{0,100}\b(?:noto.?g.?ri|xato|wrong|incorrect|invalid)\b[\s\S]{0,100}\b(?:login|kir|akkaunt)\b)/iu;
 function respond(task,plan){
  const text=String(task||"").trim();
  if(!text)return null;
  if(LOGIN_FAILURE_INTENT.test(text))return {
-  reply:"Login oynasida quyidagi xabar chiqishi kerak:\\n\\n“Login yoki parol noto‘g‘ri. Ma’lumotlaringizni tekshirib, qayta urinib ko‘ring.”\\n\\nXavfsizlik uchun tizim login mavjud yoki mavjud emasligini alohida oshkor qilmasligi kerak. Parolni loglarga yozmang; urinishlarni tezlik cheklovi va zarur bo‘lsa vaqtinchalik bloklash bilan himoyalang. 420 ms kechikish bu xabar matnini o‘zgartirmaydi.",
+  reply:"Login oynasida quyidagi xabar chiqishi kerak:\n\n“Login yoki parol noto‘g‘ri. Ma’lumotlaringizni tekshirib, qayta urinib ko‘ring.”\n\nXavfsizlik uchun tizim login mavjud yoki mavjud emasligini alohida oshkor qilmasligi kerak. Parolni loglarga yozmang; urinishlarni tezlik cheklovi va zarur bo‘lsa vaqtinchalik bloklash bilan himoyalang. 420 ms kechikish bu xabar matnini o‘zgartirmaydi.",
   mode:"native-offline-technical-answer",
   agents:["ULUGBEK Universal Agent","Security Reasoner"],
   reasoning:{method:"deterministic-security-guidance",answerable:true,grounded:true,webRequired:false}
