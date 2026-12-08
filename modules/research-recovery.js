@@ -5,7 +5,7 @@ const defaultResearch = require("./multi-source-research");
 const defaultAnswerBuilder = require("./native-research-answer");
 
 function hostOf(value) {
-  try { return new URL(String(value || "")).hostname.toLowerCase().replace(/^www\\./, ""); }
+  try { return new URL(String(value || "")).hostname.toLowerCase().replace(/^www\./, ""); }
   catch (_) { return ""; }
 }
 
