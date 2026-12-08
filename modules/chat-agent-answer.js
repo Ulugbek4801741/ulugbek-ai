@@ -2,6 +2,7 @@
 
 const knowledgeStore=require("./knowledge-store");
 const languageCorpusStore=require("./language-corpus-store");
+const { solveFiveNodeCycle } = require("./five-node-cycle-solver");
 
 function extractOriginalTask(prompt) {
   const value = String(prompt || "").trim();
@@ -20,6 +21,8 @@ function createChatAgentAnswer(options = {}) {
   return async function answerForChat(prompt, entries = [], context = null) {
     const task=extractOriginalTask(prompt);
     if(!task)return null;
+    const deterministic = solveFiveNodeCycle(task);
+    if (deterministic) return { ...deterministic, knowledgeSources: [], provider: "local-constraint-solver" };
     let retrieved=[];
     try{
       const [stored,approved]=await Promise.all([
