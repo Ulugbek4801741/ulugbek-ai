@@ -14,6 +14,7 @@ const JOB_INTENT = /(?:\bish\s*(?:topib\s*ber|qidirib\s*ber|izlab\s*ber|kerak)\b
 const LINK_INTENT = /(?:\blink\w*|\bssilka\w*|\bhavola\w*|\bmanzil\w*|\bwebsite\w*|\bweb.?sayt\w*|\bsayt\w*|\bkanal\w*|\bakkaunt\w*|\bprofil\w*|\bvideo\w*|\bqidir(?:ib)?\s+ber\b|\btop(?:ib)?\s+ber\b|\bfind\b|\bsearch\b|\bwhere\s+can\s+i\b)/iu;
 const LOCAL_ONLY = /^(?:salom|assalomu alaykum|assalom alaykum|salom alaykum|hello|hi|hayrli tong|hayrli kun|hayrli kech|rahmat|katta rahmat|tashakkur|xayr|hayr|ko'rishguncha|ko'rishamiz|sen kimsan|siz kimsiz|isming nima|o'zing kimsan|nima qila olasan|nimalar qila olasan)[!.?\s]*$/iu;
 const MATH_ONLY = /^\s*[\d\s.,()+*/×÷%^-]+\s*(?:=|\?)*\s*$/u;
+const LOCAL_REASONING_INTENT = /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|yopiq halqa|yo.nalish zanjiri|shartlarga mos|yagona to.g.ri|raqamlar(?:ning)? yig.indisi|formula|tenglama|hisoblab ber|hisob-kitob|matematik)/iu;
 const CURRENT_INFO_INTENT = /(?:bugun|bugungi|hozir|ayni paytda|so'nggi|eng yangi|joriy|ob[- ]?havo|weather|today|right now|current|latest|breaking|сегодня|сейчас|последн\w*)/iu;
 const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizlab\s+ber\b|\btop(?:ib)?\s+ber\b|\binternetdan\s+(?:qidir|izla)\b|\bsearch\b|\bfind\b|\blook up\b|\bнайди\b|\bпоищи\b)/iu;
 
@@ -34,9 +35,10 @@ function detectSearchIntent(value) {
   const localOnly = !text || LOCAL_ONLY.test(text) || MATH_ONLY.test(text);
   const currentInfo = CURRENT_INFO_INTENT.test(text);
   const explicitResearch = EXPLICIT_RESEARCH_INTENT.test(text);
-  const shouldSearch = !localOnly;
-  return { shouldSearch, isJobSearch, isLinkSearch, platforms, currentInfo,
-    reason: localOnly ? "local-dialogue-or-arithmetic" : isJobSearch ? "job-search" : isLinkSearch ? "link-discovery" : currentInfo ? "current-information" : explicitResearch ? "explicit-research-request" : "general-research" };
+  const localReasoning = LOCAL_REASONING_INTENT.test(text) && !currentInfo && !explicitResearch && !isJobSearch && !isLinkSearch;
+  const shouldSearch = !localOnly && !localReasoning;
+  return { shouldSearch, isJobSearch, isLinkSearch, platforms, currentInfo, localReasoning,
+    reason: localOnly ? "local-dialogue-or-arithmetic" : localReasoning ? "local-reasoning-or-mathematics" : isJobSearch ? "job-search" : isLinkSearch ? "link-discovery" : currentInfo ? "current-information" : explicitResearch ? "explicit-research-request" : "general-research" };
 }
 function cleanText(value, max = 1200) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
