@@ -65,7 +65,9 @@ function solveProjectSchedule(value){
   rows.push("| "+formatHour(a)+"–"+formatHour(b)+"-soat | "+workers.map(w=>active.find(x=>x.workers.includes(w))?.id||"Bo‘sh").join(" | ")+" |");
  }
  const table=["| Soat oralig‘i | "+workers.join(" | ")+" |","|---|"+workers.map(()=>"---").join("|")+"|",...rows].join("\n");
- const lower=Object.values(s).reduce((n,x)=>n+x.duration,0)+Object.values(tasks).reduce((n,t)=>n+Math.max(0,...t.predecessors.map(p=>p.lag)),0);
+ const finish={};
+ const pathEnd=id=>{if(finish[id]!==undefined)return finish[id];const task=tasks[id];finish[id]=s[id].duration+Math.max(0,...task.predecessors.map(p=>pathEnd(p.id)+p.lag));return finish[id];};
+ const lower=Math.max(...Object.keys(tasks).map(pathEnd));
  const proof=Math.abs(solution.makespan-lower)<1e-8
   ?"Matematik isbot: har bir modulga eng tez ruxsat etilgan ikki ishchi biriktirilganda davomiyliklar "+Object.values(s).map(x=>x.id+" — "+formatHour(x.duration)+"-soat").join(", ")+". Majburiy bog‘lanishlar va kutish oralig‘i bilan quyi chegara "+formatHour(lower)+"-soat. Jadval shu chegaraga yetadi; undan qisqa jadval yo‘q."
   :"Matematik isbot: barcha topologik tartiblar va ishchi biriktirishlari to‘liq tekshirildi ("+solution.examined+" ta holat). Har bir holatda resurs to‘qnashuvlari va majburiy kutishlar hisoblandi. Eng kichik yakunlanish "+formatHour(solution.makespan)+"-soat.";
