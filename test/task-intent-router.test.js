@@ -17,3 +17,21 @@ test("English help requests are recognized as education and researched",()=>{
  assert.equal(r.category,"education");
  assert.equal(r.needsWebResearch,false);
 });
+
+test("reasoning and algorithm questions do not become job searches",()=>{
+ for(const q of [
+  "Xotiradan qo‘shimcha massiv ishlatmasdan tushib qolgan sonni topish algoritmini tushuntir",
+  "Quyidagi mantiqiy ziddiyatni tahlil qil",
+  "Millionlab foydalanuvchili tizimdagi bottlenecklarni tushuntir"
+ ]){
+  const r=route(q);
+  assert.notEqual(r.category,"research",q);
+  assert.notEqual(r.category,"business",q);
+  assert.equal(r.needsWebResearch,false,q);
+ }
+});
+test("explicit vacancy searches still use research routing",()=>{
+ const r=route("Buxoroda ish qidirib ber");
+ assert.equal(r.category,"research");
+ assert.equal(r.needsWebResearch,true);
+});
