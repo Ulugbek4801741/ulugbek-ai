@@ -18,10 +18,10 @@ test("finds the globally optimal schedule and proves the critical-path lower bou
  assert.match(result.reply,/10-soat/);
  assert.match(result.reply,/A \| B \| C/);
  assert.match(result.reply,/Matematik isbot/);
- assert.equal(result.reasoning.modules.find(x=>x.id==="X").start,0);
- assert.equal(result.reasoning.modules.find(x=>x.id==="Y").start,8/3);
- assert.equal(result.reasoning.modules.find(x=>x.id==="Z").start,14/3);
- assert.equal(result.reasoning.modules.find(x=>x.id==="W").start,8);
+ assert.ok(Math.abs(result.reasoning.modules.find(x=>x.id==="X").start-0)<1e-9);
+ assert.ok(Math.abs(result.reasoning.modules.find(x=>x.id==="Y").start-8/3)<1e-9);
+ assert.ok(Math.abs(result.reasoning.modules.find(x=>x.id==="Z").start-14/3)<1e-9);
+ assert.ok(Math.abs(result.reasoning.modules.find(x=>x.id==="W").start-8)<1e-9);
 });
 test("does not claim a schedule for unrelated or incomplete prompts",()=>{
  assert.equal(solveProjectSchedule("Menga biznes reja tuzib ber"),null);
