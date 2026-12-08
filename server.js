@@ -1925,7 +1925,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         legalFleetResult = legalParallel.result;
         legalAnswer = { reply: legalFleetResult.reply, modelUsed: legalFleetResult.modelUsed || null, reasoning: legalFleetResult.reasoning || null };
       }
-      if (!legalAnswer && !FREE_NATIVE_MODE) {
+      if (!legalAnswer && MODEL_ALLOWED) {
         try { legalAnswer = await singleAgent.answer(conversationMessage, legalEvidence.results, legalContext); } catch (_) {}
       }
       if (!legalAnswer?.reply) {
@@ -2061,7 +2061,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       try { result = await singleAgent.answer(conversationMessage, evidence.slice(0, 5), conversationContext); }
       catch (_) {}
     }
-    if (!result && !FREE_NATIVE_MODE) {
+    if (!result && MODEL_ALLOWED) {
       try { result = await singleAgent.answer(conversationMessage, evidence, conversationContext); } catch (_) {}
     }
 
