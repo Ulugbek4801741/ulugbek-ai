@@ -7,7 +7,7 @@ const RULES = [
  ["translation", /(?:tarjima|translate|translation|inglizchaga|ruschaga|o.zbekchaga|tilga o.gir)/iu],
  ["document", /(?:hujjat|pdf|docx|word|excel|xlsx|hisobot|rezyume|resume|ariza|taqdimot|pptx)/iu],
  ["business", /(?:biznes|savdo|bozor|mijoz|daromad|xarajat|marketing|kompaniya|startap|business|sales)/iu],
- ["education", /(?:o.rgan|dars|ta.lim|kurs|tushuntir|misol bilan|mashq|lesson|teach|learn)/iu],
+ ["education", /(?:ingliz|english).{0,40}(?:tilidan|language).{0,40}(?:yordam|help)|(?:o.rgan|dars|ta.lim|kurs|tushuntir|misol bilan|mashq|lesson|teach|learn)/iu],
  ["creative", /(?:yozib ber|she.r|hikoya|ssenariy|post|reklama matni|g.oya|design|dizayn|logo|ijodiy|creative)/iu],
  ["math", /(?:hisobla|matematika|formula|tenglama|foiz|percentage|calculate|\d\s*[+*\\/×÷-]\s*\d)/iu]
 ];

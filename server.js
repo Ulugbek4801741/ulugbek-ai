@@ -1802,7 +1802,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   let storedKnowledge = [];
   let corpusKnowledge = [];
   try {
-    [localKnowledge, cachedKnowledge, storedKnowledge] = await Promise.all([
+    [localKnowledge, cachedKnowledge, storedKnowledge, corpusKnowledge] = await Promise.all([
       // Keep the approved learning corpus small on Render Free. Full BM25
       // index loading is opt-in because a large JSONL corpus can consume the heap.
       process.env.ENABLE_HEAVY_KNOWLEDGE_SEARCH === "true"
@@ -1831,7 +1831,9 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       ...relevantStoredKnowledge.map(item => ({ ...item, status: "approved-local-knowledge", sourceQuality: 4 }))],
     conversationContext
   );
-  const hasLocalAnswer = localCandidate?.reasoning?.answerable === true;
+  const hasLocalAnswer = localCandidate?.reasoning?.answerable === true &&
+    (localCandidate.reasoning.method === "built-in-dialogue" ||
+      sourceRelevance.scoreSource(conversationMessage, { title: "", snippet: localCandidate.reply }).relevant);
   // Keep known native answers local, but do not bypass configured models for unrelated dialogue.
   const simpleDefinitionRequest = /(?:sun['’‘ʻʼ]?iy intellekt|artificial intelligence|\bai\b).{0,45}(?:nima|degani|tushuntir)|(?:nima|degani).{0,45}(?:sun['’‘ʻ]?iy intellekt|artificial intelligence)/iu.test(conversationMessage);
   const deterministicNativeRequest = /termux.{0,180}(?:agent|yordamchi|sun'iy endilik).{0,180}(?:kod|cod|code|yoz|yarat)|(?:nusxa|copy).{0,80}(?:kod|cod|code)|(?:temur\s*(?:lang|lank|lenk)|tamerlan|amir\s*temur)|^(?:menga\s+)?yordam\s+ber(?:\s+(?:olasanmi|olasizmi)|a\s+(?:olasanmi|olasizmi)|ing)?[!? .]*$|(?:agent|yordamchi).{0,120}(?:kod|cod|code|dastur).{0,45}(?:yoz|yarat)|(?:agent|yordamchi).{0,100}(?:yoz|yarat).{0,60}(?:kod|cod|code|dastur)/iu.test(conversationMessage);
@@ -1895,7 +1897,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       });
     }
   }
-  const shouldResearch = searchIntent.shouldSearch;
+  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer, taskRouting.category === "education");
   const taskRoles = shouldResearch
     ? [...new Set([...taskRouting.roles, "researcher", "verifier"])].slice(0, 4)
     : taskRouting.roles;
