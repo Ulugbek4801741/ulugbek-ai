@@ -17,6 +17,14 @@ const MATH_ONLY = /^\s*[\d\s.,()+*/×÷%^-]+\s*(?:=|\?)*\s*$/u;
 const CURRENT_INFO_INTENT = /(?:bugun|bugungi|hozir|ayni paytda|so'nggi|eng yangi|joriy|ob[- ]?havo|weather|today|right now|current|latest|breaking|сегодня|сейчас|последн\w*)/iu;
 const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\b|\bizlab\b|\btop(?:ib)?\b|\bsearch\b|\bfind\b|\blook up\b|\bнайди\b|\bпоищи\b)/iu;
 
+function shouldRunResearch(intent, hasLocalAnswer) {
+  if (!intent || intent.shouldSearch !== true) return false;
+  // Fresh web evidence is mandatory for current, explicit, job and link searches.
+  // For ordinary questions, use a relevant local answer first to avoid needless network latency.
+  if (intent.currentInfo || intent.explicitResearch || intent.isJobSearch || intent.isLinkSearch) return true;
+  return hasLocalAnswer !== true;
+}
+
 function detectSearchIntent(value) {
   const text = String(value || "").trim();
   const isJobSearch = JOB_INTENT.test(text);
@@ -229,4 +237,4 @@ function formatEvidenceReply(results, reason = "") {
     : "Hozircha savolga ishonchli yakuniy javob tuzish uchun yetarli tasdiqlangan dalil topilmadi. Qidiruv parchalari fakt sifatida qabul qilinmadi.";
   return message + " Bilmagan ma’lumotimni taxmin qilib aytmayman.";
 }
-module.exports = { selectResearchQueries, detectSearchIntent, isCurrentPopulationQuestion, isCurrentPopulationEvidence, filterCurrentPopulationEvidence, buildUniversalSearchQuery, buildUniversalSearchQueries, searchWeb, cleanText, removeWeatherWidgetContent, evidenceEntries, formatEvidenceReply, sourceRelevance };
+module.exports = { selectResearchQueries, detectSearchIntent, shouldRunResearch, isCurrentPopulationQuestion, isCurrentPopulationEvidence, filterCurrentPopulationEvidence, buildUniversalSearchQuery, buildUniversalSearchQueries, searchWeb, cleanText, removeWeatherWidgetContent, evidenceEntries, formatEvidenceReply, sourceRelevance };
