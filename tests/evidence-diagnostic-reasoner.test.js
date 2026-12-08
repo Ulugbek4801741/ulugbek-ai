@@ -31,7 +31,8 @@ test("routes a log-based incident question through the main chat's native fast p
 test("classifies supplied diagnostic evidence as local reasoning, not mandatory web research", () => {
   const intent = universalSearch.detectSearchIntent(reportQuestion);
   assert.equal(intent.localReasoning, true);
-  assert.equal(universalSearch.shouldRunResearch(intent, false, false), false);
+  assert.equal(universalSearch.shouldRunResearch(intent, true, false), false);
+  assert.equal(universalSearch.shouldRunResearch(intent, false, false), true);
 });
 
 test("extracts explicit timeout duration and unit", () => {
