@@ -17,8 +17,9 @@ const MATH_ONLY = /^\s*[\d\s.,()+*/×÷%^-]+\s*(?:=|\?)*\s*$/u;
 const CURRENT_INFO_INTENT = /(?:bugun|bugungi|hozir|ayni paytda|so'nggi|eng yangi|joriy|ob[- ]?havo|weather|today|right now|current|latest|breaking|сегодня|сейчас|последн\w*)/iu;
 const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\b|\bizlab\b|\btop(?:ib)?\b|\bsearch\b|\bfind\b|\blook up\b|\bнайди\b|\bпоищи\b)/iu;
 
-function shouldRunResearch(intent, hasLocalAnswer) {
+function shouldRunResearch(intent, hasLocalAnswer, forceResearch = false) {
   if (!intent || intent.shouldSearch !== true) return false;
+  if (forceResearch) return true;
   // Fresh web evidence is mandatory for current, explicit, job and link searches.
   // For ordinary questions, use a relevant local answer first to avoid needless network latency.
   if (intent.currentInfo || intent.explicitResearch || intent.isJobSearch || intent.isLinkSearch) return true;
