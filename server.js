@@ -2144,14 +2144,15 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     const nativeBrain = require("./lab-learning-worker");
     const answerWithOneAgent = async entries => {
       // One bounded agent call; no specialist fan-out on the free instance.
+      if (FREE_NATIVE_MODE) return nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 8), conversationContext);
       if (!singleAgent.status().configured && localCandidate?.reasoning?.answerable === true &&
           localCandidate.reasoning.method === "built-in-dialogue" && localCandidate.reply) return localCandidate;
       const modelAnswer = await singleAgent.answer(conversationMessage, entries.slice(0, 5), conversationContext);
-      return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 5), conversationContext);
+      return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 8), conversationContext);
     };
     let learned = [...relevantLocalKnowledge, ...relevantCachedKnowledge, ...relevantStoredKnowledge].slice(0, 8);
-    const parallel = taskRouting.category === "conversation"
-      ? { used: false, reason: "trivial-conversation" }
+    const parallel = FREE_NATIVE_MODE || taskRouting.category === "conversation"
+      ? { used: false, reason: FREE_NATIVE_MODE ? "free-native-mode" : "trivial-conversation" }
       : await universalChatOrchestrator.run({
         task: conversationMessage,
         roles: taskRouting.roles.slice(0, 2),
