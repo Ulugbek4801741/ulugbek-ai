@@ -21,8 +21,6 @@ const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizla(?:b)?\s+ber\b
 function shouldRunResearch(intent, hasLocalAnswer, forceResearch = false) {
   if (!intent || intent.shouldSearch !== true) return false;
   if (forceResearch) return true;
-  // Stable reasoning and user-supplied diagnostic evidence should be analyzed locally first.
-  if (intent.localReasoning) return false;
   // Current facts and explicit discovery requests always require fresh evidence.
   if (intent.currentInfo || intent.explicitResearch || intent.isJobSearch || intent.isLinkSearch) return true;
   // For every other substantive question, use the approved local answer when
