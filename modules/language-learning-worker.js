@@ -4,6 +4,7 @@ const languageCognition=require("./language-cognition");
 const openLanguageSources=require("./open-language-sources");
 const agentPermissions=require("../agent-permissions");
 const languageCorpusStore=require("./language-corpus-store");
+const { shouldSyncOpenLanguageSources } = require("./autonomous-language-policy");
 const DATA_DIR=path.resolve(process.env.ULUGBEK_DATA_DIR||path.join(__dirname,"..","data"));
 const KNOWLEDGE_FILE=path.join(DATA_DIR,"knowledge.json");
 const INTERVAL_MS=Math.max(60000,Number(process.env.LANGUAGE_TRAINING_INTERVAL_MS)||60000);
@@ -11,7 +12,7 @@ let timer=null,running=false,stopped=true,started=false,startedAt=null,lastRunAt
 async function readKnowledge(){try{const data=JSON.parse(await fs.readFile(KNOWLEDGE_FILE,"utf8"));return Array.isArray(data)?data:[];}catch(e){if(e.code==="ENOENT")return[];throw e;}}
 async function cycle(options={}){
  if(running||(stopped&&options.force!==true))return;running=true;lastRunAt=new Date().toISOString();
- try{await agentPermissions.load();const capabilities=agentPermissions.snapshot().capabilities;const mayResearch=capabilities.internet_research?.enabled===true;const maySave=capabilities.knowledge_save?.enabled===true;if(mayResearch&&maySave)await openLanguageSources.sync();await languageCognition.initialize();let entries=await readKnowledge();if(languageCorpusStore.isConfigured()){const fingerprint=crypto.createHash("sha256").update(JSON.stringify(entries)).digest("hex");if(fingerprint!==lastPersistedFingerprint){const stored=await languageCorpusStore.persistEntries(entries);lastPersistedFingerprint=fingerprint;lastDatabaseSync={...stored,storage:"neon-postgresql"};}entries=await languageCorpusStore.loadEntries();if(lastDatabaseSync)lastDatabaseSync.loadedSources=entries.length;}const trainingFingerprint=crypto.createHash("sha256").update(JSON.stringify(entries)).digest("hex");if(trainingFingerprint!==lastTrainedFingerprint){lastResult=await languageCognition.trainFromEntries(entries);lastTrainedFingerprint=trainingFingerprint;}lastError=null;}
+ try{await agentPermissions.load();const capabilities=agentPermissions.snapshot().capabilities;if(shouldSyncOpenLanguageSources(capabilities))await openLanguageSources.sync();await languageCognition.initialize();let entries=await readKnowledge();if(languageCorpusStore.isConfigured()){const fingerprint=crypto.createHash("sha256").update(JSON.stringify(entries)).digest("hex");if(fingerprint!==lastPersistedFingerprint){const stored=await languageCorpusStore.persistEntries(entries);lastPersistedFingerprint=fingerprint;lastDatabaseSync={...stored,storage:"neon-postgresql"};}entries=await languageCorpusStore.loadEntries();if(lastDatabaseSync)lastDatabaseSync.loadedSources=entries.length;}const trainingFingerprint=crypto.createHash("sha256").update(JSON.stringify(entries)).digest("hex");if(trainingFingerprint!==lastTrainedFingerprint){lastResult=await languageCognition.trainFromEntries(entries);lastTrainedFingerprint=trainingFingerprint;}lastError=null;}
  catch(e){lastError=String(e.message||e).slice(0,240);}
  finally{running=false;if(started&&!stopped){const elapsed=Date.now()-Date.parse(lastRunAt||new Date().toISOString());timer=setTimeout(cycle,Math.max(0,INTERVAL_MS-elapsed));}}
 }
