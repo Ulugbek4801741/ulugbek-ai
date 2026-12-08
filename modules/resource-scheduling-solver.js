@@ -66,10 +66,10 @@ function solveProjectSchedule(value){
  }
  const table=["| Soat oralig‘i | "+workers.join(" | ")+" |","|---|"+workers.map(()=>"---").join("|")+"|",...rows].join("\n");
  const finish={};
- const pathEnd=id=>{if(finish[id]!==undefined)return finish[id];const task=tasks[id];finish[id]=s[id].duration+Math.max(0,...task.predecessors.map(p=>pathEnd(p.id)+p.lag));return finish[id];};
+ const pathEnd=id=>{if(finish[id]!==undefined)return finish[id];const task=tasks[id];finish[id]=task.duration/parsed.speedup+Math.max(0,...task.predecessors.map(p=>pathEnd(p.id)+p.lag));return finish[id];};
  const lower=Math.max(...Object.keys(tasks).map(pathEnd));
  const proof=Math.abs(solution.makespan-lower)<1e-8
-  ?"Matematik isbot: har bir modulga eng tez ruxsat etilgan ikki ishchi biriktirilganda davomiyliklar "+Object.values(s).map(x=>x.id+" — "+formatHour(x.duration)+"-soat").join(", ")+". Majburiy bog‘lanishlar va kutish oralig‘i bilan quyi chegara "+formatHour(lower)+"-soat. Jadval shu chegaraga yetadi; undan qisqa jadval yo‘q."
+  ?"Matematik isbot: har bir modulga eng tez ruxsat etilgan ikki ishchi biriktirilganda davomiyliklar "+Object.values(tasks).map(x=>x.id+" — "+formatHour(x.duration/parsed.speedup)+"-soat").join(", ")+". Majburiy bog‘lanishlar va kutish oralig‘i bilan quyi chegara "+formatHour(lower)+"-soat. Jadval shu chegaraga yetadi; undan qisqa jadval yo‘q."
   :"Matematik isbot: barcha topologik tartiblar va ishchi biriktirishlari to‘liq tekshirildi ("+solution.examined+" ta holat). Har bir holatda resurs to‘qnashuvlari va majburiy kutishlar hisoblandi. Eng kichik yakunlanish "+formatHour(solution.makespan)+"-soat.";
  return {reply:"Eng qisqa yakunlanish: "+formatHour(solution.makespan)+"-soat.\n\n"+table+"\n\n"+proof,mode:"verified-resource-constrained-schedule",webSearchUsed:false,reasoning:{method:"exhaustive-topological-order-and-worker-assignment-enumeration",answerable:true,optimal:true,makespanHours:solution.makespan,examinedAssignments:solution.examined,workers,modules:Object.values(s)}};
 }
