@@ -22,9 +22,9 @@ function parseProjectSchedulePrompt(value){
   const t=line.match(/\b([A-Z])\s+moduli\b/iu);if(!t)continue;
   const target=t[1].toUpperCase();if(!tasks[target])continue;
   const p=line.match(/\b([A-Z])\s+tugamasdan\s+boshlanmaydi/iu);
-  if(p&&tasks[p[1].toUpperCase()])tasks[target].predecessors.push({id:p[1].toUpperCase(),lag:0});
+  if(p&&tasks[p[1].toUpperCase()])tasks[target].predecessors.push({id:p[1].toUpperCase(),lag:0,type:"finish"});
   const lag=line.match(/\b([A-Z])\s+boshlanganidan\s+kamida\s+(\d+(?:[.,]\d+)?)\s+soat\s+o['’ʻ]?tib/iu);
-  if(lag&&tasks[lag[1].toUpperCase()])tasks[target].predecessors.push({id:lag[1].toUpperCase(),lag:Number(lag[2].replace(",","."))});
+  if(lag&&tasks[lag[1].toUpperCase()])tasks[target].predecessors.push({id:lag[1].toUpperCase(),lag:Number(lag[2].replace(",",".")),type:"start"});
   const ex=line.match(/\b([A-Z])\s+bilan\s+bir\s+vaqtda\s+ishlay\s+olmaydi/iu);
   if(ex&&tasks[ex[1].toUpperCase()])tasks[target].exclusive.push(ex[1].toUpperCase());
  }
@@ -41,7 +41,7 @@ function solveParsedSchedule(parsed){
    examined++;const done={};
    for(const id of order){
     const task=tasks[id],team=teams[id],duration=task.duration/(team.length===2?speedup:1);
-    let start=Math.max(0,...task.predecessors.map(p=>done[p.id].end+p.lag)),changed=true;
+    let start=Math.max(0,...task.predecessors.map(p=>(p.type==="start"?done[p.id].start:done[p.id].end)+p.lag)),changed=true;
     while(changed){changed=false;const conflicts=Object.entries(done).filter(([other,prior])=>{
      const overlap=start<prior.end-1e-9&&start+duration>prior.start+1e-9;
      return overlap&&(team.some(w=>teams[other].includes(w))||task.exclusive.includes(other)||tasks[other].exclusive.includes(id));
@@ -65,9 +65,12 @@ function solveProjectSchedule(value){
   rows.push("| "+formatHour(a)+"–"+formatHour(b)+"-soat | "+workers.map(w=>active.find(x=>x.workers.includes(w))?.id||"Bo‘sh").join(" | ")+" |");
  }
  const table=["| Soat oralig‘i | "+workers.join(" | ")+" |","|---|"+workers.map(()=>"---").join("|")+"|",...rows].join("\n");
- const finish={};
- const pathEnd=id=>{if(finish[id]!==undefined)return finish[id];const task=tasks[id];finish[id]=task.duration/parsed.speedup+Math.max(0,...task.predecessors.map(p=>pathEnd(p.id)+p.lag));return finish[id];};
- const lower=Math.max(...Object.keys(tasks).map(pathEnd));
+ const optimistic={};
+ for(const id of solution.order){
+  const task=tasks[id],start=Math.max(0,...task.predecessors.map(p=>(p.type==="start"?optimistic[p.id].start:optimistic[p.id].end)+p.lag));
+  const duration=task.duration/parsed.speedup;optimistic[id]={start,end:start+duration};
+ }
+ const lower=Math.max(...Object.values(optimistic).map(x=>x.end));
  const proof=Math.abs(solution.makespan-lower)<1e-8
   ?"Matematik isbot: har bir modulga eng tez ruxsat etilgan ikki ishchi biriktirilganda davomiyliklar "+Object.values(tasks).map(x=>x.id+" — "+formatHour(x.duration/parsed.speedup)+"-soat").join(", ")+". Majburiy bog‘lanishlar va kutish oralig‘i bilan quyi chegara "+formatHour(lower)+"-soat. Jadval shu chegaraga yetadi; undan qisqa jadval yo‘q."
   :"Matematik isbot: barcha topologik tartiblar va ishchi biriktirishlari to‘liq tekshirildi ("+solution.examined+" ta holat). Har bir holatda resurs to‘qnashuvlari va majburiy kutishlar hisoblandi. Eng kichik yakunlanish "+formatHour(solution.makespan)+"-soat.";
