@@ -66,3 +66,27 @@ test("education requests can force fresh sources even when local knowledge exist
   const intent = search.detectSearchIntent("Ingliz tilini o'rganish uchun dars ber");
   assert.equal(search.shouldRunResearch(intent, true, true), true);
 });
+
+test("algorithm wording is not mistaken for job or link search",()=>{
+ for(const q of [
+  "Xotiradan qo‘shimcha massiv ishlatmasdan sonni topish algoritmi",
+  "Bir million foydalanuvchi uchun keshlash nima?",
+  "Bu xulosadagi mantiqiy xatoni tushuntir"
+ ]){
+  const intent=search.detectSearchIntent(q);
+  assert.equal(intent.isJobSearch,false,q);
+  assert.equal(intent.isLinkSearch,false,q);
+  assert.equal(intent.explicitResearch,false,q);
+ }
+});
+test("explicit job and link discovery remain searchable",()=>{
+ assert.equal(search.detectSearchIntent("Buxoroda ish qidirib ber").isJobSearch,true);
+ assert.equal(search.detectSearchIntent("Telegram kanal havolasini topib ber").isLinkSearch,true);
+});
+test("business plan includes practical outreach and advertisement templates",()=>{
+ const planner=require("../modules/native-task-responder");
+ const result=planner.respond("Menga biznes reja, mijoz topish, reklama va sotuv bo‘yicha amaliy yordam ber");
+ assert.match(result.reply,/Mijozga yuborish uchun tayyor xabar/);
+ assert.match(result.reply,/Bepul reklama posti namunasi/);
+ assert.doesNotMatch(result.reply,/CORE reja toifasi|Tashqi amallar avtomatik bajarilmadi/i);
+});
