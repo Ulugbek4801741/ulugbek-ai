@@ -1784,6 +1784,9 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       safety: { intervention: true, category: conversationContext.ethics.category }
     });
   }
+  // Solve supported finite resource-constrained schedules exactly before web research.
+  const resourceSchedule = require("./modules/resource-scheduling-solver").solveProjectSchedule(conversationMessage);
+  if (resourceSchedule) return res.json({ ...resourceSchedule, agents: ["ULUGBEK Universal Agent", "Constraint Solver", "Schedule Optimizer", "Verifier"], cognition });
   // Solve supported finite constraint-cycle puzzles locally; no internet dependency.
   const constraintCycle = require("./modules/constraint-cycle-solver").solveFourNodeCycle(conversationMessage);
   if (constraintCycle) return res.json({ ...constraintCycle, agents: ["ULUGBEK Universal Agent", "Constraint Solver", "Verifier"], webSearchUsed: false, cognition });
