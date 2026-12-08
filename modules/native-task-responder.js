@@ -11,6 +11,8 @@ const LOGIN_FAILURE_INTENT=/(?:\b(?:login|log\s*in|tizimga\s+kir|akkauntga\s+kir
 function respond(task,plan){
  const text=String(task||"").trim();
  if(!text)return null;
+ const pythonAnswer=technicalConceptResponder.pythonStringAnswer(text);
+ if(pythonAnswer)return pythonAnswer;
  const technicalAnswer=technicalConceptResponder.databaseRecoveryAnswer(text);
  if(technicalAnswer)return technicalAnswer;
  if(LOGIN_FAILURE_INTENT.test(text))return {

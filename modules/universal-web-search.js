@@ -21,12 +21,12 @@ const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizla(?:b)?\s+ber\b
 function shouldRunResearch(intent, hasLocalAnswer, forceResearch = false) {
   if (!intent || intent.shouldSearch !== true) return false;
   if (forceResearch) return true;
-  // Web access is a deliberate tool, not a prerequisite for answering.
-  // Ordinary conceptual/technical questions continue through local reasoning
-  // even when no cached answer exists or public search providers are unavailable.
-  // Current, explicit, job and link searches still require fresh evidence.
+  // Current facts and explicit discovery requests always require fresh evidence.
   if (intent.currentInfo || intent.explicitResearch || intent.isJobSearch || intent.isLinkSearch) return true;
-  return false;
+  // For every other substantive question, use the approved local answer when
+  // one exists; otherwise search public sources before returning an uncertainty
+  // message. A provider outage must never be disguised as a verified answer.
+  return hasLocalAnswer !== true;
 }
 
 function detectSearchIntent(value) {
@@ -38,7 +38,7 @@ function detectSearchIntent(value) {
   const currentInfo = CURRENT_INFO_INTENT.test(text);
   const explicitResearch = EXPLICIT_RESEARCH_INTENT.test(text);
   const localReasoning = LOCAL_REASONING_INTENT.test(text) && !currentInfo && !explicitResearch && !isJobSearch && !isLinkSearch;
-  const shouldSearch = !localOnly && !localReasoning;
+  const shouldSearch = !localOnly;
   return { shouldSearch, isJobSearch, isLinkSearch, platforms, currentInfo, explicitResearch, localReasoning,
     reason: localOnly ? "local-dialogue-or-arithmetic" : localReasoning ? "local-reasoning-or-mathematics" : isJobSearch ? "job-search" : isLinkSearch ? "link-discovery" : currentInfo ? "current-information" : explicitResearch ? "explicit-research-request" : "general-research" };
 }
@@ -83,6 +83,7 @@ function buildUniversalSearchQueries(value) {
   const suffix = [];
   if (intent.isJobSearch) suffix.push("vakansiya ish o'rinlari ish beruvchi maosh shartlari jobs vacancies employer salary hiring");
   if (intent.platforms.length) suffix.push(intent.platforms.join(" "));
+  if (/\bpython\b/iu.test(original)) suffix.push("site:docs.python.org Python str input f-string variables types");
   if (intent.isLinkSearch) suffix.push("official website official page link");
   const historyIntent = require("./history-intent").normalizeHistoryIntent(original);
   if (historyIntent.isHistorical && historyIntent.queryBoost.length) suffix.push(historyIntent.queryBoost[0]);
