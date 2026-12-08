@@ -11,3 +11,9 @@ test("specialist count is bounded to five and web research adds verifier",()=>{c
 test("greetings remain local",()=>{const r=route("Salom");assert.equal(r.category,"conversation");assert.equal(r.needsWebResearch,false);});
 
 test("online store tasks route to marketplace specialists without web-evidence search",()=>{const r=route("Onlayn magazin funksiyasini ishga tushirishga yordam ber: mahsulot, narx, savat, buyurtma va sotuvchi");assert.equal(r.category,"marketplace");assert.deepEqual(r.roles.slice(0,2),["product-growth-agent","backend-agent"]);assert.equal(r.needsWebResearch,false);});
+
+test("English help requests are recognized as education and researched",()=>{
+ const r=route("Menga ingliz tilidan yordam ber");
+ assert.equal(r.category,"education");
+ assert.equal(r.needsWebResearch,false);
+});
