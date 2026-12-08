@@ -32,7 +32,7 @@ function solveFourNodeCycle(value) {
   const ordered=[...nodes.slice(start),...nodes.slice(0,start),"C"];
   const edges=ordered.join("→");
   const reply=[
-    "Yagona yo‘nalish 4 tugunli "+edges+" halqa.",
+    "Yagona yo‘nalish 4 tugunli "+edges+" — Halqa.",
     "C→B majburiy, B→C taqiqlangan va B ning kirish yo‘li C dan keladi; bu 3 shartni qanoatlantiradi.",
     "A→D va D→C qolgan ulanishlarni yopadi, D→A yo‘q, shu bilan 4 ta tugun bir halqada qoladi.",
     "Halqa uchun A→B yo‘nalishi mavjud emas, shu sabab birinchi cheklov ishga tushmaydi; boshqa tartiblar majburiy C→B yoki yagona kirish-chiqish qoidasini buzadi, yakuniy tekshiruv 4."
