@@ -59,7 +59,7 @@ function solveProjectSchedule(value){
  const parsed=parseProjectSchedulePrompt(value);if(!parsed)return null;
  const solution=solveParsedSchedule(parsed);if(!solution)return null;
  const {tasks,workers}=parsed,s=solution.scheduled;
- const times=[...new Set(Object.values(s).flatMap(x=>[x.start,x.end]))].sort((a,b)=>a-b),rows=[];
+ const times=[...new Set([...Object.values(s).flatMap(x=>[x.start,x.end]),...Array.from({length:Math.ceil(solution.makespan)},(_,i)=>i),solution.makespan])].sort((a,b)=>a-b),rows=[];
  for(let i=0;i<times.length-1;i++){
   const a=times[i],b=times[i+1],active=Object.values(s).filter(x=>x.start<=a+1e-8&&x.end>=b-1e-8);
   rows.push("| "+formatHour(a)+"–"+formatHour(b)+"-soat | "+workers.map(w=>active.find(x=>x.workers.includes(w))?.id||"Bo‘sh").join(" | ")+" |");
