@@ -3,6 +3,7 @@
 const knowledgeStore=require("./knowledge-store");
 const languageCorpusStore=require("./language-corpus-store");
 const { solveFiveNodeCycle } = require("./five-node-cycle-solver");
+const { solveFiveLetterArithmeticPuzzle } = require("./five-letter-arithmetic-puzzle");
 
 function extractOriginalTask(prompt) {
   const value = String(prompt || "").trim();
@@ -21,6 +22,8 @@ function createChatAgentAnswer(options = {}) {
   return async function answerForChat(prompt, entries = [], context = null) {
     const task=extractOriginalTask(prompt);
     if(!task)return null;
+    const arithmeticPuzzle = solveFiveLetterArithmeticPuzzle(task);
+    if (arithmeticPuzzle) return { ...arithmeticPuzzle, knowledgeSources: [], provider: "local-constraint-solver" };
     const deterministic = solveFiveNodeCycle(task);
     if (deterministic) return { ...deterministic, knowledgeSources: [], provider: "local-constraint-solver" };
     let retrieved=[];
