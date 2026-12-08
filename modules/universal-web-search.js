@@ -10,13 +10,13 @@ const PLATFORM_HINTS = [
   { pattern: /\b(tiktok|тик-ток)\b|tiktok\.com/i, domain: "site:tiktok.com" },
   { pattern: /\b(google|гугл)\b|google\.com/i, domain: "site:google.com" }
 ];
-const JOB_INTENT = /(?:\bish\s*(?:topib\s*ber|qidirib\s*ber|izlab\s*ber|kerak)\b|\bish\s*o['’ʻ]rin(?:i|lari|larini|laridan)?\b|\bvakans(?:iya|iyalar)(?:ni|ini|lar|lari)?\b|\bjob\s*(?:search|opening|vacanc(?:y|ies))\b|\bjobs?\b|\bfind\s+(?:me\s+)?a?\s*jobs?\b|\bemployment\s+(?:opportunit|jobs?)|\bработ(?:а|у)\s*(?:найти|ищу|нужна)|\bваканси)/iu;
-const LINK_INTENT = /(?:\blink\w*|\bssilka\w*|\bhavola\w*|\bmanzil\w*|\bwebsite\w*|\bweb.?sayt\w*|\bsayt\w*|\bkanal\w*|\bakkaunt\w*|\bprofil\w*|\bvideo\w*|\bqidir(?:ib)?\s+ber\b|\btop(?:ib)?\s+ber\b|\bfind\b|\bsearch\b|\bwhere\s+can\s+i\b)/iu;
+const JOB_INTENT = /(?:\bish(?:lar(?:ini|i|ga|dan)?|larini|ni)?\s+(?:top|to[pb]ib|qidir(?:ib)?|izla(?:b)?)(?:\s+ber)?\b|\bish\s*(?:topib\s*ber|qidirib\s*ber|izlab\s*ber|kerak)\b|\bish\s*o['’ʻ]rin(?:i|lari|larini|laridan)?\b|\bvakans(?:iya|iyalar)(?:ni|ini|lar|lari)?\b|\bjob\s*(?:search|opening|vacanc(?:y|ies))\b|\bjobs?\b|\bfind\s+(?:me\s+)?a?\s*jobs?\b|\bemployment\s+(?:opportunit|jobs?)|\bработ(?:а|у)\s*(?:найти|ищу|нужна)|\bваканси)/iu;
+const LINK_INTENT = /(?:\blink\w*|\bssilka\w*|\bhavola\w*|\bmanzil\w*|\bwebsite\w*|\bweb.?sayt\w*|\bsayt\w*|\bkanal\w*|\bakkaunt\w*|\bprofil\w*|\bvideo\w*|\bwhere\s+can\s+i\b)/iu;
 const LOCAL_ONLY = /^(?:salom|assalomu alaykum|assalom alaykum|salom alaykum|hello|hi|hayrli tong|hayrli kun|hayrli kech|rahmat|katta rahmat|tashakkur|xayr|hayr|ko'rishguncha|ko'rishamiz|sen kimsan|siz kimsiz|isming nima|o'zing kimsan|nima qila olasan|nimalar qila olasan)[!.?\s]*$/iu;
 const MATH_ONLY = /^\s*[\d\s.,()+*/×÷%^-]+\s*(?:=|\?)*\s*$/u;
 const LOCAL_REASONING_INTENT = /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|yopiq halqa|yo.nalish zanjiri|shartlarga mos|yagona to.g.ri|raqamlar(?:ning)? yig.indisi|formula|tenglama|hisoblab ber|hisob-kitob|matematik)/iu;
 const CURRENT_INFO_INTENT = /(?:bugun|bugungi|hozir|ayni paytda|so'nggi|eng yangi|joriy|ob[- ]?havo|weather|today|right now|current|latest|breaking|сегодня|сейчас|последн\w*)/iu;
-const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizlab\s+ber\b|\btop(?:ib)?\s+ber\b|\binternetdan\s+(?:qidir|izla)\b|\bsearch\b|\bfind\b|\blook up\b|\bнайди\b|\bпоищи\b)/iu;
+const EXPLICIT_RESEARCH_INTENT = /(?:\bqidir(?:ib)?\s+ber\b|\bizla(?:b)?\s+ber\b|\btop(?:ib)?\s+ber\b|\binternetdan\s+(?:qidir|izla)\b|\bmanbalarni?\s+(?:qidir|izla|top)\b|\bhavolalarni?\s+top\b|\bsearch\s+(?:online|the web|for sources)\b|\bfind\s+(?:sources|official|evidence)\b|\blook up\b|\bнайди\b|\bпоищи\b)/iu;
 
 function shouldRunResearch(intent, hasLocalAnswer, forceResearch = false) {
   if (!intent || intent.shouldSearch !== true) return false;
@@ -37,7 +37,7 @@ function detectSearchIntent(value) {
   const explicitResearch = EXPLICIT_RESEARCH_INTENT.test(text);
   const localReasoning = LOCAL_REASONING_INTENT.test(text) && !currentInfo && !explicitResearch && !isJobSearch && !isLinkSearch;
   const shouldSearch = !localOnly && !localReasoning;
-  return { shouldSearch, isJobSearch, isLinkSearch, platforms, currentInfo, localReasoning,
+  return { shouldSearch, isJobSearch, isLinkSearch, platforms, currentInfo, explicitResearch, localReasoning,
     reason: localOnly ? "local-dialogue-or-arithmetic" : localReasoning ? "local-reasoning-or-mathematics" : isJobSearch ? "job-search" : isLinkSearch ? "link-discovery" : currentInfo ? "current-information" : explicitResearch ? "explicit-research-request" : "general-research" };
 }
 function cleanText(value, max = 1200) {
