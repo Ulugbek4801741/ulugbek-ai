@@ -96,3 +96,11 @@ test("complex logic and mathematical constraints stay local when fresh web facts
  assert.equal(intent.localReasoning,true);
  assert.equal(intent.shouldSearch,false);
 });
+
+test("provider outage is never exposed as the chat answer", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.doesNotMatch(server, /Bepul internet qidiruvi hozir javob bermadi/);
+  assert.match(server, /Tashqi manbadan hozir tasdiqlangan dalil olinmadi/);
+});
