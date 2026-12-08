@@ -2135,7 +2135,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
           ? "Hozirgi aholi sonini tasdiqlaydigan yangilangan, raqamli manba topilmadi. Eski bashoratni hozirgi fakt sifatida aytmayman."
           : found.results.length
             ? "Ochiq manbalar topildi, lekin sahifalardan savolga mos yetarli matn ajratilmadi. Savolni aniqroq yozing yoki “manbalar” deb yuboring."
-            : "Bepul internet qidiruvi hozir javob bermadi. Bu ma’lumot yo‘q degani emas; keyinroq qayta urinib ko‘ring.";
+            : "Tashqi manbadan hozir tasdiqlangan dalil olinmadi. Taxminni fakt sifatida ko‘rsatmayman; ichki bilimlar yetarli bo‘lmagan savolda ishonchli javob uchun manba tekshiruvi zarur.";
         reasoning = result?.reasoning || {
           method: currentPopulationQuestion ? "current-population-evidence-insufficient" : found.ok ? "public-web-research-no-language-model-synthesis" : "local-fallback-search-unavailable",
           answerable: false,
