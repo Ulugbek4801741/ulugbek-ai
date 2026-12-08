@@ -2095,6 +2095,26 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       result = { reply: nativeResearch.reply, reasoning: nativeResearch.reasoning };
     }
 
+    // If the first research pass still cannot answer, perform one bounded
+    // recovery pass across distinct public domains. Never loop indefinitely.
+    let researchRecovery = null;
+    if (!result && !currentPopulationQuestion) {
+      try {
+        const recovered = await require("./modules/research-recovery").recoverResearch(conversationMessage);
+        researchRecovery = recovered.verification;
+        if (recovered.answer?.reasoning?.answerable && recovered.answer.reply) {
+          result = { reply: recovered.answer.reply, reasoning: recovered.answer.reasoning };
+        }
+      } catch (error) {
+        researchRecovery = {
+          status: "retry-failed",
+          searchedAgain: true,
+          claimLevelProof: false,
+          note: String(error.message || "Qayta qidiruv bajarilmadi.").slice(0, 180)
+        };
+      }
+    }
+
     // Keep evidence URLs available to users so historical and factual answers are auditable.
 
     let reply;
@@ -2141,6 +2161,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       reasoning: reasoning ? { method: reasoning.method, answerable: reasoning.answerable, inference: reasoning.inference, outputPolicy: "single-professional-answer" } : null,
       webSearchUsed: found.ok,
       webSearchSucceeded: found.ok && found.results.length > 0,
+      researchRecovery,
       sources: found.results.slice(0, 4).map(item => ({
         title: String(item.title || "Nomsiz manba").slice(0, 220),
         url: String(item.url || ""),
