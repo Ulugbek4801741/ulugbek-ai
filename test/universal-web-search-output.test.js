@@ -42,9 +42,10 @@ test("current, explicit, job and link searches always refresh public evidence", 
   }
 });
 
-test("ordinary conceptual questions stay local when no cached answer exists", () => {
+test("ordinary conceptual questions search public sources when no local answer exists", () => {
   const intent = search.detectSearchIntent("Fotosintez qanday ishlaydi?");
-  assert.equal(search.shouldRunResearch(intent, false), false);
+  assert.equal(search.shouldRunResearch(intent, false), true);
+  assert.equal(search.shouldRunResearch(intent, true), false);
 });
 
 test("greetings and arithmetic remain local", () => {
@@ -91,10 +92,12 @@ test("business plan includes practical outreach and advertisement templates",()=
  assert.doesNotMatch(result.reply,/CORE reja toifasi|Tashqi amallar avtomatik bajarilmadi/i);
 });
 
-test("complex logic and mathematical constraints stay local when fresh web facts are not requested",()=>{
+test("complex reasoning questions search only when no relevant local answer exists",()=>{
  const intent=search.detectSearchIntent("Yagona to‘g‘ri yo‘nalish zanjiri qaysi va nega boshqa variantlar imkonsiz?");
  assert.equal(intent.localReasoning,true);
- assert.equal(intent.shouldSearch,false);
+ assert.equal(intent.shouldSearch,true);
+ assert.equal(search.shouldRunResearch(intent,false),true);
+ assert.equal(search.shouldRunResearch(intent,true),false);
 });
 
 test("provider outage is never exposed as the chat answer", () => {
