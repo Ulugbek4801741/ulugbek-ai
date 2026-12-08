@@ -20,8 +20,8 @@ test("enforces exact four-sentence digit and forbidden-word constraints",()=>{
  for(const sentence of sentences)assert.match(sentence,/[0-9]/);
  assert.equal([...result.reply.matchAll(/[0-9]/g)].reduce((n,m)=>n+Number(m[0]),0),15);
  for(const word of ["server","chunki","demak","agar"])assert.doesNotMatch(result.reply,new RegExp("\\b"+word+"\\b","iu"));
- const first=sentences[0].trim().match(/([\\p{L}]+)[.!?]?$/u)[1];
- const last=sentences.at(-1).trim().match(/^([\\p{L}]+)/u)[1];
+ const first=sentences[0].trim().match(/([\p{L}]+)[.!?]?$/u)[1];
+ const last=sentences.at(-1).trim().match(/^([\p{L}]+)/u)[1];
  assert.equal(first.toLocaleLowerCase("uz"),last.toLocaleLowerCase("uz"));
 });
 test("does not claim a solution for unrelated or incomplete puzzles",()=>{
