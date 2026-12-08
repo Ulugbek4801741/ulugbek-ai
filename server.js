@@ -1841,7 +1841,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       mode: "native-dialogue",
       agents: ["ULUGBEK Universal Agent"],
       webSearchUsed: false,
-      synthesisModelConfigured: singleAgent.status().configured,
+      synthesisModelConfigured: MODEL_ALLOWED && singleAgent.status().configured,
       detectedLanguage: languageModule.detectLanguage(message),
       cognition,
       knowledgeSources
@@ -2177,6 +2177,12 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     let result = parallelFleetResult
       ? { reply: parallelFleetResult.reply, modelUsed: parallelFleetResult.modelUsed || null, reasoning: parallelFleetResult.reasoning || null }
       : await answerWithOneAgent(learned);
+    if (!result || typeof result.reply !== "string" || !result.reply.trim()) {
+      const planned = nativeTaskResponder.respond(conversationMessage, conversationContext.agentPlan);
+      result = planned
+        ? { reply: planned.reply, reasoning: { method: "native-core-task-plan", answerable: true } }
+        : { reply: "Savolingizni tushundim, ammo hozir ichki bilimlarimdan aniq javob tuza olmadim. Mavzuni bir oz batafsilroq yozing; bepul ochiq manbalar orqali tekshirib ko‘raman.", reasoning: { method: "native-safe-clarification", answerable: true } };
+    }
     const webResearchUsed = false;
     return res.json({
       reply: result.reply,
