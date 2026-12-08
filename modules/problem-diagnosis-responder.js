@@ -3,7 +3,7 @@
 const ERROR_PATTERNS = [
   {
     id: "timeout",
-    pattern: /\b(?:timeout|timed?\s*out|deadline exceeded|after\s+\d+\s*(?:s|sec|seconds)|\d+\s*(?:soniya|sekund)\s*(?:ichida|davomida)?\s*(?:javob|bajar)\w*)\b/iu,
+    pattern: /\b(?:timeout(?:\s+after\s+\d+\s*(?:s|sec|seconds))?|timed?\s*out|deadline exceeded|after\s+\d+\s*(?:s|sec|seconds)|\d+\s*(?:soniya|sekund)\s*(?:ichida|davomida)?\s*(?:javob|bajar)\w*)\b/iu,
     fact: "Logda jarayon belgilangan vaqt ichida tugamaganini bildiruvchi timeout qaydi bor.",
     meaning: "So‘rov yoki ichki operatsiya ajratilgan vaqt chegarasidan oshgan. Bu — kuzatilgan texnik holat; uning o‘zi ildiz sababni ko‘rsatmaydi.",
     hypotheses: [
