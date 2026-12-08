@@ -9,12 +9,14 @@ const universalAgentCore = require("./modules/universal-agent-core");
 const taskIntentRouter = require("./modules/task-intent-router");
 const universalToolHub = require("./modules/universal-tool-hub");
 const singleAgent = require("./modules/single-agent").createSingleAgent();
+// API-key-free native chat is the default; provider use requires explicit opt-in.
+const FREE_NATIVE_MODE = process.env.ULUGBEK_FREE_MODE !== "false";
 const { createAgentFleet } = require("./modules/agent-fleet");
 const chatAgentAnswer = require("./modules/chat-agent-answer").createChatAgentAnswer({ singleAgent });
 const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, concurrency: 2 });
 const universalChatOrchestrator = require("./modules/universal-chat-orchestrator").createUniversalChatOrchestrator({
   fleet: agentFleet,
-  isModelConfigured: () => singleAgent.status().configured,
+  isModelConfigured: () => !FREE_NATIVE_MODE && singleAgent.status().configured,
   enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false"
 });
 agentRuntime.configureSpecialistFleet(agentFleet);
@@ -1768,6 +1770,12 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       safety: { intervention: true, category: conversationContext.ethics.category }
     });
   }
+  // CORE runs inside the main chat; no separate dashboard is needed.
+  const nativeTaskResponder = require("./modules/native-task-responder");
+  const coreTaskResponse = nativeTaskResponder.respond(conversationMessage, conversationContext.agentPlan);
+  if (coreTaskResponse) {
+    return res.json({ ...coreTaskResponse, core: { integrated: true, architecture: "single-chat-core", freeMode: FREE_NATIVE_MODE }, cognition });
+  }
   // Universal research-first flow: every substantive request is searched on the public web.
   // Greetings, thanks and plain arithmetic remain local to avoid unnecessary network calls.
   const universalSearch = require("./modules/universal-web-search");
@@ -2021,7 +2029,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     let result = null;
     let parallelFleetResult = null;
     if (universalChatOrchestrator.status().ready && effectiveTaskRoles.length > 1) {
-      const parallel = await universalChatOrchestrator.run({
+      const parallel = FREE_NATIVE_MODE ? { used: false, reason: "free-native-mode" } : await universalChatOrchestrator.run({
         task: conversationMessage, roles: effectiveTaskRoles,
         evidence: evidence.slice(0, 8), context: conversationContext
       });
@@ -2035,11 +2043,11 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         };
       }
     }
-    if (!result) {
+    if (!result && !FREE_NATIVE_MODE) {
       try { result = await singleAgent.answer(conversationMessage, evidence.slice(0, 5), conversationContext); }
       catch (_) {}
     }
-    if (!result) {
+    if (!result && !FREE_NATIVE_MODE) {
       try { result = await singleAgent.answer(conversationMessage, evidence, conversationContext); } catch (_) {}
     }
 
@@ -2059,6 +2067,15 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       { requireEvidenceBackedNumber: currentPopulationQuestion }
     );
 
+    // API-key-free extractive synthesis from relevant public pages.
+    let nativeResearch = null;
+    if (!result && !currentPopulationQuestion) {
+      try { nativeResearch = require("./modules/native-research-answer").buildResearchAnswer(conversationMessage, found.results); } catch (_) {}
+    }
+    if (!result && nativeResearch?.reasoning?.answerable) {
+      result = { reply: nativeResearch.reply, reasoning: nativeResearch.reasoning };
+    }
+
     // Keep evidence URLs available to users so historical and factual answers are auditable.
 
     let reply;
@@ -2067,14 +2084,22 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       reply = result.reply;
       reasoning = result.reasoning;
     } else {
-      reply = currentPopulationQuestion
-        ? "Hozirgi aholi sonini tasdiqlaydigan yangilangan, raqamli manba topilmadi. Eski bashoratni hozirgi fakt sifatida aytmayman."
-        : "Topilgan ma’lumotlar savolingiz mavzusiga mosligi tekshiruvidan o‘tmadi. Noto‘g‘ri yoki boshqa mavzudagi matnni javob sifatida bermayman. Savolga bevosita mos ishonchli dalil topilmadi; keyinroq qayta urinib ko‘ring.";
-      reasoning = result?.reasoning || {
-        method: currentPopulationQuestion ? "current-population-evidence-insufficient" : found.ok ? "public-web-research-no-language-model-synthesis" : "local-fallback-search-unavailable",
-        answerable: false,
-        facts: []
-      };
+      const plannedFallback = nativeTaskResponder.respond(conversationMessage, conversationContext.agentPlan);
+      if (plannedFallback) {
+        reply = plannedFallback.reply;
+        reasoning = { method: "native-core-task-plan", answerable: true };
+      } else {
+        reply = currentPopulationQuestion
+          ? "Hozirgi aholi sonini tasdiqlaydigan yangilangan, raqamli manba topilmadi. Eski bashoratni hozirgi fakt sifatida aytmayman."
+          : found.results.length
+            ? "Ochiq manbalar topildi, lekin sahifalardan savolga mos yetarli matn ajratilmadi. Savolni aniqroq yozing yoki “manbalar” deb yuboring."
+            : "Bepul internet qidiruvi hozir javob bermadi. Bu ma’lumot yo‘q degani emas; keyinroq qayta urinib ko‘ring.";
+        reasoning = result?.reasoning || {
+          method: currentPopulationQuestion ? "current-population-evidence-insufficient" : found.ok ? "public-web-research-no-language-model-synthesis" : "local-fallback-search-unavailable",
+          answerable: false,
+          facts: []
+        };
+      }
     }
 
     // Sources are retained for this chat session and shown only on explicit request.
