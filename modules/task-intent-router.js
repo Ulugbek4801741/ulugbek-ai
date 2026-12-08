@@ -9,7 +9,7 @@ const RULES = [
  ["education", /(?:ingliz|english).{0,40}(?:tilidan|language).{0,40}(?:yordam|help)|(?:o.rgan|dars|ta.lim|kurs|tushuntir|misol bilan|mashq|lesson|teach|learn)/iu],
  ["creative", /(?:yozib ber|she.r|hikoya|ssenariy|post|reklama matni|g.oya|design|dizayn|logo|ijodiy|creative)/iu],
  ["math", /(?:hisobla|matematika|formula|tenglama|foiz|percentage|calculate|\d\s*[+*\/×÷-]\s*\d)/iu],
- ["reasoning", /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|sababini tushuntir|taqqosla|solishtir|yopiq halqa|yo.nalish zanjiri|yagona to.g.ri|boshqa variantlar|shartlarga mos)/iu],
+ ["reasoning", /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|sababini tushuntir|taqqosla|solishtir|yopiq halqa|yo.nalish zanjiri|yagona to.g.ri|boshqa variantlar|shartlarga mos|resurs taqsimot|ish rejasi|ishchilar?\s+taqsim|modullar?\s+jadval|eng kam umumiy vaqt|soatbay jadval|cheklovli jadval)/iu],
  ["research", /(?:qidir(?:ib)?(?:\s+\w+){0,2}\s+ber|izla(?:b)?\s+ber|manbalarni?\s+(?:qidir|izla|top)|havolalarni?\s+top|internetdan\s+(?:qidir|izla)|tadqiqot|yangiliklar|bugun|hozir|so.nggi|latest|current|find|search|research|vakansiya|ish\s+o.rn\w*)/iu],
 ];
 const ROLE_MAP = Object.freeze({
