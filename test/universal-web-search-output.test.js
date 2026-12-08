@@ -48,6 +48,12 @@ test("ordinary conceptual questions search public sources when no local answer e
   assert.equal(search.shouldRunResearch(intent, true), false);
 });
 
+
+test("Python fallback searches prefer official Python documentation",()=>{
+  const queries=search.buildUniversalSearchQueries("Python str input f-string qanday ishlaydi?");
+  assert.ok(queries.some(query=>query.includes("site:docs.python.org")));
+});
+
 test("greetings and arithmetic remain local", () => {
   for (const question of ["Salom", "18 * 7"]) {
     const intent = search.detectSearchIntent(question);
