@@ -8,7 +8,15 @@ function pythonStringAnswer(task) {
   const text = String(task || "");
   if (!PYTHON_STRING_INTENT.test(text) || !PYTHON_NAME_CONCATENATION.test(text)) return null;
   return {
-    reply: "Savoldagi taxmin noto‘g‘ri: Python o‘zgaruvchilari faqat butun son saqlamaydi. Python dinamik tiplanadi; matnlar str turi bilan ifodalanadi. input() foydalanuvchidan matn (str) qaytaradi. Ism va familiyani birlashtirishning qulay usuli — f-string:\\n\\nism = input(\\"Ismingiz: \\")\\nfamiliya = input(\\"Familiyangiz: \\")\\nprint(f\\"{ism} {familiya}\\")\\n\\nMasalan, Ali va Valiyev kiritilsa, natija: Ali Valiyev. Yana bir usul: print(ism + \\" \\" + familiya).",
+    reply: [
+      "Savoldagi taxmin noto‘g‘ri: Python o‘zgaruvchilari faqat butun son saqlamaydi. Python dinamik tiplanadi; matnlar str turi bilan ifodalanadi. input() foydalanuvchidan matn (str) qaytaradi. Ism va familiyani birlashtirishning qulay usuli — f-string:",
+      "",
+      "ism = input('Ismingiz: ')",
+      "familiya = input('Familiyangiz: ')",
+      "print(f'{ism} {familiya}')",
+      "",
+      "Masalan, Ali va Valiyev kiritilsa, natija: Ali Valiyev. Yana bir usul: print(ism + ' ' + familiya)."
+    ].join("\n"),
     mode: "native-python-string-answer",
     agents: ["ULUGBEK Universal Agent", "Python Specialist", "Verifier"],
     reasoning: { method: "verified-python-language-fundamentals", answerable: true, grounded: true, webRequired: false, source: "Python official documentation: built-in str type, input(), and f-string formatting" }
