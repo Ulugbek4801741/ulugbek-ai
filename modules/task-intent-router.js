@@ -35,6 +35,7 @@ function route(value){
  let category="general";
  if(/^(?:salom|assalomu alaykum|rahmat|hello|hi|xayr)[!.?\s]*$/iu.test(text)) category="conversation";
  else {const match=RULES.find(([,pattern])=>pattern.test(text));if(match)category=match[0];}
+ if(category==="general"&&explicitSearch)category="research";
  const needsWebResearch=Boolean(task)&&(current||explicitSearch||category==="research"||category==="legal"||
   (category==="business"&&/(?:bozor|raqobatchi|narx|trend|mijozlar|market|competitor)/iu.test(text))||
   (category==="general"&&/[?？]/u.test(text)));
