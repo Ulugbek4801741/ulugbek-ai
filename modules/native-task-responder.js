@@ -1,0 +1,23 @@
+"use strict";
+const core=require("./universal-agent-core");
+const PLAN_INTENT=/(?:bosqichma.bosqich|reja\s+tuz|rejalashtir|biznes\s+reja|loyiha\s+reja|ishga\s+tushirish\s+reja|qanday\s+boshlash|0\s*dan\s*(?:yarat|boshl|qur))/iu;
+const BUSINESS=/\b(?:biznes|mijoz|reklama|marketing|sotuv|savdo|daromad|startap|do.kon|magazin)\b/iu;
+function respond(task,plan){
+ const text=String(task||"").trim();
+ if(!text||!PLAN_INTENT.test(text))return null;
+ const actual=plan||core.createTaskPlan(text);
+ if(BUSINESS.test(text)){
+  return {
+   reply:"Albatta. Quyida API kalitsiz va boshlang‘ich xarajati imkon qadar past bo‘lgan amaliy biznes rejasi.\n\n1. Taklifni aniqlash\n- Bitta aniq mahsulot yoki xizmatni tanlang.\n- Kimga sotishingizni va mijozning qaysi muammosini hal qilishingizni yozing.\n- 3 ta raqobatchining narxi va taklifini solishtiring.\n\n2. Birinchi mijozlarni topish\n- Tanishlar, mahalliy Telegram guruhlari va bepul e’lon maydonlaridan boshlang.\n- Har kuni 10 ta potensial mijozga shaxsiy, spam bo‘lmagan taklif yuboring.\n- Mijoz ehtiyojini so‘rang; darhol sotishga majburlamang.\n\n3. Bepul reklama\n- Telegram kanal/guruh, Instagram Reels va Facebook sahifasida foydali kontent joylang.\n- Har bir postda bitta taklif, narx yoki narx olish usuli va aloqa yo‘li bo‘lsin.\n- Mijoz roziligisiz uning fikri yoki suratini reklamada ishlatmang.\n\n4. Sotuv jarayoni\n- Mijoz so‘rovini yozib boring: sana, ehtiyoj, taklif, holat.\n- 24 soat ichida qayta bog‘laning.\n- Buyurtma, yetkazish va to‘lov shartlarini oldindan aniq kelishing.\n\n5. Hisob-kitob va o‘sish\n- Har bir sotuvda tushum, tannarx, yetkazish va reklama xarajatini yozing.\n- Sof foyda = tushum − barcha xarajatlar.\n- Dastlab 7 kun sinov qiling; natija bergan kanalga ko‘proq vaqt ajrating.\n\nBirinchi 7 kunlik maqsad: 30 ta potensial mijoz bilan muloqot, 5 ta aniq taklif, kamida 1 ta haqiqiy buyurtma olishga urinish. Bu kafolatlangan natija emas, sinov mezoni.\n\nCORE reja toifasi: "+actual.category+". Xavf: "+actual.risk.level+". Tashqi amallar avtomatik bajarilmadi.",
+   mode:"native-core-business-plan",agents:["ULUGBEK Universal Agent","Business Planner","Research Planner"],
+   corePlan:{category:actual.category,status:actual.status,risk:actual.risk,steps:actual.steps}
+  };
+ }
+ const steps=actual.steps.map((step,i)=>(i+1)+". "+step.title+" — "+step.detail).join("\n");
+ return {
+  reply:"Vazifangizni CORE tahlil qildi. Uni quyidagi bosqichlarda bajaramiz:\n\n"+steps+"\n\nToifa: "+actual.category+"\nXavf darajasi: "+actual.risk.level+"\n\nHozir bu javob ish rejasidir; kod yozish, serverga joylash yoki tashqi xizmatda amal bajarish faqat mos vosita mavjud va tasdiqlangan bo‘lsa amalga oshiriladi.",
+  mode:"native-core-task-plan",agents:["ULUGBEK Universal Agent","CORE Planner"],
+  corePlan:{category:actual.category,status:actual.status,risk:actual.risk,steps:actual.steps}
+ };
+}
+module.exports={respond,PLAN_INTENT};
