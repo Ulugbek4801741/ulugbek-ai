@@ -61,3 +61,8 @@ test("business planning replies do not leak internal CORE diagnostics", () => {
   assert.doesNotMatch(result.reply, /CORE reja toifasi|Xavf:|Tashqi amallar avtomatik bajarilmadi/i);
   assert.ok(result.corePlan);
 });
+
+test("education requests can force fresh sources even when local knowledge exists", () => {
+  const intent = search.detectSearchIntent("Ingliz tilini o'rganish uchun dars ber");
+  assert.equal(search.shouldRunResearch(intent, true, true), true);
+});
