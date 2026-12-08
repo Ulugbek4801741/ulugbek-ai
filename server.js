@@ -9,14 +9,28 @@ const universalAgentCore = require("./modules/universal-agent-core");
 const taskIntentRouter = require("./modules/task-intent-router");
 const universalToolHub = require("./modules/universal-tool-hub");
 const singleAgent = require("./modules/single-agent").createSingleAgent();
-// API-key-free native chat is the default; provider use requires explicit opt-in.
+// Free native chat is the default. A self-hosted local/private model is also allowed
+// because it does not require a paid public API. Remote providers need explicit opt-in.
 const FREE_NATIVE_MODE = process.env.ULUGBEK_FREE_MODE !== "false";
+function isLocalModelConfigured() {
+  const config = singleAgent.status();
+  if (!config.configured) return false;
+  if (config.provider === "ollama") return true;
+  if (config.provider !== "openai-compatible") return false;
+  try {
+    const host = new URL(config.endpoint).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return host === "localhost" || host === "::1" || host.endsWith(".internal") ||
+      /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  } catch (_) { return false; }
+}
+const MODEL_ALLOWED = !FREE_NATIVE_MODE || isLocalModelConfigured();
 const { createAgentFleet } = require("./modules/agent-fleet");
 const chatAgentAnswer = require("./modules/chat-agent-answer").createChatAgentAnswer({ singleAgent });
 const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, concurrency: 2 });
 const universalChatOrchestrator = require("./modules/universal-chat-orchestrator").createUniversalChatOrchestrator({
   fleet: agentFleet,
-  isModelConfigured: () => !FREE_NATIVE_MODE && singleAgent.status().configured,
+  isModelConfigured: () => MODEL_ALLOWED && singleAgent.status().configured,
   enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false"
 });
 agentRuntime.configureSpecialistFleet(agentFleet);
@@ -2029,7 +2043,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     let result = null;
     let parallelFleetResult = null;
     if (universalChatOrchestrator.status().ready && effectiveTaskRoles.length > 1) {
-      const parallel = FREE_NATIVE_MODE ? { used: false, reason: "free-native-mode" } : await universalChatOrchestrator.run({
+      const parallel = !MODEL_ALLOWED ? { used: false, reason: "free-native-mode" } : await universalChatOrchestrator.run({
         task: conversationMessage, roles: effectiveTaskRoles,
         evidence: evidence.slice(0, 8), context: conversationContext
       });
@@ -2043,7 +2057,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         };
       }
     }
-    if (!result && !FREE_NATIVE_MODE) {
+    if (!result && MODEL_ALLOWED) {
       try { result = await singleAgent.answer(conversationMessage, evidence.slice(0, 5), conversationContext); }
       catch (_) {}
     }
@@ -2144,15 +2158,15 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     const nativeBrain = require("./lab-learning-worker");
     const answerWithOneAgent = async entries => {
       // One bounded agent call; no specialist fan-out on the free instance.
-      if (FREE_NATIVE_MODE) return nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 8), conversationContext);
+      if (!MODEL_ALLOWED) return nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 8), conversationContext);
       if (!singleAgent.status().configured && localCandidate?.reasoning?.answerable === true &&
           localCandidate.reasoning.method === "built-in-dialogue" && localCandidate.reply) return localCandidate;
       const modelAnswer = await singleAgent.answer(conversationMessage, entries.slice(0, 5), conversationContext);
       return modelAnswer || nativeBrain.buildLocalReply(conversationMessage, entries.slice(0, 8), conversationContext);
     };
     let learned = [...relevantLocalKnowledge, ...relevantCachedKnowledge, ...relevantStoredKnowledge].slice(0, 8);
-    const parallel = FREE_NATIVE_MODE || taskRouting.category === "conversation"
-      ? { used: false, reason: FREE_NATIVE_MODE ? "free-native-mode" : "trivial-conversation" }
+    const parallel = !MODEL_ALLOWED || taskRouting.category === "conversation"
+      ? { used: false, reason: !MODEL_ALLOWED ? "free-native-mode" : "trivial-conversation" }
       : await universalChatOrchestrator.run({
         task: conversationMessage,
         roles: taskRouting.roles.slice(0, 2),
