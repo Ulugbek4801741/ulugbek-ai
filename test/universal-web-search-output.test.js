@@ -53,3 +53,11 @@ test("greetings and arithmetic remain local", () => {
     assert.equal(search.shouldRunResearch(intent, false), false);
   }
 });
+
+test("business planning replies do not leak internal CORE diagnostics", () => {
+  const planner = require("../modules/native-task-responder");
+  const result = planner.respond("Menga biznes reja, mijoz topish, reklama va sotuv bo'yicha amaliy yordam ber");
+  assert.ok(result && result.reply);
+  assert.doesNotMatch(result.reply, /CORE reja toifasi|Xavf:|Tashqi amallar avtomatik bajarilmadi/i);
+  assert.ok(result.corePlan);
+});
