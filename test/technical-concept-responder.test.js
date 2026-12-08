@@ -40,7 +40,8 @@ test("database recovery terms route to technical specialists",()=>{
 test("conceptual database recovery does not depend on public web search",()=>{
  const intent=search.detectSearchIntent(question);
  assert.equal(intent.localReasoning,true);
- assert.equal(search.shouldRunResearch(intent,false),false);
+ assert.equal(search.shouldRunResearch(intent,true),false);
+ assert.equal(search.shouldRunResearch(intent,false),true);
 });
 
 test("fresh or explicit research is still searched",()=>{
