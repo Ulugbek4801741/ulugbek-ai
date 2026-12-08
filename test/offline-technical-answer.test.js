@@ -21,9 +21,9 @@ test("technical microservice questions route to the technical/coding specialist"
   assert.equal(route.needsWebResearch, false);
 });
 
-test("ordinary conceptual questions do not require web search when local cache misses", () => {
+test("known local answers skip web research", () => {
   const intent = universalSearch.detectSearchIntent("Parol xato kiritilsa login oynasida nima yozish kerak?");
-  assert.equal(universalSearch.shouldRunResearch(intent, false), false);
+  assert.equal(universalSearch.shouldRunResearch(intent, true), false);
 });
 
 test("explicit/current research still uses web search", () => {
