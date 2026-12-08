@@ -41,12 +41,12 @@ test("second-pass research refuses to promote a single-domain answer", async () 
 });
 
 test("unreadable, duplicate-domain, and off-topic pages are excluded", () => {
-  const selected = readableDistinctSources("Buxoro iqtisodiyoti haqida ma'lumot", [
+  const selected = readableDistinctSources([
     ...pages,
     { title: "Buxoro yangiliklari", url: "https://example.uz/news", pageRead: true, excerpt: "Buxoro iqtisodiyoti va ishlab chiqarish haqida boshqa maqola." },
     { title: "Weather", url: "https://weather.example.net/", pageRead: true, excerpt: "Bugun havo quyoshli, shamol tezligi past." },
     { title: "Buxoro", url: "https://third.example.net/", pageRead: false, excerpt: "Buxoro iqtisodiyoti." }
-  ]);
+  ], "Buxoro iqtisodiyoti haqida ma'lumot");
   assert.equal(selected.length, 2);
   assert.deepEqual(selected.map(item => item.host), ["example.uz", "data.example.org"]);
 });
