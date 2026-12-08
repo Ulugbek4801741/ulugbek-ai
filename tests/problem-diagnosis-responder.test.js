@@ -12,7 +12,7 @@ test("separates observed timeout fact from possible root causes", () => {
   assert.equal(result.reasoning.rootCauseConfirmed, false);
   assert.match(result.reply, /Aniq kuzatilgan fakt/u);
   assert.match(result.reply, /faqat taxmin/u);
-  assert.match(result.reply, /30 soniya/u);
+  assert.match(result.reply, /timeout after 30s/u);
   assert.match(result.reply, /Rahbarga beriladigan qisqa hisobot/u);
   assert.match(result.reply, /ma’lumotlar bazasi|tashqi API/u);
 });
