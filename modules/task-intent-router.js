@@ -10,7 +10,7 @@ const RULES = [
  ["creative", /(?:yozib ber|she.r|hikoya|ssenariy|post|reklama matni|g.oya|design|dizayn|logo|ijodiy|creative)/iu],
  ["math", /(?:hisobla|matematika|formula|tenglama|foiz|percentage|calculate|\d\s*[+*\/×÷-]\s*\d)/iu],
  ["reasoning", /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|sababini tushuntir|taqqosla|solishtir|yopiq halqa|yo.nalish zanjiri|yagona to.g.ri|boshqa variantlar|shartlarga mos)/iu],
- ["research", /(?:qidir(?:ib)?(?:\s+\w+){0,2}\s+ber|izla(?:b)?\s+ber|manbalarni?\s+(?:qidir|izla|top)|havolalarni?\s+top|internetdan\s+(?:qidir|izla)|tadqiqot|yangiliklar|bugun|hozir|so.nggi|latest|current|find|search|research|vakansiya|ish\s+o.rni)/iu],
+ ["research", /(?:qidir(?:ib)?(?:\s+\w+){0,2}\s+ber|izla(?:b)?\s+ber|manbalarni?\s+(?:qidir|izla|top)|havolalarni?\s+top|internetdan\s+(?:qidir|izla)|tadqiqot|yangiliklar|bugun|hozir|so.nggi|latest|current|find|search|research|vakansiya|ish\s+o.rn\w*)/iu],
 ];
 const ROLE_MAP = Object.freeze({
  marketplace:["product-growth-agent","backend-agent","qa-agent","security-agent"],
