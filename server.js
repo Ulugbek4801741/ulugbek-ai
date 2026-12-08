@@ -1897,7 +1897,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       });
     }
   }
-  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer);
+  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer, taskRouting.category === "education");
   const taskRoles = shouldResearch
     ? [...new Set([...taskRouting.roles, "researcher", "verifier"])].slice(0, 4)
     : taskRouting.roles;
