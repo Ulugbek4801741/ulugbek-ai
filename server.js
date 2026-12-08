@@ -1911,7 +1911,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
         legalFleetResult = legalParallel.result;
         legalAnswer = { reply: legalFleetResult.reply, modelUsed: legalFleetResult.modelUsed || null, reasoning: legalFleetResult.reasoning || null };
       }
-      if (!legalAnswer) {
+      if (!legalAnswer && !FREE_NATIVE_MODE) {
         try { legalAnswer = await singleAgent.answer(conversationMessage, legalEvidence.results, legalContext); } catch (_) {}
       }
       if (!legalAnswer?.reply) {
