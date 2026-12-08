@@ -2,15 +2,15 @@
 const RULES = [
  ["marketplace", /(?:onlayn\s+(?:magazin|do.kon|bozor)|internet\s+do.koni|marketplace|e.?commerce|mahsulot(?:lar)?|savat|buyurtma(?:lar)?|sotuvchi(?:lar)?)/iu],
  ["legal", /(?:qonun|qonuniy|huquq|shartnoma|sud|soliq|litsenziya|mehnat kodeksi|legal|law|contract)/iu],
- ["coding", /(?:kod|dastur|program|debug|xato|bug|github|repo|android|apk|sayt|web.?app|api|server|render|deploy|python|javascript|kotlin|frontend|backend|interfeys|css|html)/iu],
+ ["coding", /(?:kod|dastur|program|debug|xato|bug|github|repo|android|apk|sayt|web.?app|api|render|deploy|python|javascript|kotlin|frontend|backend|interfeys|css|html)/iu],
  ["translation", /(?:tarjima|translate|translation|inglizchaga|ruschaga|o.zbekchaga|tilga o.gir)/iu],
  ["document", /(?:hujjat|pdf|docx|word|excel|xlsx|hisobot|rezyume|resume|ariza|taqdimot|pptx)/iu],
  ["business", /(?:biznes|savdo|bozor|mijoz|daromad|xarajat|marketing|kompaniya|startap|business|sales)/iu],
  ["education", /(?:ingliz|english).{0,40}(?:tilidan|language).{0,40}(?:yordam|help)|(?:o.rgan|dars|ta.lim|kurs|tushuntir|misol bilan|mashq|lesson|teach|learn)/iu],
  ["creative", /(?:yozib ber|she.r|hikoya|ssenariy|post|reklama matni|g.oya|design|dizayn|logo|ijodiy|creative)/iu],
  ["math", /(?:hisobla|matematika|formula|tenglama|foiz|percentage|calculate|\d\s*[+*\/×÷-]\s*\d)/iu],
- ["reasoning", /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|sababini tushuntir|taqqosla|solishtir)/iu],
- ["research", /(?:qidir(?:ib)?\s+ber|izla(?:b)?\s+ber|manbalarni?\s+(?:top|tekshir)|havolalarni?\s+top|internetdan\s+(?:qidir|izla)|tadqiqot\s+qil|yangiliklar|bugun|hozir|so.nggi|latest|current|find|search|research|vakansiya|ish\s+o.rni)/iu]
+ ["reasoning", /(?:mantiq|ziddiyat|xulosa|isbot|asoslab|tahlil qil|fikrlash|algoritm|chekka holat|edge case|bottleneck|bo.g.iq joy|sababini tushuntir|taqqosla|solishtir|yopiq halqa|yo.nalish zanjiri|yagona to.g.ri|boshqa variantlar|shartlarga mos)/iu],
+ ["research", /(?:qidir(?:ib)?(?:\s+\w+){0,2}\s+ber|izla(?:b)?\s+ber|manbalarni?\s+(?:qidir|izla|top)|havolalarni?\s+top|internetdan\s+(?:qidir|izla)|tadqiqot|yangiliklar|bugun|hozir|so.nggi|latest|current|find|search|research|vakansiya|ish\s+o.rn\w*)/iu],
 ];
 const ROLE_MAP = Object.freeze({
  marketplace:["product-growth-agent","backend-agent","qa-agent","security-agent"],
@@ -31,7 +31,7 @@ function cleanTask(value){return String(value||"").replace(/\s+/g," ").trim().sl
 function route(value){
  const task=cleanTask(value), text=task.toLocaleLowerCase("uz");
  const current=/(?:bugun|bugungi|hozir|ayni paytda|so.nggi|joriy|today|right now|current|latest|202[5-9])/iu.test(text);
- const explicitSearch=/(?:qidir(?:ib)?\s+ber|izla(?:b)?\s+ber|internetdan\s+(?:qidir|izla)|manbalarni?\s+top|havolalarni?\s+top|search|find|look up|research)/iu.test(text);
+ const explicitSearch=/(?:qidir(?:ib)?(?:\s+\w+){0,2}\s+ber|izla(?:b)?\s+ber|internetdan\s+(?:qidir|izla)|manbalarni?\s+(?:qidir|izla|top)|havolalarni?\s+top|search\s+(?:online|the web)|find\s+(?:sources|official|evidence)|look up|research)/iu.test(text);
  let category="general";
  if(/^(?:salom|assalomu alaykum|rahmat|hello|hi|xayr)[!.?\s]*$/iu.test(text)) category="conversation";
  else {const match=RULES.find(([,pattern])=>pattern.test(text));if(match)category=match[0];}

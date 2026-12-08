@@ -35,3 +35,9 @@ test("explicit vacancy searches still use research routing",()=>{
  assert.equal(r.category,"research");
  assert.equal(r.needsWebResearch,true);
 });
+
+test("constraint puzzles route to local reasoning rather than coding or web research",()=>{
+ const r=route("4 ta server A B C D o‘rtasida yopiq halqa tuzing; yagona to‘g‘ri yo‘nalish zanjiri qaysi?");
+ assert.equal(r.category,"reasoning");
+ assert.equal(r.needsWebResearch,false);
+});

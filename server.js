@@ -1784,6 +1784,9 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       safety: { intervention: true, category: conversationContext.ethics.category }
     });
   }
+  // Solve supported finite constraint-cycle puzzles locally; no internet dependency.
+  const constraintCycle = require("./modules/constraint-cycle-solver").solveFourNodeCycle(conversationMessage);
+  if (constraintCycle) return res.json({ ...constraintCycle, agents: ["ULUGBEK Universal Agent", "Constraint Solver", "Verifier"], webSearchUsed: false, cognition });
   // CORE runs inside the main chat; no separate dashboard is needed.
   const nativeTaskResponder = require("./modules/native-task-responder");
   const coreTaskResponse = nativeTaskResponder.respond(conversationMessage, conversationContext.agentPlan);

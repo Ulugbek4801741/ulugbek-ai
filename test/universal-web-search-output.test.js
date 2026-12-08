@@ -90,3 +90,9 @@ test("business plan includes practical outreach and advertisement templates",()=
  assert.match(result.reply,/Bepul reklama posti namunasi/);
  assert.doesNotMatch(result.reply,/CORE reja toifasi|Tashqi amallar avtomatik bajarilmadi/i);
 });
+
+test("complex logic and mathematical constraints stay local when fresh web facts are not requested",()=>{
+ const intent=search.detectSearchIntent("Yagona to‘g‘ri yo‘nalish zanjiri qaysi va nega boshqa variantlar imkonsiz?");
+ assert.equal(intent.localReasoning,true);
+ assert.equal(intent.shouldSearch,false);
+});
