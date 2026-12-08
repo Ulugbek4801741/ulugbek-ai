@@ -23,3 +23,33 @@ test("evidence fallback does not present search snippets as verified facts", () 
   assert.match(reply, /Qidiruv parchalari fakt sifatida qabul qilinmadi/);
   assert.doesNotMatch(reply, /https:\/\/example\.org\/snippet/);
 });
+
+test("ordinary questions use a relevant local answer before doing web research", () => {
+  const intent = search.detectSearchIntent("Kogon shahri haqida ma'lumot ber?");
+  assert.equal(intent.shouldSearch, true);
+  assert.equal(search.shouldRunResearch(intent, true), false);
+});
+
+test("current, explicit, job and link searches always refresh public evidence", () => {
+  for (const question of [
+    "Bugungi ob-havo qanday?",
+    "Internetdan Kogon haqida qidirib ber",
+    "Kogondan ish topib ber",
+    "Telegram kanalining havolasini topib ber"
+  ]) {
+    const intent = search.detectSearchIntent(question);
+    assert.equal(search.shouldRunResearch(intent, true), true, question);
+  }
+});
+
+test("questions without a relevant local answer fall back to public research", () => {
+  const intent = search.detectSearchIntent("Fotosintez qanday ishlaydi?");
+  assert.equal(search.shouldRunResearch(intent, false), true);
+});
+
+test("greetings and arithmetic remain local", () => {
+  for (const question of ["Salom", "18 * 7"]) {
+    const intent = search.detectSearchIntent(question);
+    assert.equal(search.shouldRunResearch(intent, false), false);
+  }
+});
