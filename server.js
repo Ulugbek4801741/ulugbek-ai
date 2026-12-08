@@ -1802,7 +1802,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
   let storedKnowledge = [];
   let corpusKnowledge = [];
   try {
-    [localKnowledge, cachedKnowledge, storedKnowledge] = await Promise.all([
+    [localKnowledge, cachedKnowledge, storedKnowledge, corpusKnowledge] = await Promise.all([
       // Keep the approved learning corpus small on Render Free. Full BM25
       // index loading is opt-in because a large JSONL corpus can consume the heap.
       process.env.ENABLE_HEAVY_KNOWLEDGE_SEARCH === "true"
@@ -1895,7 +1895,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
       });
     }
   }
-  const shouldResearch = searchIntent.shouldSearch;
+  const shouldResearch = universalSearch.shouldRunResearch(searchIntent, hasLocalAnswer);
   const taskRoles = shouldResearch
     ? [...new Set([...taskRouting.roles, "researcher", "verifier"])].slice(0, 4)
     : taskRouting.roles;
