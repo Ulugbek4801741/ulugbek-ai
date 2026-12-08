@@ -61,7 +61,8 @@ jobs:
           node --check modules/vizor-learning.js
           node --check public/courses.js
           node --check public/app.js
-          node --check public/core.js
+          node --check modules/native-research-answer.js
+          node --check modules/native-task-responder.js
           node --check public/config.js
           node --check public/admin.js
           node --check public/admin-business.js
