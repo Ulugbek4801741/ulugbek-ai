@@ -83,7 +83,7 @@ function buildUniversalSearchQueries(value) {
   const suffix = [];
   if (intent.isJobSearch) suffix.push("vakansiya ish o'rinlari ish beruvchi maosh shartlari jobs vacancies employer salary hiring");
   if (intent.platforms.length) suffix.push(intent.platforms.join(" "));
-  if (/\\bpython\\b/iu.test(original)) suffix.push("site:docs.python.org Python str input f-string variables types");
+  if (/\bpython\b/iu.test(original)) suffix.push("site:docs.python.org Python str input f-string variables types");
   if (intent.isLinkSearch) suffix.push("official website official page link");
   const historyIntent = require("./history-intent").normalizeHistoryIntent(original);
   if (historyIntent.isHistorical && historyIntent.queryBoost.length) suffix.push(historyIntent.queryBoost[0]);
