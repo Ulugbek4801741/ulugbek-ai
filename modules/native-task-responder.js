@@ -1,7 +1,6 @@
 "use strict";
 const core=require("./universal-agent-core");
 const technicalConceptResponder=require("./technical-concept-responder");
-const commonQuestionResponder=require("./common-question-responder");
 
 // This fast path is only for explicit planning requests. Analysis, debugging,
 // tests and reasoning problems must continue through the full answer pipeline.
@@ -12,8 +11,8 @@ const LOGIN_FAILURE_INTENT=/(?:\b(?:login|log\s*in|tizimga\s+kir|akkauntga\s+kir
 function respond(task,plan){
  const text=String(task||"").trim();
  if(!text)return null;
- const commonAnswer=commonQuestionResponder.softwareTestingTimezoneAnswer(text);
- if(commonAnswer)return commonAnswer;
+ const diagnosticAnswer=require("./evidence-diagnostic-reasoner").analyzeDiagnosticEvidence(text);
+ if(diagnosticAnswer)return diagnosticAnswer;
  const pythonAnswer=technicalConceptResponder.pythonStringAnswer(text);
  if(pythonAnswer)return pythonAnswer;
  const technicalAnswer=technicalConceptResponder.databaseRecoveryAnswer(text);
