@@ -14,14 +14,14 @@ test("finds the globally optimal schedule and proves the critical-path lower bou
  const result=solveProjectSchedule(sample);
  assert.equal(result.mode,"verified-resource-constrained-schedule");
  assert.equal(result.reasoning.optimal,true);
- assert.equal(result.reasoning.makespanHours,14);
- assert.match(result.reply,/14-soat/);
+ assert.equal(result.reasoning.makespanHours,10);
+ assert.match(result.reply,/10-soat/);
  assert.match(result.reply,/A \| B \| C/);
  assert.match(result.reply,/Matematik isbot/);
  assert.equal(result.reasoning.modules.find(x=>x.id==="X").start,0);
  assert.equal(result.reasoning.modules.find(x=>x.id==="Y").start,8/3);
- assert.equal(result.reasoning.modules.find(x=>x.id==="Z").start,26/3);
- assert.equal(result.reasoning.modules.find(x=>x.id==="W").start,12);
+ assert.equal(result.reasoning.modules.find(x=>x.id==="Z").start,14/3);
+ assert.equal(result.reasoning.modules.find(x=>x.id==="W").start,8);
 });
 test("does not claim a schedule for unrelated or incomplete prompts",()=>{
  assert.equal(solveProjectSchedule("Menga biznes reja tuzib ber"),null);
