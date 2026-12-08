@@ -1,8 +1,8 @@
 "use strict";
 
-const TEST_TIMEZONE_FAILURE = /(?:test(?:lar|ning|da|dan|ni)?|sinov(?:lar|da|ni)?) /iu;
-const TIMEZONE_WORD = /(?:vaqt\\s*mintaqasi|time\\s*zone|timezone|utc|gmt|soat\\s*mintaqasi)/iu;
-const TIME_OF_DAY = /(?:02\\s*[:.]\\s*00|soat\\s*2(?:\\s*[:.]\\s*00)?|tungi\\s*(?:soat\\s*)?2|2\\s*am|02\\s*am)/iu;
+const TEST_TIMEZONE_FAILURE = /(?:test(?:lar|ning|da|dan|ni)?|sinov(?:lar|da|ni)?)\b/iu;
+const TIMEZONE_WORD = /(?:vaqt\s*mintaqasi|time\s*zone|timezone|utc|gmt|soat\s*mintaqasi)/iu;
+const TIME_OF_DAY = /(?:02\s*[:.]\s*00|soat\s*2(?:\s*[:.]\s*00)?|tungi\s*(?:soat\s*)?2|2\s*am|02\s*am)/iu;
 
 function softwareTestingTimezoneAnswer(question) {
   const text = String(question || "").trim();
@@ -23,7 +23,7 @@ function softwareTestingTimezoneAnswer(question) {
       "5. Testni UTC va tegishli mahalliy timezone’da, ayniqsa kun almashishi va DST mavjud hududlarda qayta ishga tushiring.",
       "",
       "Xulosa: berilgan shart bo‘yicha asosiy gumon timezone hisob-kitobida. Lekin aniq ildiz sababni tasdiqlash uchun yiqilgan test nomi, muhit va logdagi vaqt/offset kerak."
-    ].join("\\n"),
+    ].join("\n"),
     mode: "native-software-testing-timezone-diagnosis",
     agents: ["ULUGBEK Universal Agent", "Software Testing Specialist", "Verifier"],
     reasoning: {
