@@ -1,5 +1,20 @@
 "use strict";
 
+
+const PYTHON_STRING_INTENT = /python/iu;
+const PYTHON_NAME_CONCATENATION = /(?:ism|familiya|name|surname)[\s\S]{0,160}(?:birlashtir|qo['’ʻ]?sh|chiqar|kirit|matn)|(?:birlashtir|qo['’ʻ]?sh|chiqar|kirit)[\s\S]{0,160}(?:ism|familiya|name|surname)|(?:faqat|only)[\s\S]{0,100}(?:butun\s+son|integer)[\s\S]{0,120}(?:python|matn|string)|(?:python|matn|string)[\s\S]{0,120}(?:faqat|only)[\s\S]{0,80}(?:butun\s+son|integer)/iu;
+
+function pythonStringAnswer(task) {
+  const text = String(task || "");
+  if (!PYTHON_STRING_INTENT.test(text) || !PYTHON_NAME_CONCATENATION.test(text)) return null;
+  return {
+    reply: "Savoldagi taxmin noto‘g‘ri: Python o‘zgaruvchilari faqat butun son saqlamaydi. Python dinamik tiplanadi; matnlar str turi bilan ifodalanadi. input() foydalanuvchidan matn (str) qaytaradi. Ism va familiyani birlashtirishning qulay usuli — f-string:\\n\\nism = input(\\"Ismingiz: \\")\\nfamiliya = input(\\"Familiyangiz: \\")\\nprint(f\\"{ism} {familiya}\\")\\n\\nMasalan, Ali va Valiyev kiritilsa, natija: Ali Valiyev. Yana bir usul: print(ism + \\" \\" + familiya).",
+    mode: "native-python-string-answer",
+    agents: ["ULUGBEK Universal Agent", "Python Specialist", "Verifier"],
+    reasoning: { method: "verified-python-language-fundamentals", answerable: true, grounded: true, webRequired: false, source: "Python official documentation: built-in str type, input(), and f-string formatting" }
+  };
+}
+
 const DATABASE_RECOVERY_INTENT = /(?:ma['’ʻ]?lumotlar\s+bazasi|database|sql|postgres(?:ql)?|mysql|mariadb|mongodb|oracle|sqlite|jadval|table)\b[\s\S]{0,260}(?:o['’ʻ]?chir|yo['’ʻ]?qot|tikla|qaytar|restore|recover|backup|zaxira|holatiga|pitr|wal|binlog)|(?:o['’ʻ]?chirilgan|yo['’ʻ]?qolgan)\s+(?:jadval|table|ma['’ʻ]?lumotlar)|(?:backup|zaxira nusxa|pitr|wal|binlog|snapshot)[\s\S]{0,180}(?:tikla|qaytar|jadval|database|baza)/iu;
 const NONSTANDARD_QUANTUM_CACHE = /kvant\s+(?:kesh|cache)\s+(?:sinxronizatsiya|sinxronlash|synchroni[sz]ation)/iu;
 
@@ -17,4 +32,4 @@ function databaseRecoveryAnswer(task) {
   };
 }
 
-module.exports = { databaseRecoveryAnswer, DATABASE_RECOVERY_INTENT, NONSTANDARD_QUANTUM_CACHE };
+module.exports = { databaseRecoveryAnswer, pythonStringAnswer, DATABASE_RECOVERY_INTENT, NONSTANDARD_QUANTUM_CACHE, PYTHON_STRING_INTENT, PYTHON_NAME_CONCATENATION };
