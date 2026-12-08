@@ -1,5 +1,6 @@
 "use strict";
 const core=require("./universal-agent-core");
+const technicalConceptResponder=require("./technical-concept-responder");
 
 // This fast path is only for explicit planning requests. Analysis, debugging,
 // tests and reasoning problems must continue through the full answer pipeline.
@@ -10,6 +11,8 @@ const LOGIN_FAILURE_INTENT=/(?:\b(?:login|log\s*in|tizimga\s+kir|akkauntga\s+kir
 function respond(task,plan){
  const text=String(task||"").trim();
  if(!text)return null;
+ const technicalAnswer=technicalConceptResponder.databaseRecoveryAnswer(text);
+ if(technicalAnswer)return technicalAnswer;
  if(LOGIN_FAILURE_INTENT.test(text))return {
   reply:"Login oynasida quyidagi xabar chiqishi kerak:\n\n“Login yoki parol noto‘g‘ri. Ma’lumotlaringizni tekshirib, qayta urinib ko‘ring.”\n\nXavfsizlik uchun tizim login mavjud yoki mavjud emasligini alohida oshkor qilmasligi kerak. Parolni loglarga yozmang; urinishlarni tezlik cheklovi va zarur bo‘lsa vaqtinchalik bloklash bilan himoyalang. 420 ms kechikish bu xabar matnini o‘zgartirmaydi.",
   mode:"native-offline-technical-answer",
