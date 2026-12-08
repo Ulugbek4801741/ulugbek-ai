@@ -89,14 +89,14 @@ const ERROR_PATTERNS = [
 function extractErrorEvidence(question) {
   const text = String(question || "").trim();
   const matches = ERROR_PATTERNS.filter(item => item.pattern.test(text));
-  return matches.length ? { text, matches } : null;
+  return matches.length ? { text, matches: matches.map(item => ({ ...item, matchedText: text.match(item.pattern)?.[0] || "" })) } : null;
 }
 
 function buildProblemDiagnosis(question) {
   const evidence = extractErrorEvidence(question);
   if (!evidence) return null;
   const selected = evidence.matches.slice(0, 2);
-  const facts = selected.map(item => item.fact);
+  const facts = selected.map(item => item.matchedText ? item.fact + " Logdagi aniq qayd: “" + item.matchedText + "”." : item.fact);
   const meanings = selected.map(item => item.meaning);
   const hypotheses = [...new Set(selected.flatMap(item => item.hypotheses))].slice(0, 6);
   const checks = [...new Set(selected.flatMap(item => item.checks))].slice(0, 5);
