@@ -129,7 +129,7 @@ function safeRide(ride, includeLiveLocation = false) {
   return {
     id: ride.id, city: ride.city, pickup: ride.pickup, destination: ride.destination,
     carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
-    scheduledAt: ride.scheduledAt || null, pickupLocation: ride.pickupLocation || null, status: ride.status, pinVerified: ride.pinVerified === true, rating: ride.rating || null, createdAt: ride.createdAt,
+    scheduledAt: ride.scheduledAt || null, pickupLocation: includeLiveLocation ? (ride.pickupLocation || null) : null, status: ride.status, pinVerified: ride.pinVerified === true, rating: ride.rating || null, createdAt: ride.createdAt,
     passengerName: ride.passengerName,
     driver: ride.driver ? rules.publicDriver(ride.driver) : null,
     ...(includeLiveLocation && ride.lastLocation ? { liveLocation: ride.lastLocation } : {}),
