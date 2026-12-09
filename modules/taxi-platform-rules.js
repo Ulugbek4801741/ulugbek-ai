@@ -50,7 +50,6 @@ function publicDriver(driver) {
     name: driver.name,
     city: driver.city,
     car: driver.car,
-    plate: driver.plate,
     carClass: driver.carClass,
     available: driver.available === true,
     verificationStatus: driver.verificationStatus || "self-declared-unverified",
