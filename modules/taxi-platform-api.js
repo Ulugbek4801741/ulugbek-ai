@@ -131,7 +131,7 @@ function safeRide(ride, includeLiveLocation = false) {
     carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
     scheduledAt: ride.scheduledAt || null, pickupLocation: includeLiveLocation ? (ride.pickupLocation || null) : null, status: ride.status, pinVerified: ride.pinVerified === true, rating: ride.rating || null, createdAt: ride.createdAt,
     passengerName: ride.passengerName,
-    driver: ride.driver ? rules.publicDriver(ride.driver) : null,
+    driver: ride.driver ? (includeLiveLocation ? { ...rules.publicDriver(ride.driver), plate: ride.driver.plate } : rules.publicDriver(ride.driver)) : null,
     ...(includeLiveLocation && ride.lastLocation ? { liveLocation: ride.lastLocation } : {}),
     offers: (ride.offers || []).map(item => ({
       id: item.id, amount: item.amount, note: item.note, createdAt: item.createdAt,
@@ -258,7 +258,7 @@ router.get("/driver/rides", async (req, res) => {
       (ride.status === "searching" && driver.available && ride.city.toLocaleLowerCase("uz") === driver.city.toLocaleLowerCase("uz")) ||
       (ride.driverId === driver.id && !["completed", "cancelled"].includes(ride.status))
     );
-    res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(safeRide) });
+    res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(ride => { const item = safeRide(ride); if (ride.status === "searching") { item.passengerName = "Yo‘lovchi"; item.pickup = ride.city + " — aniq manzil safar tanlangandan keyin ko‘rsatiladi"; item.destination = "Tanlangan haydovchiga ko‘rsatiladi"; } return item; }) });
   } catch (_) { fail(res, 503, "Buyurtmalarni yuklab bo‘lmadi."); }
 });
 router.post("/rides", createLimit, async (req, res) => {
