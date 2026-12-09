@@ -294,7 +294,7 @@ router.post("/rides/:id/offers", async (req, res) => {
       if (!ride) { error = "Safar topilmadi."; return; }
       if (ride.status !== "searching" || ride.city.toLocaleLowerCase("uz") !== driver.city.toLocaleLowerCase("uz")) { error = "Bu safarga taklif yuborib bo‘lmaydi."; return; }
       if (ride.offers.some(item => item.driverId === driver.id)) { error = "Bu safarga taklif yuborgansiz."; return; }
-      ride.offers.push({ id: crypto.randomUUID(), driverId: driver.id, amount, note: rules.clean(req.body?.note, 120), driver: rules.publicDriver(driver), createdAt: new Date().toISOString() });
+      ride.offers.push({ id: crypto.randomUUID(), driverId: driver.id, amount, note: rules.clean(req.body?.note, 120), driver: { ...rules.publicDriver(driver), plate: driver.plate }, createdAt: new Date().toISOString() });
     });
     if (error) return fail(res, 409, error);
     res.status(201).json({ ok: true });
@@ -327,7 +327,7 @@ router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
       await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride && ride.driverId === selected.driverId) { ride.status = "searching"; ride.driverId = null; ride.driver = null; ride.agreedFare = null; } });
       return fail(res, 409, "Haydovchi hozir oflayn. Boshqa taklifni tanlang.");
     }
-    res.json({ ok: true, ride: safeRide(selected) });
+    res.json({ ok: true, ride: safeRide(selected, true) });
   } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
 });
 
