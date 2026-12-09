@@ -36,6 +36,7 @@
   function show() {
     $("#community").hidden = false;
     posts();
+    myPosts();
     groups();
   }
   async function init() {
@@ -99,6 +100,17 @@
       });
     } catch (error) { toast(error.message); }
   }
+  async function myPosts() {
+    try {
+      const data = await req("/my-posts");
+      $("#my-posts").innerHTML = data.posts.length ? data.posts.map(post =>
+        '<article class="post"><div class="post-head"><b>' + (post.visibility === "public" ? "Ommaviy post" : "Shaxsiy post") + '</b><span>' +
+        new Date(post.createdAt).toLocaleString("uz-UZ") + '</span></div><p>' + esc(post.text) + '</p><small class="hint">' +
+        post.comments + ' izoh · ' + post.likes + ' yoqtirish</small></article>'
+      ).join("") : '<div class="panel hint">Sizda hali post yo‘q.</div>';
+    } catch (error) { $("#my-posts").textContent = error.message; }
+  }
+  $("#my-posts-refresh").onclick = myPosts;
   $("#post-form").onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -118,7 +130,7 @@
       }
       const visibility = new FormData(form).get("visibility") === "public" ? "public" : "private";
       await req("/posts", { method:"POST", body:JSON.stringify({ text, mediaUrl, visibility }) });
-      form.reset(); posts(); toast("Post serverga joylandi.");
+      form.reset(); posts(); myPosts(); toast(visibility === "public" ? "Post ommaga joylandi." : "Post shaxsiy saqlandi.");
     } catch (error) { toast(error.message); }
   };
   $("#message-form").onsubmit = async event => {
