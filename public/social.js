@@ -116,7 +116,8 @@
         });
         mediaUrl = (await req("/media", { method:"POST", body:JSON.stringify({ dataUrl }) })).mediaUrl;
       }
-      await req("/posts", { method:"POST", body:JSON.stringify({ text, mediaUrl }) });
+      const visibility = new FormData(form).get("visibility") === "public" ? "public" : "private";
+      await req("/posts", { method:"POST", body:JSON.stringify({ text, mediaUrl, visibility }) });
       form.reset(); posts(); toast("Post serverga joylandi.");
     } catch (error) { toast(error.message); }
   };
