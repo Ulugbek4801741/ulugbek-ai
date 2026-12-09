@@ -365,7 +365,6 @@ function createVizorLearning(options = {}) {
     }
     const result = await pool.query(
       `SELECT c.id,c.title,c.description,c.category,c.price::integer AS price,c.sales_url AS "salesUrl",c.created_at,
-              c.instructor_id AS "authorId",
               (SELECT l.video_url FROM vizor_lessons l WHERE l.course_id=c.id ORDER BY l.sort_order,l.created_at LIMIT 1) AS "videoUrl",
               u.display_name AS instructor
          FROM vizor_courses c JOIN vizor_users u ON u.id=c.instructor_id
