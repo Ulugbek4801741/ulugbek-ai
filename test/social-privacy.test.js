@@ -20,6 +20,7 @@ test("social posts and media stay private until explicit public consent", async 
   await new Promise(resolve => server.once("listening", resolve));
   const base = "http://127.0.0.1:" + server.address().port + "/api/social";
   t.after(async () => {
+    server.closeAllConnections?.();
     await new Promise(resolve => server.close(resolve));
     await fs.rm(directory, { recursive: true, force: true });
     if (previousDir === undefined) delete process.env.ULUGBEK_DATA_DIR; else process.env.ULUGBEK_DATA_DIR = previousDir;
@@ -31,17 +32,23 @@ test("social posts and media stay private until explicit public consent", async 
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + guest.token };
   const privateResponse = await fetch(base + "/posts", { method: "POST", headers, body: JSON.stringify({ text: "private note" }) });
   assert.equal(privateResponse.status, 201);
+  await privateResponse.json();
   let feed = await (await fetch(base + "/posts")).json();
   assert.equal(feed.posts.length, 0);
   const upload = await fetch(base + "/media", { method: "POST", headers, body: JSON.stringify({ dataUrl: "data:image/png;base64,iVBORw0KGgo=" }) });
   assert.equal(upload.status, 201);
   const mediaUrl = (await upload.json()).mediaUrl;
-  assert.equal((await fetch("http://127.0.0.1:" + server.address().port + mediaUrl)).status, 404);
+  const privateMediaResponse = await fetch("http://127.0.0.1:" + server.address().port + mediaUrl);
+  assert.equal(privateMediaResponse.status, 404);
+  await privateMediaResponse.text();
   const publicResponse = await fetch(base + "/posts", { method: "POST", headers, body: JSON.stringify({ text: "public notice", mediaUrl, visibility: "public" }) });
   assert.equal(publicResponse.status, 201);
+  await publicResponse.json();
   feed = await (await fetch(base + "/posts")).json();
   assert.equal(feed.posts.length, 1);
   assert.equal(feed.posts[0].text, "public notice");
   assert.equal("userId" in feed.posts[0], false);
-  assert.equal((await fetch("http://127.0.0.1:" + server.address().port + mediaUrl)).status, 200);
+  const publicMediaResponse = await fetch("http://127.0.0.1:" + server.address().port + mediaUrl);
+  assert.equal(publicMediaResponse.status, 200);
+  await publicMediaResponse.arrayBuffer();
 });
