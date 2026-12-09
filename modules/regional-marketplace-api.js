@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
 const { publicMarketplaceProduct, publicSellerSummary } = require("./privacy-serialization");
+const { validateMarketplaceOrder } = require("./marketplace-order-rules");
 
 const router = express.Router();
 const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "regional-marketplace");
@@ -483,25 +484,24 @@ router.post("/orders", createLimit, async (req, res) => {
   const body = req.body || {};
   const productId = clean(body.productId, 80), buyerName = clean(body.buyerName, 80);
   const buyerPhone = phone(body.buyerPhone), buyerEmail = clean(body.buyerEmail, 160).toLowerCase();
-  const address = clean(body.address, 240), quantity = Math.max(1, Math.min(99, Number(body.quantity) || 1));
-  const selectedColor = clean(body.selectedColor, 40), selectedSize = clean(body.selectedSize, 40);
+  const address = clean(body.address, 240);
   const paymentMethod = ["cash_on_delivery", "card_on_delivery"].includes(body.paymentMethod) ? body.paymentMethod : "cash_on_delivery";
   if (!validEmail(buyerEmail)) return fail(res, 400, "Buyurtma tasdiq xatini olish uchun to‘g‘ri email kiriting.");
+  if (buyerName.length < 2 || buyerPhone.replace(/\D/g, "").length < 9 || address.length < 5) {
+    return fail(res, 400, "Ism, telefon va yetkazish manzilini to‘liq kiriting.");
+  }
   try {
     const products = await readList(files.products);
     const product = products.find(item => item.id === productId && item.status === "active");
     if (!product) return fail(res, 404, "Mahsulot topilmadi yoki sotuvda emas.");
-    const availableColors = optionList(product.colors);
-    const availableSizes = optionList(product.sizes);
-    if (availableColors.length && !availableColors.includes(selectedColor)) return fail(res, 400, "Mahsulot uchun mavjud ranglardan birini tanlang.");
-    if (availableSizes.length && !availableSizes.includes(selectedSize)) return fail(res, 400, "Mahsulot uchun mavjud o‘lchamlardan birini tanlang.");
-    if (buyerName.length < 2 || buyerPhone.replace(/\D/g, "").length < 9 || address.length < 5) return fail(res, 400, "Ism, telefon va yetkazish manzilini to‘liq kiriting.");
+    const checked = validateMarketplaceOrder(body, product);
+    if (!checked.ok) return fail(res, 400, checked.error);
     const buyerAccessToken = crypto.randomBytes(32).toString("hex");
     const order = {
       id: crypto.randomUUID(), productId, productName: product.name, sellerPhone: product.sellerPhone,
-      buyerName, buyerPhone, buyerEmail, buyerTokenHash: hash(buyerAccessToken), address, quantity,
-      selectedColor, selectedSize,
-      unitPrice: product.discountPrice || product.price, total: (product.discountPrice || product.price) * quantity,
+      buyerName, buyerPhone, buyerEmail, buyerTokenHash: hash(buyerAccessToken), address, quantity: checked.quantity,
+      selectedColor: checked.selectedColor, selectedSize: checked.selectedSize,
+      unitPrice: checked.unitPrice, total: checked.total,
       paymentMethod, status: "awaiting_seller", emailStatus: "waiting_for_seller", createdAt: new Date().toISOString()
     };
     await mutateList(files.orders, list => list.unshift(order));
