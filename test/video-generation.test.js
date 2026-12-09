@@ -52,6 +52,33 @@ test("reports unavailable until both ComfyUI endpoint and workflow are configure
   assert.equal(generator.status().requiresApiKey, false);
 });
 
+test("health check reports unavailable when worker is not configured", async () => {
+  const generator = createVideoGenerator({ env: {} });
+  const status = await generator.healthCheck();
+  assert.equal(status.configured, false);
+  assert.equal(status.reachable, false);
+  assert.equal(status.enabled, false);
+});
+
+test("health check only enables generation when ComfyUI responds", async () => {
+  const workflow = await tempWorkflow({ "10": { inputs: { text: "{{PROMPT}}" } } });
+  const generator = createVideoGenerator({
+    env: { VIDEO_COMFYUI_URL: "http://127.0.0.1:8188", VIDEO_COMFYUI_WORKFLOW: workflow.file },
+    fetchImpl: async url => {
+      assert.equal(String(url), "http://127.0.0.1:8188/system_stats");
+      return response({ json: { system: { os: "test" } } });
+    }
+  });
+  try {
+    const status = await generator.healthCheck();
+    assert.equal(status.configured, true);
+    assert.equal(status.reachable, true);
+    assert.equal(status.enabled, true);
+  } finally {
+    await fs.rm(workflow.dir, { recursive: true, force: true });
+  }
+});
+
 test("queues ComfyUI workflow, waits for MP4 and returns video bytes", async () => {
   const workflow = await tempWorkflow({ "10": { class_type: "TextEncode", inputs: { text: "{{PROMPT}}" } } });
   const mp4 = Buffer.alloc(32);
