@@ -129,9 +129,9 @@ function safeRide(ride, includeLiveLocation = false) {
   return {
     id: ride.id, city: ride.city, pickup: ride.pickup, destination: ride.destination,
     carClass: ride.carClass, offeredFare: ride.offeredFare, agreedFare: ride.agreedFare || null,
-    scheduledAt: ride.scheduledAt || null, pickupLocation: ride.pickupLocation || null, status: ride.status, pinVerified: ride.pinVerified === true, rating: ride.rating || null, createdAt: ride.createdAt,
+    scheduledAt: ride.scheduledAt || null, pickupLocation: includeLiveLocation ? (ride.pickupLocation || null) : null, status: ride.status, pinVerified: ride.pinVerified === true, rating: ride.rating || null, createdAt: ride.createdAt,
     passengerName: ride.passengerName,
-    driver: ride.driver ? rules.publicDriver(ride.driver) : null,
+    driver: ride.driver ? (includeLiveLocation ? { ...rules.publicDriver(ride.driver), plate: ride.driver.plate } : rules.publicDriver(ride.driver)) : null,
     ...(includeLiveLocation && ride.lastLocation ? { liveLocation: ride.lastLocation } : {}),
     offers: (ride.offers || []).map(item => ({
       id: item.id, amount: item.amount, note: item.note, createdAt: item.createdAt,
@@ -195,7 +195,7 @@ router.get("/driver/me", async (req, res) => {
   if (!driver) return fail(res, 401, "Haydovchi kaliti topilmadi. Qayta ro‘yxatdan o‘ting.");
   let documents = [];
   if (pool) { try { await ensureSchema(); const q = await pool.query("SELECT document_type, review_status, review_note, uploaded_at, reviewed_at FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 ORDER BY document_type", [driver.id]); documents = q.rows; } catch (_) {} }
-  res.set("Cache-Control", "no-store").json({ ok: true, driver: rules.publicDriver(driver), documents, requiredDocuments: REQUIRED_DRIVER_DOCUMENTS, canGoOnline: driver.verificationStatus === "approved" && REQUIRED_DRIVER_DOCUMENTS.every(type => documents.some(doc => doc.document_type === type && doc.review_status === "approved")) });
+  res.set("Cache-Control", "no-store").json({ ok: true, driver: { ...rules.publicDriver(driver), plate: driver.plate }, documents, requiredDocuments: REQUIRED_DRIVER_DOCUMENTS, canGoOnline: driver.verificationStatus === "approved" && REQUIRED_DRIVER_DOCUMENTS.every(type => documents.some(doc => doc.document_type === type && doc.review_status === "approved")) });
 });
 router.post("/drivers/:id/documents", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
@@ -258,7 +258,7 @@ router.get("/driver/rides", async (req, res) => {
       (ride.status === "searching" && driver.available && ride.city.toLocaleLowerCase("uz") === driver.city.toLocaleLowerCase("uz")) ||
       (ride.driverId === driver.id && !["completed", "cancelled"].includes(ride.status))
     );
-    res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(safeRide) });
+    res.set("Cache-Control", "no-store").json({ ok: true, rides: rides.map(ride => { const item = safeRide(ride); if (ride.status === "searching") { item.passengerName = "Yo‘lovchi"; item.pickup = ride.city + " — aniq manzil safar tanlangandan keyin ko‘rsatiladi"; item.destination = "Tanlangan haydovchiga ko‘rsatiladi"; } return item; }) });
   } catch (_) { fail(res, 503, "Buyurtmalarni yuklab bo‘lmadi."); }
 });
 router.post("/rides", createLimit, async (req, res) => {
@@ -294,7 +294,7 @@ router.post("/rides/:id/offers", async (req, res) => {
       if (!ride) { error = "Safar topilmadi."; return; }
       if (ride.status !== "searching" || ride.city.toLocaleLowerCase("uz") !== driver.city.toLocaleLowerCase("uz")) { error = "Bu safarga taklif yuborib bo‘lmaydi."; return; }
       if (ride.offers.some(item => item.driverId === driver.id)) { error = "Bu safarga taklif yuborgansiz."; return; }
-      ride.offers.push({ id: crypto.randomUUID(), driverId: driver.id, amount, note: rules.clean(req.body?.note, 120), driver: rules.publicDriver(driver), createdAt: new Date().toISOString() });
+      ride.offers.push({ id: crypto.randomUUID(), driverId: driver.id, amount, note: rules.clean(req.body?.note, 120), driver: { ...rules.publicDriver(driver), plate: driver.plate }, createdAt: new Date().toISOString() });
     });
     if (error) return fail(res, 409, error);
     res.status(201).json({ ok: true });
@@ -327,7 +327,7 @@ router.post("/rides/:id/offers/:offerId/accept", async (req, res) => {
       await mutate("rides", rows => { const ride = rows.find(item => item.id === req.params.id); if (ride && ride.driverId === selected.driverId) { ride.status = "searching"; ride.driverId = null; ride.driver = null; ride.agreedFare = null; } });
       return fail(res, 409, "Haydovchi hozir oflayn. Boshqa taklifni tanlang.");
     }
-    res.json({ ok: true, ride: safeRide(selected) });
+    res.json({ ok: true, ride: safeRide(selected, true) });
   } catch (_) { fail(res, 503, "Taklifni qabul qilib bo‘lmadi."); }
 });
 
