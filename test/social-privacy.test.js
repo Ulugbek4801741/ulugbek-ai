@@ -1,0 +1,47 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const express = require("express");
+const { createSocialNetwork } = require("../modules/social-network");
+
+test("social posts and media stay private until explicit public consent", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-social-privacy-"));
+  const previousDir = process.env.ULUGBEK_DATA_DIR;
+  const previousSecret = process.env.SOCIAL_SESSION_SECRET;
+  process.env.ULUGBEK_DATA_DIR = directory;
+  process.env.SOCIAL_SESSION_SECRET = "test-only-social-session-secret-32-bytes-minimum";
+  const app = express();
+  app.use(express.json({ limit: "12mb" }));
+  app.use("/api/social", createSocialNetwork());
+  const server = app.listen(0);
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port + "/api/social";
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await fs.rm(directory, { recursive: true, force: true });
+    if (previousDir === undefined) delete process.env.ULUGBEK_DATA_DIR; else process.env.ULUGBEK_DATA_DIR = previousDir;
+    if (previousSecret === undefined) delete process.env.SOCIAL_SESSION_SECRET; else process.env.SOCIAL_SESSION_SECRET = previousSecret;
+  });
+  const guestResponse = await fetch(base + "/guest-session", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  assert.equal(guestResponse.status, 201);
+  const guest = await guestResponse.json();
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer " + guest.token };
+  const privateResponse = await fetch(base + "/posts", { method: "POST", headers, body: JSON.stringify({ text: "private note" }) });
+  assert.equal(privateResponse.status, 201);
+  let feed = await (await fetch(base + "/posts")).json();
+  assert.equal(feed.posts.length, 0);
+  const upload = await fetch(base + "/media", { method: "POST", headers, body: JSON.stringify({ dataUrl: "data:image/png;base64,iVBORw0KGgo=" }) });
+  assert.equal(upload.status, 201);
+  const mediaUrl = (await upload.json()).mediaUrl;
+  assert.equal((await fetch("http://127.0.0.1:" + server.address().port + mediaUrl)).status, 404);
+  const publicResponse = await fetch(base + "/posts", { method: "POST", headers, body: JSON.stringify({ text: "public notice", mediaUrl, visibility: "public" }) });
+  assert.equal(publicResponse.status, 201);
+  feed = await (await fetch(base + "/posts")).json();
+  assert.equal(feed.posts.length, 1);
+  assert.equal(feed.posts[0].text, "public notice");
+  assert.equal("userId" in feed.posts[0], false);
+  assert.equal((await fetch("http://127.0.0.1:" + server.address().port + mediaUrl)).status, 200);
+});
