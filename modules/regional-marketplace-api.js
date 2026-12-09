@@ -5,6 +5,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { Pool } = require("pg");
+const { publicMarketplaceProduct, publicSellerSummary } = require("./privacy-serialization");
 
 const router = express.Router();
 const root = path.resolve(process.env.ULUGBEK_DATA_DIR || path.join(__dirname, "..", "data"), "regional-marketplace");
@@ -279,7 +280,7 @@ router.get("/products", async (req, res) => {
     const [likes, comments] = await Promise.all([readList(files.likes), readList(files.comments)]);
     const visitorId = clean(req.query.visitorId, 100);
     const visitorHash = visitorId.length >= 16 ? hash(visitorId) : "";
-    const products = items.slice(0, 100).map(item => ({ ...item,
+    const products = items.slice(0, 100).map(item => ({ ...publicMarketplaceProduct(item),
       likesCount: likes.filter(like => like.productId === item.id).length,
       commentsCount: comments.filter(comment => comment.productId === item.id).length,
       likedByViewer: Boolean(visitorHash && likes.some(like => like.productId === item.id && like.visitorHash === visitorHash))
@@ -336,10 +337,10 @@ router.get("/top-sellers", async (_req, res) => {
     for (const item of products.filter(value => value.status === "active")) {
       const key = phone(item.sellerPhone);
       if (!key) continue;
-      const current = sellers.get(key) || { name: item.sellerName, phone: key, region: item.region, district: item.district, listings: 0, verified: false };
+      const current = sellers.get(key) || { name: item.sellerName, region: item.region, district: item.district, listings: 0, verified: false };
       current.listings += 1; sellers.set(key, current);
     }
-    res.json({ ok: true, sellers: [...sellers.values()].sort((a, b) => b.listings - a.listings).slice(0, 20) });
+    res.json({ ok: true, sellers: [...sellers.values()].map(publicSellerSummary).sort((a, b) => b.listings - a.listings).slice(0, 20) });
   } catch (_) { fail(res, 503, "Sotuvchilar ro‘yxatini serverdan o‘qib bo‘lmadi."); }
 });
 
@@ -381,7 +382,7 @@ router.post("/products", createLimit, async (req, res) => {
       soldCount: 0, status: "active", verified: false, createdAt: new Date().toISOString()
     };
     await mutateList(files.products, list => list.unshift(product));
-    res.status(201).json({ ok: true, product: { ...product, imageData: undefined }, sellerAccount: "created-or-reused" });
+    res.status(201).json({ ok: true, product: publicMarketplaceProduct({ ...product, imageData: undefined }), sellerAccount: "created-or-reused" });
   } catch (_) { fail(res, 503, "Mahsulot serverga saqlanmadi. Server xotirasi yoki diskini tekshirish kerak."); }
 });
 
