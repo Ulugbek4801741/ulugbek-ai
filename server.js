@@ -257,6 +257,8 @@ marketplaceRouter.setAssistant(async ({ message, senderRole, order, recentMessag
   return result && result.reply ? result.reply : null;
 });
 app.use("/api/marketplace", marketplaceRouter);
+const onlineWalletRouter = require("./modules/online-wallet-api").createOnlineWalletApi();
+app.use("/api/wallet", onlineWalletRouter);
 const taxiPlatformRouter = require("./modules/taxi-platform-api");
 app.use("/api/taxi", taxiPlatformRouter);
 const privateCallIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
