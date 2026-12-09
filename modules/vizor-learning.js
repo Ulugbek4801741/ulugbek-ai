@@ -367,7 +367,7 @@ function createVizorLearning(options = {}) {
       `SELECT c.id,c.title,c.description,c.category,c.price::integer AS price,c.sales_url AS "salesUrl",c.created_at,
               c.instructor_id AS "authorId",
               (SELECT l.video_url FROM vizor_lessons l WHERE l.course_id=c.id ORDER BY l.sort_order,l.created_at LIMIT 1) AS "videoUrl",
-              u.display_name AS instructor,u.username AS instructor_username
+              u.display_name AS instructor
          FROM vizor_courses c JOIN vizor_users u ON u.id=c.instructor_id
         WHERE ${where.join(" AND ")}
         ORDER BY c.created_at DESC LIMIT 200`,
@@ -609,6 +609,7 @@ function createVizorLearning(options = {}) {
   });
 
   router.get("/teacher/courses", ...ready, auth, async (req, res) => {
+    if (req.user.role !== "teacher" && req.user.role !== "admin") return res.status(403).json({ error: "O‘qituvchi kabineti uchun teacher roli kerak." });
     const result = await pool.query(
       `SELECT c.id,c.title,c.category,c.price,c.created_at,
         (SELECT COUNT(*)::int FROM vizor_enrollments e WHERE e.course_id=c.id) AS students,
@@ -623,17 +624,19 @@ function createVizorLearning(options = {}) {
     const period = req.query.period === "month" ? "month" : "week";
     const interval = period === "month" ? "1 month" : "7 days";
     const result = await pool.query(
-      `SELECT u.id,u.display_name,
+      `SELECT ROW_NUMBER() OVER (ORDER BY COALESCE(SUM(a.score),0) DESC,COUNT(a.id) DESC)::int AS rank,
+        'O‘quvchi ' || ROW_NUMBER() OVER (ORDER BY COALESCE(SUM(a.score),0) DESC,COUNT(a.id) DESC)::text AS "displayName",
         COALESCE(SUM(a.score),0)::int AS points,
         COALESCE(SUM(a.total),0)::int AS questions,
         COUNT(a.id)::int AS attempts
        FROM vizor_users u LEFT JOIN vizor_test_attempts a
          ON a.student_id=u.id AND a.created_at >= NOW()-$1::interval
        WHERE u.role='student'
-       GROUP BY u.id,u.display_name
-       ORDER BY points DESC,attempts DESC,u.display_name ASC LIMIT 100`,
+       GROUP BY u.id
+       ORDER BY points DESC,attempts DESC LIMIT 100`,
       [interval]
     );
+    res.set("Cache-Control", "no-store");
     res.json({ ok: true, period, rankings: result.rows });
   });
 
