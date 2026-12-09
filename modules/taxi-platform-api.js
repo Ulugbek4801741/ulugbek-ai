@@ -195,7 +195,7 @@ router.get("/driver/me", async (req, res) => {
   if (!driver) return fail(res, 401, "Haydovchi kaliti topilmadi. Qayta ro‘yxatdan o‘ting.");
   let documents = [];
   if (pool) { try { await ensureSchema(); const q = await pool.query("SELECT document_type, review_status, review_note, uploaded_at, reviewed_at FROM ulugbek_taxi_driver_documents WHERE driver_id=$1 ORDER BY document_type", [driver.id]); documents = q.rows; } catch (_) {} }
-  res.set("Cache-Control", "no-store").json({ ok: true, driver: rules.publicDriver(driver), documents, requiredDocuments: REQUIRED_DRIVER_DOCUMENTS, canGoOnline: driver.verificationStatus === "approved" && REQUIRED_DRIVER_DOCUMENTS.every(type => documents.some(doc => doc.document_type === type && doc.review_status === "approved")) });
+  res.set("Cache-Control", "no-store").json({ ok: true, driver: { ...rules.publicDriver(driver), plate: driver.plate }, documents, requiredDocuments: REQUIRED_DRIVER_DOCUMENTS, canGoOnline: driver.verificationStatus === "approved" && REQUIRED_DRIVER_DOCUMENTS.every(type => documents.some(doc => doc.document_type === type && doc.review_status === "approved")) });
 });
 router.post("/drivers/:id/documents", async (req, res) => {
   const driver = await driverByToken(tokenFrom(req));
