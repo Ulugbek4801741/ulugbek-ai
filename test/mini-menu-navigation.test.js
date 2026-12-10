@@ -6,8 +6,8 @@ const path = require("node:path");
 
 const menuSource = fs.readFileSync(path.join(__dirname, "../public/mini-menu.js"), "utf8");
 
-test("top-right mini menu contains exactly the five requested services", () => {
-  const expected = ["store", "courses", "taxi", "social", "business-automation"];
+test("top-right mini menu contains exactly the six requested services", () => {
+  const expected = ["store", "courses", "taxi", "ads", "social", "business-automation"];
   const actual = [...menuSource.matchAll(/key:"([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(actual, expected);
   assert.ok(menuSource.includes("menu.replaceChildren()"));
@@ -23,7 +23,7 @@ test("mini menu removes old quick actions and keeps accessible dismissal", () =>
   assert.ok(menuSource.includes('addEventListener("click"'));
 });
 
-test("the five menu entries open their existing destinations", () => {
+test("the six menu entries open their existing destinations", () => {
   assert.ok(menuSource.includes('window.location.href="./taxi.html"'));
   assert.ok(menuSource.includes('window.location.href="./courses.html"'));
   assert.ok(menuSource.includes('window.location.href="./social.html"'));
