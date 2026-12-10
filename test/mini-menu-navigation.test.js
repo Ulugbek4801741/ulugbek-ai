@@ -15,7 +15,7 @@ test("top-right mini menu contains exactly the six requested services", () => {
 });
 
 test("mini menu removes old quick actions and keeps accessible dismissal", () => {
-  for (const removed of ["logistics", "ads", "business-create", "Video Studio", "Virtual kompyuter", "Integratsiyalar", "Tarjima", "Dasturlash"]) {
+  for (const removed of ["logistics", "business-create", "Ilovalarni yuklab olish", "Video Studio", "Virtual kompyuter", "Integratsiyalar", "Tarjima", "Dasturlash"]) {
     assert.equal(menuSource.includes(removed), false, "old menu entry remains: " + removed);
   }
   assert.ok(menuSource.includes("aria-expanded"));
