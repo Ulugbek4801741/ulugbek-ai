@@ -5,31 +5,28 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const menuSource = fs.readFileSync(path.join(__dirname, "../public/mini-menu.js"), "utf8");
-const stylesSource = fs.readFileSync(path.join(__dirname, "../public/styles.css"), "utf8");
 
-test("top menu groups the business services and learning destinations", () => {
-  for (const service of ["store", "logistics", "ads", "taxi", "courses", "social", "business-create", "business-automation"]) {
-    assert.match(menuSource, new RegExp('key:"' + service + '"'));
-  }
-  for (const group of ["Biznes xizmatlari", "Ta’lim va media", "AI yordamchi va vositalar"]) {
-    assert.ok(menuSource.includes(group), "missing menu group: " + group);
-  }
+test("top-right mini menu contains exactly the five requested services", () => {
+  const expected = ["store", "courses", "taxi", "social", "business-automation"];
+  const actual = [...menuSource.matchAll(/key:"([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(actual, expected);
+  assert.ok(menuSource.includes('menu.replaceChildren()'));
+  assert.ok(menuSource.includes('if(heading)menu.append(heading)'));
 });
 
-test("top menu supports searching and accessible open state", () => {
-  assert.ok(menuSource.includes('data-menu-search'));
-  assert.ok(menuSource.includes('addEventListener("input"'));
+test("mini menu removes old quick actions and keeps accessible dismissal", () => {
+  for (const removed of ["logistics", "ads", "business-create", "Video Studio", "Virtual kompyuter", "Integratsiyalar", "Tarjima", "Dasturlash"]) {
+    assert.equal(menuSource.includes(removed), false, "old menu entry remains: " + removed);
+  }
   assert.ok(menuSource.includes('aria-expanded'));
   assert.ok(menuSource.includes('e.key==="Escape"'));
-  assert.ok(stylesSource.includes(".mini-menu-search"));
-  assert.ok(stylesSource.includes(".mini-menu-group"));
+  assert.ok(menuSource.includes('addEventListener("click"'));
 });
 
-test("business services route to the existing service hub without claiming external integrations", () => {
-  assert.ok(menuSource.includes('document.getElementById("business-menu")'));
-  assert.ok(menuSource.includes("target.click()"));
-  assert.ok(menuSource.includes("const matchText={store:"));
-  assert.ok(menuSource.includes("business-create") && menuSource.includes("business-automation"));
+test("the five menu entries open their existing destinations", () => {
+  assert.ok(menuSource.includes('window.location.href="./taxi.html"'));
   assert.ok(menuSource.includes('window.location.href="./courses.html"'));
   assert.ok(menuSource.includes('window.location.href="./social.html"'));
+  assert.ok(menuSource.includes('document.getElementById("business-menu")'));
+  assert.ok(menuSource.includes("'[data-open="'+key+'"]'"));
 });
