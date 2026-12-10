@@ -15,6 +15,7 @@ const services=[
  {key:"store",icon:"🛍️",label:"Onlayn magazin",detail:"Mahsulotlar va buyurtmalar"},
  {key:"courses",icon:"🎓",label:"O‘quv kurslari",detail:"Kurslar va ta’lim platformasi"},
  {key:"taxi",icon:"🚕",label:"Taksi xizmati",detail:"Yo‘lovchi va haydovchi xizmati"},
+ {key:"ads",icon:"📣",label:"Reklama xizmati",detail:"E’lon va reklama kampaniyalari"},
  {key:"social",icon:"👥",label:"Ijtimoiy tarmoq",detail:"Postlar, guruhlar va xabarlar"},
  {key:"business-automation",icon:"⚙️",label:"Biznesni avtomatlashtirish",detail:"Biznes jarayonlarini avtomatlashtirish"}
 ];
