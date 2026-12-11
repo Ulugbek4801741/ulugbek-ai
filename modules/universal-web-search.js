@@ -45,6 +45,13 @@ function detectSearchIntent(value) {
 function cleanText(value, max = 1200) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
+function cleanResearchText(value, max = 5000) {
+  const boilerplate = /(?:asosiy kontentga o['’ʻ]?tish|barcha yangiliklar|faoliyatlar yo['’ʻ]?nalishi|interaktiv xizmatlar|foydali havolalar|voqealar taqvimi|hujjatlar|so['’ʻ]?rovnomalar|barça|barcha xizmatlar|menyu|sayt xaritasi)/iu;
+  const lines = String(value || "").replace(/\r/g, "\n").split(/\n+/)
+    .map(line => line.replace(/\s+/g, " ").trim())
+    .filter(line => line.length >= 35 && !boilerplate.test(line));
+  return [...new Set(lines)].join("\n").slice(0, max);
+}
 function removeWeatherWidgetContent(value, question = "") {
   const text = String(value || "");
   if (/(?:ob[- ]?havo|weather|prognoz|harorat|temperatura)/iu.test(String(question || ""))) return text;
@@ -185,7 +192,9 @@ async function searchWeb(message, webSearch, options = {}) {
     const result = {
       title: cleanText(page?.title || item.title, 220),
       provider: cleanText(item.provider || "public-web-search", 80),
-      snippet: cleanText(removeWeatherWidgetContent(page?.content || item.snippet, message), page ? 5000 : 1400),
+      snippet: page
+        ? cleanResearchText(removeWeatherWidgetContent(page.content, message), 5000)
+        : cleanText(removeWeatherWidgetContent(item.snippet, message), 1400),
       url, pageRead: Boolean(page), host: hostOf(url)
     };
     result.qualityScore = sourceQuality(result);

@@ -59,3 +59,23 @@ test("pinned DNS lookup rejects missing or invalid addresses", () => {
   assert.throws(() => reader.createPinnedLookup(undefined), /DNS ommaviy IP/);
   assert.throws(() => reader.createPinnedLookup({ address: undefined, family: 4 }), /DNS ommaviy IP/);
 });
+
+test("extractReadablePage prefers article content and excludes navigation chrome", () => {
+  const html = "<html><head><title>Kogon shahri haqida</title></head><body>" +
+    "<nav>Yangiliklar Faoliyatlar yo‘nalishi Interaktiv xizmatlar Foydali havolalar</nav>" +
+    "<main><h1>Kogon shahri</h1><p>Kogon Buxoro viloyatidagi muhim temiryo‘l tuguni va sanoat markazlaridan biridir.</p>" +
+    "<p>Shahar temiryo‘l stansiyasi atrofida rivojlangan.</p></main><footer>Hujjatlar So‘rovnomalar</footer></body></html>";
+  const page = reader.extractReadablePage(html);
+  assert.match(page.title, /Kogon/);
+  assert.match(page.content, /temiryo‘l tuguni/);
+  assert.doesNotMatch(page.content, /Yangiliklar|Interaktiv xizmatlar|Foydali havolalar|So‘rovnomalar/);
+});
+
+test("extractReadablePage removes navigation and keeps readable body text without semantic main", () => {
+  const html = "<html><body><header>Yangiliklar va foydali havolalar menyusi</header>" +
+    "<div>Kogon shahri Buxoro viloyatida joylashgan va tarixan temiryo‘l transporti bilan rivojlangan.</div>" +
+    "<nav>Yangiliklar Faoliyatlar yo‘nalishi Interaktiv xizmatlar</nav></body></html>";
+  const page = reader.extractReadablePage(html);
+  assert.match(page.content, /Kogon shahri/);
+  assert.doesNotMatch(page.content, /Faoliyatlar yo‘nalishi|Interaktiv xizmatlar/);
+});
