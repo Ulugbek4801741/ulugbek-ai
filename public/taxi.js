@@ -108,8 +108,8 @@ function setPickupMarker(lat,lng,fromMap=false){
  $("ride-form").elements.pickupLng.value=Number(lng).toFixed(6);
  if(!taxiMap) initializeTaxiMap();
  if(taxiMap){
-  if(pickupMarker) pickupMarker.setLatLng([lat,lng]);
-  else pickupMarker=L.marker([lat,lng]).addTo(taxiMap);
+  if(pickupMarker){if(window.ULUGBEKAvatar)pickupMarker=window.ULUGBEKAvatar.place(taxiMap,pickupMarker,lat,lng,"Siz tanlagan olish nuqtasi");else pickupMarker.setLatLng([lat,lng]);}
+  else pickupMarker=window.ULUGBEKAvatar?.place(taxiMap,null,lat,lng,"Siz tanlagan olish nuqtasi")||L.marker([lat,lng]).addTo(taxiMap);
   pickupMarker.bindPopup("Safar boshlanish nuqtasi").openPopup();
   taxiMap.setView([lat,lng],16);
  }
@@ -147,8 +147,8 @@ function startDriverGps(rideId){
   const now=Date.now();if(now-driverGpsLastSent<4500)return;driverGpsLastSent=now;
   const lat=pos.coords.latitude,lng=pos.coords.longitude;if(window.ULUGBEKTrackRecorder)window.ULUGBEKTrackRecorder.record({lat,lng,speed:pos.coords.speed,accuracy:pos.coords.accuracy,heading:pos.coords.heading});checkTaxiNavigation(lat,lng,pos.coords.speed==null?null:pos.coords.speed*3.6);
   if(driverGpsMap){
-   if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
-   else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap).bindPopup("Sizning joylashuvingiz");
+   if(driverGpsMarker){if(window.ULUGBEKAvatar)driverGpsMarker=window.ULUGBEKAvatar.place(driverGpsMap,driverGpsMarker,lat,lng,"Haydovchi joylashuvi");else driverGpsMarker.setLatLng([lat,lng]);}
+   else driverGpsMarker=window.ULUGBEKAvatar?.place(driverGpsMap,null,lat,lng,"Haydovchi joylashuvi")||L.marker([lat,lng]).addTo(driverGpsMap).bindPopup("Sizning joylashuvingiz");
    driverGpsMap.setView([lat,lng],16);
   }
   try{
@@ -171,8 +171,8 @@ async function updatePassengerGps(rideId,token){
   const loc=data.location;
   if(!loc){if($("gps-passenger-status"))$("gps-passenger-status").textContent=data.stale?"Haydovchining GPS signali eskirgan.":"Haydovchi GPS yuborishi kutilmoqda.";return;}
   if(passengerGpsMap){
-   if(passengerGpsMarker)passengerGpsMarker.setLatLng([loc.lat,loc.lng]);
-   else passengerGpsMarker=L.marker([loc.lat,loc.lng]).addTo(passengerGpsMap).bindPopup("Haydovchi joylashuvi");
+   if(passengerGpsMarker){if(window.ULUGBEKAvatar)passengerGpsMarker=window.ULUGBEKAvatar.place(passengerGpsMap,passengerGpsMarker,loc.lat,loc.lng,"Haydovchi joylashuvi");else passengerGpsMarker.setLatLng([loc.lat,loc.lng]);}
+   else passengerGpsMarker=window.ULUGBEKAvatar?.place(passengerGpsMap,null,loc.lat,loc.lng,"Haydovchi joylashuvi")||L.marker([loc.lat,loc.lng]).addTo(passengerGpsMap).bindPopup("Haydovchi joylashuvi");
    passengerGpsMap.setView([loc.lat,loc.lng],16);
   }
   if($("gps-passenger-status"))$("gps-passenger-status").textContent="Haydovchi joylashuvi yangilandi · ±"+loc.accuracy+" m · "+new Date(loc.updatedAt).toLocaleTimeString("uz-UZ");
@@ -362,7 +362,7 @@ function startDriverPreviewGps(){
   const {latitude:lat,longitude:lng,accuracy}=pos.coords;
   if(!driverGpsMap)return;
   if(driverGpsMarker)driverGpsMarker.setLatLng([lat,lng]);
-  else driverGpsMarker=L.marker([lat,lng]).addTo(driverGpsMap);
+  else driverGpsMarker=window.ULUGBEKAvatar?.place(driverGpsMap,null,lat,lng,"Haydovchi joylashuvi")||L.marker([lat,lng]).addTo(driverGpsMap);
   driverGpsMarker.bindPopup("Sizning joriy joylashuvingiz").openPopup();
   driverGpsMap.setView([lat,lng],16);
   $("gps-driver-status").textContent="Joylashuv xaritada ko‘rsatilyapti · aniqlik ±"+Math.round(accuracy)+" m · "+new Date().toLocaleTimeString("uz-UZ")+".";

@@ -35,7 +35,7 @@
 <section id="passenger-panel" class="taxi-panel">
 <div class="panel-heading"><div><p class="eyebrow">YO‘LOVCHI</p><h2>Qayerga boramiz?</h2></div><span class="step-pill">01 / 03</span></div>
 <form id="ride-form" class="ride-form">
-<label>Ismingiz<input name="passengerName" maxlength="80" required placeholder="Ismingiz"></label>
+<label>Ismingiz<input name="passengerName" maxlength="80" required placeholder="Ismingiz"></label><label class="avatar-upload">Profil rasmi (avatar)<input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar data-avatar-preview="#taxi-passenger-avatar"><img id="taxi-passenger-avatar" data-profile-avatar-preview alt="Avatar" hidden style="width:54px;height:54px;border-radius:50%;object-fit:cover"><small data-avatar-status>Avatar uchala bo‘limda bir xil ishlatiladi.</small></label>
 <label>Shahar<input name="city" required value="Buxoro" placeholder="Buxoro, Kogon..."></label>
 <label class="route-field"><span class="pin start"></span> Qayerdan<input name="pickup" required maxlength="220" placeholder="Boshlanish manzili"></label>
 <label class="route-field"><span class="pin end"></span> Qayerga<input name="destination" required maxlength="220" placeholder="Boradigan manzil"></label>
@@ -63,7 +63,7 @@
 <p class="panel-copy">Yangi haydovchi bo‘lsangiz, quyidagi anketani faqat bir marta to‘ldiring.</p>
 </div>
 <form id="driver-form" class="ride-form">
-<label>Ism familiya<input name="name" required maxlength="80"></label>
+<label>Ism familiya<input name="name" required maxlength="80"></label><label class="avatar-upload">Haydovchi avatar rasmi<input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar data-avatar-preview="#taxi-driver-avatar"><img id="taxi-driver-avatar" data-profile-avatar-preview alt="Avatar" hidden style="width:54px;height:54px;border-radius:50%;object-fit:cover"><small data-avatar-status>Profil rasmini yuklang.</small></label>
 <label>Shahar<input name="city" required value="Buxoro"></label>
 <label>Avtomobil (marka/model)<input name="car" required placeholder="Chevrolet Cobalt"></label>
 <label>Davlat raqami<input name="plate" required placeholder="80 A 123 BC"></label>
@@ -126,7 +126,7 @@
 <script src="ulugbek-3d-map.js?v=mapmenu3" defer></script>
 <script src="map-control-layout.js?v=layout1" defer></script>
 <script src="transport-track-recorder.js?v=track1" defer></script>
-<script src="taxi.js?v=track1" defer></script>
+<script src="profile-avatar.js?v=1"></script><script src="taxi.js?v=track1" defer></script>
 <style id="taxi-satellite-trigger-style">
 html,body{overflow:hidden!important}
 body > #taxi-satellite-trigger{position:fixed!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;left:auto!important;right:14px!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;z-index:2147483647!important;width:62px!important;height:62px!important;min-width:62px!important;min-height:62px!important;margin:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;background:#0069d9!important;color:#fff!important;box-shadow:0 5px 24px #000b!important;font:900 30px/1 system-ui,sans-serif!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;cursor:pointer!important;isolation:isolate!important}
