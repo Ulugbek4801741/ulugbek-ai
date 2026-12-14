@@ -65,5 +65,40 @@ async function route(req,res){
  if(req.method==="GET" && url.pathname==="/api/orders"){if(!user)return send(res,401,{ok:false,error:"Kirish talab qilinadi."});const q=user.role==="buyer"?await pool.query("SELECT o.*,p.title FROM market_orders o JOIN market_products p ON p.id=o.product_id WHERE o.buyer_id=$1 ORDER BY o.created_at DESC",[user.id]):await pool.query("SELECT o.*,p.title,u.name AS buyer_name FROM market_orders o JOIN market_products p ON p.id=o.product_id JOIN market_users u ON u.id=o.buyer_id WHERE p.seller_id=$1 ORDER BY o.created_at DESC",[user.id]);return send(res,200,{ok:true,orders:q.rows});}
  return send(res,404,{ok:false,error:"Topilmadi."});
 }
+
+const TELEGRAM_BOT_TOKEN=String(process.env.TELEGRAM_BOT_TOKEN||"").trim();
+const TELEGRAM_WEBAPP_URL=String(process.env.TELEGRAM_WEBAPP_URL||"https://ulugbek-online-magazin.onrender.com").trim();
+let telegramOffset=0, telegramPolling=false;
+async function telegramCall(method, body){
+ const response=await fetch("https://api.telegram.org/bot"+TELEGRAM_BOT_TOKEN+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(40000)});
+ const data=await response.json();
+ if(!response.ok||!data.ok) throw new Error("Telegram API "+method+" failed: "+(data.description||response.status));
+ return data.result;
+}
+async function handleTelegramUpdate(update){
+ const msg=update.message;
+ if(!msg||!msg.chat||!msg.text)return;
+ const chatId=msg.chat.id, textValue=msg.text.trim();
+ if(textValue==="/start"||textValue==="/magazin"||textValue.toLowerCase()==="magazin"){
+  await telegramCall("sendMessage",{chat_id:chatId,text:"Assalomu alaykum! 🛍 ULUGBEK MARKET’ga xush kelibsiz. Magazin tugmasini bosing — mahsulotlarni ko‘ring va buyurtma bering.",reply_markup:{keyboard:[[{text:"🛒 Magazin",web_app:{url:TELEGRAM_WEBAPP_URL}}]],resize_keyboard:true,is_persistent:true}});
+ }else if(textValue==="/help"){
+  await telegramCall("sendMessage",{chat_id:chatId,text:"🛒 Magazin — onlayn do‘konni ochadi. /start yoki /magazin buyrug‘ini yuboring."});
+ }
+}
+async function telegramPollingLoop(){
+ if(!TELEGRAM_BOT_TOKEN||telegramPolling)return;
+ telegramPolling=true;
+ console.log("Telegram bot polling enabled; token configured.");
+ while(telegramPolling){
+  try{
+   const updates=await telegramCall("getUpdates",{offset:telegramOffset,timeout:25,allowed_updates:["message"]});
+   for(const update of updates){
+    telegramOffset=update.update_id+1;
+    try{await handleTelegramUpdate(update);}catch(e){console.error("Telegram update handling failed:",e.message);}
+   }
+  }catch(e){console.error("Telegram polling error:",e.message);await new Promise(resolve=>setTimeout(resolve,5000));}
+ }
+}
+
 const server=http.createServer(async(req,res)=>{try{if(req.method==="GET"&&!req.url.startsWith("/api/")&&new URL(req.url,"http://localhost").pathname!=="/health"){const pathname=new URL(req.url,"http://localhost").pathname;const f=pathname==="/" ? html : path.join(__dirname,decodeURIComponent(pathname).replace(/^\/+/, ""));if(!f.startsWith(__dirname))return send(res,403,{ok:false});if(!fs.existsSync(f)||!fs.statSync(f).isFile())return send(res,404,{ok:false});res.writeHead(200,{"Content-Type":mime[path.extname(f)]||"application/octet-stream","X-Content-Type-Options":"nosniff"});return fs.createReadStream(f).pipe(res);}await route(req,res);}catch(e){console.error(e);if(!res.headersSent)send(res,500,{ok:false,error:"Server xatosi. Keyinroq qayta urinib ko‘ring."});}});
 init().then(()=>server.listen(PORT,"0.0.0.0",()=>console.log("ULUGBEK ONLAYN MAGAZIN listening on "+PORT))).catch(e=>{console.error("Database initialization failed:",e.message);process.exit(1);});
