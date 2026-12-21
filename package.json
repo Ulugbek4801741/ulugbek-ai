@@ -19,13 +19,13 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@capacitor/android": "^7.4.3",
-    "@capacitor/core": "^7.4.3",
-    "@capacitor/ios": "^7.4.3",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
-    "helmet": "^8.1.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "helmet": "^9.0.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "^4.1.12",
     "pg": "^8.16.3",
     "yauzl": "^3.2.0",
