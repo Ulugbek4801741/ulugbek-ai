@@ -118,7 +118,7 @@ test("ZIP training provenance is accepted only from the dedicated ZIP importer",
 });
 
 
-test("multilingual corpus deduplicates repeated sentences and balances 60/25/15 training shares",async t=>{
+test("multilingual corpus deduplicates repeated sentences and prioritizes Uzbek at 85/10/5 training shares",async t=>{
  const engine=await temporaryEngine(t);
  const uz=Array.from({length:60},(_,i)=>"O‘zbek tili yangi gap va misol orqali o‘rganiladi "+i+".").join(" ");
  const en=Array.from({length:60},(_,i)=>"English language learning uses a distinct example sentence "+i+".").join(" ");
@@ -132,7 +132,7 @@ test("multilingual corpus deduplicates repeated sentences and balances 60/25/15 
  const result=await engine.trainFromEntries(entries);
  assert.equal(result.corpusSources,4);
  assert.equal(result.sentences,180);
- assert.deepEqual(result.trainingDistribution.actual,{uz:60,en:25,ru:15});
+ assert.deepEqual(result.trainingDistribution.actual,{uz:85,en:10,ru:5});
  assert.equal(result.trainingSentences,100);
  assert.equal(result.neuralWeightsTrained,false);
 });
