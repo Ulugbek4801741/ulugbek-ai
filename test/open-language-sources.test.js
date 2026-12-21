@@ -50,14 +50,14 @@ test("sync imports bounded open sentences for all three languages as review-pend
   try {
     const result = await sources.sync({ force: true, fetchImpl, knowledgeFile: file });
     const rows = JSON.parse(await fs.readFile(file, "utf8"));
-    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 51);
+    assert.equal(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").length, 81);
     assert.ok(calls.some(url => new URL(url).pathname.startsWith("/wiki/")));
     assert.deepEqual([...new Set(calls.filter(url => new URL(url).hostname === "api.tatoeba.org").map(url => new URL(url).searchParams.get("lang")))].sort(), ["eng", "rus", "uzb"]);
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(x => x.language).sort(), ["en", "ru", "uz"]);
     assert.ok(rows.every(x => x.status === "pending-review" && x.factualUseAllowed === false));
     assert.equal(result.lastAdded, 3);
-    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:600},{language:"en",limit:260},{language:"ru",limit:160}]);
+    assert.deepEqual(sources.status().maxSentencesPerLanguage,[{language:"uz",limit:1200},{language:"en",limit:260},{language:"ru",limit:160}]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
