@@ -113,7 +113,7 @@ test("Tatoeba fetch respects expanded per-language sentence collection caps",asy
   return{ok:true,status:200,text:async()=>JSON.stringify({data:rows})};
  };
  const [uz,en,ru]=await Promise.all(["uz","en","ru"].map(language=>sources.fetchTatoeba(language,{fetchImpl})));
- assert.equal(uz.length,600);
+ assert.equal(uz.length,1200);
  assert.equal(en.length,260);
  assert.equal(ru.length,160);
 });
