@@ -37,9 +37,9 @@ async function paceTatoebaRequest() {
   unlock();
 }
 const LANGUAGE_CONFIG = [
-  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab", "ta'lim", "do'st", "uy", "shahar", "suv", "non", "bola", "ona", "ota", "kun", "kecha", "ertaga", "yordam", "sevgi", "dunyo", "til", "so'z", "o'qish"], name: "O‘zbekcha", share: 60, maxSentences: 600 },
-  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn", "world"], name: "English", share: 25, maxSentences: 260 },
-  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа"], name: "Русский", share: 15, maxSentences: 160 }
+  { code: "uz", api: "uzb", queries: ["salom", "rahmat", "bugun", "kitob", "yaxshi", "kerak", "men", "siz", "vaqt", "ish", "oila", "maktab", "ta'lim", "do'st", "uy", "shahar", "suv", "non", "bola", "ona", "ota", "kun", "kecha", "ertaga", "yordam", "sevgi", "dunyo", "til", "so'z", "o'qish", "o'zbekiston", "buxoro", "tarix", "madaniyat", "tabiat", "fan", "matematika", "informatika", "dasturlash", "kompyuter", "internet", "sun'iy intellekt", "texnologiya", "muhandis", "biznes", "savdo", "iqtisod", "huquq", "sog'liq", "dehqonchilik", "mashina", "transport", "grammatika", "imlo", "lug'at", "sheva", "maqol", "hikoya", "ertak", "kasb"], name: "O‘zbekcha", share: 85, maxSentences: 1200 },
+  { code: "en", api: "eng", queries: ["hello", "thanks", "today", "book", "good", "please", "people", "work", "family", "school", "time", "learn", "world"], name: "English", share: 10, maxSentences: 260 },
+  { code: "ru", api: "rus", queries: ["привет", "спасибо", "сегодня", "книга", "хорошо", "пожалуйста", "люди", "работа"], name: "Русский", share: 5, maxSentences: 160 }
 ];
 const SOURCE_CATALOG = [
   { id: "tatoeba", name: "Tatoeba", kind: "parallel-sentences-api", url: "https://api.tatoeba.org/v1/sentences", languages: ["uz","en","ru"], license: "Tatoeba text: CC BY 2.0 FR by default; CC0 1.0 where the sentence API reports it", mode: "api-sync", factualUse: false },
