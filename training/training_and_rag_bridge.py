@@ -163,6 +163,10 @@ def run_export(args):
     docs = eligible_documents(rows, args.min_trust, counts)
     rag_rows = [{"text": d["text"], "trust_score": d["trust_score"], **d["provenance"]} for d in docs]
     write_jsonl(out / "rag_documents.jsonl", rag_rows)
+    query = getattr(args, "query", "retrieval augmented generation asyncio")
+    top_k = getattr(args, "top_k", 5)
+    rag_hits = tfidf_search(query, docs, top_k)
+    write_jsonl(out / "rag_results.jsonl", rag_hits)
 
     train, validation, seen_pairs = [], [], set()
     for row in rows:
@@ -183,9 +187,9 @@ def run_export(args):
         (validation if split_for(meta["doc_id"], args.seed, args.validation_percent) == "validation" else train).append(item)
     counts.update(sft_pairs=len(train)+len(validation), sft_train=len(train), sft_validation=len(validation))
     write_jsonl(out / "train.jsonl", train)
-    write_jsonl(out / "validation.jsonl", validation)
+    write_jsonl(out / "val.jsonl", validation)
     (out / "parse_errors.json").write_text(json.dumps(errors, ensure_ascii=False, indent=2), encoding="utf-8")
-    names = ("rag_documents.jsonl", "train.jsonl", "validation.jsonl", "parse_errors.json")
+    names = ("rag_documents.jsonl", "rag_results.jsonl", "train.jsonl", "val.jsonl", "parse_errors.json")
     outputs = {}
     for name in names:
         path = out / name
@@ -199,7 +203,8 @@ def run_export(args):
         "split": {"method": "sha256(seed:doc_id) modulo 100", "seed": args.seed,
                   "validation_percent": args.validation_percent},
         "counts": dict(counts), "outputs": outputs,
-        "rag_index": "local_tfidf", "sft_policy": "question_answer_pairs_only",
+        "rag_index": "local_tfidf", "rag_query": query, "rag_top_k": top_k,
+        "sft_policy": "question_answer_pairs_only",
         "training_started": False, "model_weights_modified": False,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
@@ -208,8 +213,10 @@ def run_export(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--input", type=Path, default=Path("knowledge_store/approved_corpus.jsonl"))
+    parser.add_argument("--output-dir", type=Path, default=Path("knowledge_store/sft_export"))
+    parser.add_argument("--query", default="retrieval augmented generation asyncio")
+    parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--min-trust", type=float, default=0.75)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--validation-percent", type=int, default=10)
