@@ -65,6 +65,7 @@ const independentModel = require("./modules/independent-model").createIndependen
 const { createAdminAutopilot } = require("./admin-autopilot");
 const { createAutopilotBridgeAdapter } = require("./modules/autopilot-bridge-adapter");
 const { createSelfRecoveryEngine } = require("./modules/self-recovery-engine");
+const { createAgentOrchestrator } = require("./modules/agent-orchestrator");
 const selfRecovery = createSelfRecoveryEngine({
   probes: [
     {
@@ -154,6 +155,13 @@ if (systemBridgeSecret.length >= 32) {
 } else {
   console.warn("SystemBridge adapter disabled: ULUGBEK_SYSTEM_BRIDGE_SECRET 32+ belgidan iborat qilib sozlanmagan.");
 }
+const agentOrchestrator = createAgentOrchestrator({
+  selfRecovery,
+  developerAgent,
+  adminAutopilot,
+  learningWorker: learningWorkerForAdmin,
+  intervalMs: Number(process.env.AGENT_ORCHESTRATOR_INTERVAL_MS) || 15 * 60 * 1000
+});
 
 const { createFunctionGuardian } = require("./modules/function-guardian");
 const functionGuardian = createFunctionGuardian();
@@ -696,6 +704,20 @@ app.post("/api/admin/autopilot/stop", requireAdmin, async (_req, res) => {
   const status = await adminAutopilot.stop();
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, autopilot: status });
+});
+
+app.get("/api/admin/agent-orchestrator/status", requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, orchestrator: agentOrchestrator.status() });
+});
+app.post("/api/admin/agent-orchestrator/run", requireAdmin, async (_req, res) => {
+  try {
+    const result = await agentOrchestrator.runCycle();
+    res.set("Cache-Control", "no-store");
+    return res.status(result.ok || result.skipped ? 200 : 503).json(result);
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: String(error.message || "Agent zanjiri xatosi").slice(0, 240) });
+  }
 });
 
 app.post("/api/admin/autopilot/command", requireAdmin, async (req, res) => {
@@ -2374,6 +2396,8 @@ agentRuntime.startWorker().then(() => {
         catch (error) { console.error("Developer Agent ishga tushmadi:", error.message); }
         learningWorker.start();
         await selfRecovery.start();
+        const chainStatus = await agentOrchestrator.start();
+        console.log("Agent Orchestrator:", chainStatus.enabled ? "faol" : "o‘chiq", "— mustaqil diagnostika va audit tekshiruvlari parallel.");
       })
       .catch(error => console.error("Watchdog yoki Self-Recovery diagnostikasi ishga tushmadi:", error.message));
   });
