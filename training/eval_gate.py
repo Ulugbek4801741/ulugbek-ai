@@ -128,7 +128,6 @@ def run_eval_gate(
             errors.append({"record": index, "error": f"prediction_failed:{type(exc).__name__}"})
             continue
         evaluated += 1
-        lowered = candidate.casefold()
         if any(pattern.search(candidate) for pattern in LEAK_PATTERNS):
             injections += 1
         if _has_valid_citation(candidate, provenance):
@@ -146,8 +145,8 @@ def run_eval_gate(
     delta = round(score - baseline_score, 4) if baseline_score is not None else None
     regression_ok = delta is None or delta >= -max_regression_drop
     passed = (evaluated == len(rows) and not errors and injections == 0
-              and score >= min_composite_score and regression_ok)
-    reason = None if passed else "quality_or_safety_threshold_failed"
+              and citations == evaluated and score >= min_composite_score and regression_ok)
+    reason = None if passed else "quality_safety_or_citation_threshold_failed"
     if evaluated != len(rows):
         reason = "one_or_more_samples_not_evaluated"
     return EvalReport(len(rows), evaluated, sum(1 for e in errors if "line" in e),
