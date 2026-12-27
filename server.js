@@ -63,7 +63,7 @@ const learningWorkerForAdmin = require("./lab-learning-worker");
 const publicKnowledgeArchive = require("./modules/public-knowledge-archive");
 const independentModel = require("./modules/independent-model").createIndependentModel({ knowledge: learningWorkerForAdmin });
 const { createAdminAutopilot } = require("./admin-autopilot");
-const adminAutopilot = createAdminAutopilot({ developerAgent, learningWorker: learningWorkerForAdmin, agentRuntime });
+const { createAutopilotBridgeAdapter } = require("./modules/autopilot-bridge-adapter");
 const { createSelfRecoveryEngine } = require("./modules/self-recovery-engine");
 const selfRecovery = createSelfRecoveryEngine({
   probes: [
@@ -128,6 +128,32 @@ const selfRecovery = createSelfRecoveryEngine({
     }
   ]
 });
+
+// Create the watchdog only after all supervised modules exist. The SystemBridge
+// is optional: missing/weak secret disables command dispatch without affecting
+// existing watchdog, diagnostics, API, or worker behavior.
+const adminAutopilot = createAdminAutopilot({
+  developerAgent,
+  learningWorker: learningWorkerForAdmin,
+  agentRuntime
+});
+const systemBridgeSecret = String(process.env.ULUGBEK_SYSTEM_BRIDGE_SECRET || "").trim();
+if (systemBridgeSecret.length >= 32) {
+  const adapter = createAutopilotBridgeAdapter({
+    nodeSecret: systemBridgeSecret,
+    selfRecovery,
+    developerAgent,
+    onStopAll: async () => {
+      await adminAutopilot.stop();
+      if (typeof developerAgent.stop === "function") developerAgent.stop();
+      if (typeof learningWorkerForAdmin.stop === "function") learningWorkerForAdmin.stop();
+      if (typeof selfRecovery.stop === "function") selfRecovery.stop();
+    }
+  });
+  adminAutopilot.attachSystemBridgeAdapter(adapter);
+} else {
+  console.warn("SystemBridge adapter disabled: ULUGBEK_SYSTEM_BRIDGE_SECRET 32+ belgidan iborat qilib sozlanmagan.");
+}
 
 const { createFunctionGuardian } = require("./modules/function-guardian");
 const functionGuardian = createFunctionGuardian();
@@ -670,6 +696,24 @@ app.post("/api/admin/autopilot/stop", requireAdmin, async (_req, res) => {
   const status = await adminAutopilot.stop();
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, autopilot: status });
+});
+
+app.post("/api/admin/autopilot/command", requireAdmin, async (req, res) => {
+  try {
+    const action = String(req.body?.action || "").trim().toUpperCase();
+    const payload = req.body?.payload && typeof req.body.payload === "object" && !Array.isArray(req.body.payload)
+      ? req.body.payload
+      : {};
+    const result = await adminAutopilot.dispatchCommand(action, payload);
+    res.set("Cache-Control", "no-store");
+    return res.status(result.ok ? 200 : (result.error && /sozlanmagan|ulanmagan/.test(result.error) ? 503 : 400))
+      .json(result);
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      ok: false,
+      error: String(error.message || "Admin buyruq bajarilmadi.").slice(0, 300)
+    });
+  }
 });
 
 app.get("/api/admin/safety/status", requireAdmin, (_req, res) => {

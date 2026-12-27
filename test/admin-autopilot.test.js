@@ -150,3 +150,29 @@ test("watchdog clears the old GitHub dependency warning after the public audit r
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("watchdog exposes an attached SystemBridge command adapter without changing health checks", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ulugbek-watchdog-bridge-"));
+  const watchdog = createAdminAutopilot({
+    developerAgent: { status: () => ({ enabled: true, running: false, lastError: null }), stop() {}, start: async () => ({}) },
+    learningWorker: { status: () => ({ enabled: true, running: false, lastError: null }), stop() {}, start() {} },
+    agentRuntime: { listTasks: () => [] },
+    storePath: path.join(dir, "state.json")
+  });
+  const adapter = {
+    status: () => ({ accepting: true, queued: 0 }),
+    dispatch: async (action, payload) => ({ ok: true, action, payload })
+  };
+  try {
+    assert.equal(watchdog.status().systemBridge.enabled, false);
+    watchdog.attachSystemBridgeAdapter(adapter);
+    assert.deepEqual(await watchdog.dispatchCommand("DIAGNOSE", { test: true }), {
+      ok: true, action: "DIAGNOSE", payload: { test: true }
+    });
+    assert.deepEqual(watchdog.status().systemBridge, { accepting: true, queued: 0 });
+    assert.throws(() => watchdog.attachSystemBridgeAdapter(adapter), /allaqachon ulangan/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
