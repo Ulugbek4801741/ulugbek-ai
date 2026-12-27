@@ -41,8 +41,9 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(result["counts"]["malformed_lines"], 1)
             self.assertEqual(result["counts"]["below_trust_threshold"], 1)
             rag = [json.loads(x) for x in (root/"out"/"rag_documents.jsonl").read_text().splitlines() if x]
-            qa = [json.loads(x) for name in ("train.jsonl","validation.jsonl") for x in (root/"out"/name).read_text().splitlines() if x]
+            qa = [json.loads(x) for name in ("train.jsonl","val.jsonl") for x in (root/"out"/name).read_text().splitlines() if x]
             self.assertEqual(len(rag), 1)
+            self.assertTrue((root/"out"/"rag_results.jsonl").exists())
             self.assertEqual(len(qa), 1)
             self.assertEqual(qa[0]["prompt"], "AI nima?")
             self.assertEqual(qa[0]["completion"], "AI aqlli vazifalarni bajaradi.")
