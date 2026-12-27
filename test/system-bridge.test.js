@@ -94,3 +94,30 @@ test("requires a strong node secret and a valid admin hash", () => {
   assert.throws(() => createSystemBridge({ adminKeyHash: "bad", nodeSecret, processTask() {} }), /SHA-256/);
   assert.throws(() => createSystemBridge({ adminKeyHash, nodeSecret: "short", processTask() {} }), /32 belgidan/);
 });
+
+
+test("emergency stop cancels queued tasks but waits for the active task", async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const handled = [];
+  const bridge = createSystemBridge({
+    adminKeyHash, nodeSecret,
+    processTask: async step => {
+      handled.push(step);
+      if (step === "active") await gate;
+      return step;
+    }
+  });
+  const active = bridge.submitTask(signed(bridge, "active", {}));
+  const pending = bridge.submitTask(signed(bridge, "pending", {}));
+  const stopping = bridge.stop({ adminKey, discardPending: true, timeoutMs: 2_000 });
+  const cancelled = await pending.completion;
+  assert.equal(cancelled.ok, false);
+  assert.match(cancelled.error, /STOP_ALL/);
+  release();
+  const stopped = await stopping;
+  assert.equal(stopped.ok, true);
+  assert.deepEqual(handled, ["active"]);
+  assert.equal(bridge.status().failed, 0);
+  assert.equal(bridge.status().queued, 0);
+});
