@@ -41,8 +41,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Check Python model trainer syntax
-        run: python -m py_compile training/train_tiny_gpt.py
+      - name: Check Python model trainer and bridge syntax
+        run: |
+          python -m py_compile training/train_tiny_gpt.py training/training_and_rag_bridge.py training/eval_gate.py training/eval_watchdog.py
+          python -m unittest discover -s tests -p 'test_training_and_rag_bridge.py' -v
+          python -m unittest discover -s tests -p 'test_eval_gate.py' -v
       - name: Check critical JavaScript syntax
         run: |
           node --check server.js
@@ -78,3 +81,7 @@ jobs:
         run: npm install --prefer-offline --no-audit --no-fund
       - name: Run complete automated test suite
         run: npm test
+      - name: Validate evaluation Compose stack and build watchdog image
+        run: |
+          docker compose -f docker-compose.eval.yml config --quiet
+          docker build -f training/Dockerfile.eval -t ulugbek-ai-eval:ci .
