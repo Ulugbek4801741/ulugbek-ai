@@ -66,7 +66,8 @@ function createSystemBridge(options = {}) {
     return {
       accepting, stopping: !accepting && (active || queue.length > 0),
       running: active, queued: queue.length, maxQueueSize,
-      rememberedProofs: seenProofs.size, completed: results.filter(item => item.status === "completed").length,
+      rememberedProofs: seenProofs.size,
+      completed: results.filter(item => item.status === "completed").length,
       failed: results.filter(item => item.status === "failed").length,
       mode: "bounded-sequential-verified-queue",
       sourceCodeWrites: "disabled", shellExecution: "disabled",
@@ -117,12 +118,14 @@ function createSystemBridge(options = {}) {
     if (!adminKeyValid(input.adminKey)) return { ok: false, error: "Admin kaliti noto‘g‘ri." };
     let step;
     try { step = cleanStep(input.step); } catch (error) { return { ok: false, error: error.message }; }
-    const payload = input.payload;
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      return { ok: false, error: "Payload JSON obyekt bo‘lishi kerak." };
-    }
     let encoded;
-    try { encoded = stableJson(payload); } catch (_) {
+    try {
+      const json = JSON.stringify(input.payload);
+      if (!json || !input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) {
+        return { ok: false, error: "Payload JSON obyekt bo‘lishi kerak." };
+      }
+      encoded = stableJson(JSON.parse(json));
+    } catch (_) {
       return { ok: false, error: "Payload JSON formatida bo‘lishi kerak." };
     }
     if (Buffer.byteLength(encoded, "utf8") > 32_768) return { ok: false, error: "Payload 32 KB dan katta." };
@@ -135,7 +138,7 @@ function createSystemBridge(options = {}) {
       return { ok: false, error: "Vaqt tamg‘asi eskirgan yoki noto‘g‘ri." };
     }
     if (!/^[a-zA-Z0-9_-]{16,100}$/.test(nonce)) return { ok: false, error: "Nonce formati noto‘g‘ri." };
-    const expected = createStepProof(nodeSecret, step, payload, timestamp, nonce);
+    const expected = createStepProof(nodeSecret, step, JSON.parse(encoded), timestamp, nonce);
     if (!safeEqualHex(expected, proof)) return { ok: false, error: "HMAC imzosi noto‘g‘ri." };
 
     for (const [key, expiry] of seenProofs) if (expiry < nowSeconds) seenProofs.delete(key);
@@ -157,7 +160,7 @@ function createSystemBridge(options = {}) {
   }
 
   async function stop(options = {}) {
-    if (options.adminKey && !adminKeyValid(options.adminKey)) {
+    if (!adminKeyValid(options.adminKey)) {
       return { ok: false, error: "To‘xtatish uchun admin ruxsati yo‘q." };
     }
     accepting = false;
