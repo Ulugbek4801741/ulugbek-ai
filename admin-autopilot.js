@@ -17,6 +17,7 @@ function createAdminAutopilot({ developerAgent, learningWorker, agentRuntime, no
   let started = false;
   let busy = false;
   let stoppedByAdmin = false;
+  let systemBridgeAdapter = null;
   let state = {
     enabled: false, running: false, startedAt: null, lastCheckAt: null,
     lastHealthyAt: null, lastError: null, consecutiveErrors: 0,
@@ -68,6 +69,7 @@ function createAdminAutopilot({ developerAgent, learningWorker, agentRuntime, no
         failedTasks: tasks.filter(task => task.status === "failed").length
       },
       recentEvents: state.events.slice(0, 20),
+      systemBridge: systemBridgeAdapter ? systemBridgeAdapter.status() : { enabled: false, reason: "SystemBridge adapter ulanmagan." },
       mode: "bounded-agent-health-watchdog",
       codeGeneration: "not_enabled",
       productionChanges: "blocked",
@@ -194,7 +196,20 @@ function createAdminAutopilot({ developerAgent, learningWorker, agentRuntime, no
     await persist();
     return snapshot();
   }
-  return { start, stop, checkOnce, recover, status: snapshot };
+  function attachSystemBridgeAdapter(adapter) {
+    if (!adapter || typeof adapter.dispatch !== "function" || typeof adapter.status !== "function") {
+      throw new TypeError("SystemBridge adapter dispatch() va status() funksiyalarini taqdim etishi kerak.");
+    }
+    if (systemBridgeAdapter) throw new Error("SystemBridge adapter allaqachon ulangan.");
+    systemBridgeAdapter = adapter;
+    event("system_bridge_attached", "Admin buyruqlari xavfsiz SystemBridge navbatiga ulandi.");
+    return snapshot();
+  }
+  async function dispatchCommand(action, payload = {}) {
+    if (!systemBridgeAdapter) return { ok: false, error: "SystemBridge sozlanmagan yoki ulanmagan." };
+    return systemBridgeAdapter.dispatch(action, payload);
+  }
+  return { start, stop, checkOnce, recover, status: snapshot, attachSystemBridgeAdapter, dispatchCommand };
 }
 
 module.exports = { createAdminAutopilot };
