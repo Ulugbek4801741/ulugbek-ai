@@ -1,7 +1,8 @@
 "use strict";
 
 const MAX_TEXT_LENGTH = 2500;
-const MAX_PENDING_REQUESTS = 1;
+// Keep generation serial to protect Render Free RAM, but allow short bursts to queue.
+const MAX_PENDING_REQUESTS = 4;
 // Nano is the default on Render Free (512 MiB RAM); set ULUGBEK_TTS_MODEL=edge only on larger instances.
 const MODEL = process.env.ULUGBEK_TTS_MODEL === "edge" ? "edge" : "nano";
 let enginePromise = null;
@@ -29,7 +30,7 @@ function getEngine() {
 
 function enqueue(task) {
   if (pendingRequests >= MAX_PENDING_REQUESTS) {
-    throw Object.assign(new Error("Ovoz xizmati band. Birozdan keyin qayta urinib ko‘ring."), { status: 429 });
+    throw Object.assign(new Error("Ovoz navbati to‘la. Birozdan keyin qayta urinib ko‘ring."), { status: 429 });
   }
   pendingRequests += 1;
   const current = queue.then(task, task);
