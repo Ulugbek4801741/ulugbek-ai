@@ -1,8 +1,9 @@
 "use strict";
 
 const MAX_TEXT_LENGTH = 2500;
-const MAX_PENDING_REQUESTS = 2;
-const MODEL = process.env.ULUGBEK_TTS_MODEL === "nano" ? "nano" : "edge";
+const MAX_PENDING_REQUESTS = 1;
+// Nano is the default on Render Free (512 MiB RAM); set ULUGBEK_TTS_MODEL=edge only on larger instances.
+const MODEL = process.env.ULUGBEK_TTS_MODEL === "edge" ? "edge" : "nano";
 let enginePromise = null;
 let engineReady = false;
 let pendingRequests = 0;
@@ -47,11 +48,9 @@ async function generate(text, options = {}) {
   return enqueue(async () => {
     const { engine, wav } = await getEngine();
     const voice = MODEL === "nano" ? "f1" : (options.voice === "m1" ? "m1" : "f1");
-    const samples = await engine.speak(cleanText, MODEL === "nano" ? { voice } : {
-      voice,
-      role: "assistant",
-      manner: "warm"
-    });
+    const samples = MODEL === "nano"
+      ? await engine.speak(cleanText)
+      : await engine.speak(cleanText, { voice, role: "assistant", manner: "warm" });
     const audio = wav(samples);
     if (!audio || audio.byteLength < 44) throw new Error("TTS audio fayl yaratmadi.");
     return Buffer.from(audio);

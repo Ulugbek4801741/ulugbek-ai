@@ -6,13 +6,13 @@ const tts = require("../modules/uzbek-tts");
 
 test("Uzbek TTS reports the configured server-side WAV provider and attribution", () => {
   const status = tts.status();
-  const expectedModel = process.env.ULUGBEK_TTS_MODEL === "nano" ? "nano" : "edge";
+  const expectedModel = process.env.ULUGBEK_TTS_MODEL === "edge" ? "edge" : "nano";
   assert.equal(status.model, expectedModel);
   assert.equal(status.provider, expectedModel === "nano" ? "gapiring-uzbek-nano" : "gapiring-uzbek-edge-v2");
   assert.equal(status.format, "audio/wav");
   assert.equal(status.license, "CC-BY-4.0");
   assert.match(status.attribution, /Gapiring by Gapi/);
-  assert.equal(status.maxPending, 2);
+  assert.equal(status.maxPending, 1);
 });
 
 test("Uzbek TTS rejects empty input before loading the model", async () => {
