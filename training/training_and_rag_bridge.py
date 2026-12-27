@@ -181,7 +181,7 @@ def run_export(args):
             counts["sft_duplicate_pairs"] += 1
             continue
         seen_pairs.add(pair_hash)
-        meta = provenance(row, answer)
+        meta = provenance(row, first(row, TEXT_FIELDS) or answer)
         item = {"prompt": question, "completion": answer, "provenance": meta,
                 "trust_score": trust_score(row.get("trust_score"))}
         (validation if split_for(meta["doc_id"], args.seed, args.validation_percent) == "validation" else train).append(item)
