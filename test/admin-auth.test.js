@@ -152,5 +152,5 @@ test("a wrong sequential admin code resets progress and counts toward lockout", 
   const wrong=await auth.loginStep({code:"incorrect-stage-two",step:2,identifier:"step-lock"});
   assert.equal(wrong.ok,false);
   assert.equal(wrong.reset,true);
-  assert.equal((await auth.loginStep({code:codes[1],step:2,identifier:"step-lock"})).status,409);
+  assert.equal((await auth.loginStep({code:codes[1],step:2,identifier:"step-lock"})).status,429);
 });
