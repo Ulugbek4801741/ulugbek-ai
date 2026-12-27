@@ -27,6 +27,7 @@ services:
       EVAL_VAL_PATH: /data/val.jsonl
       WATCHDOG_INTERVAL_SECONDS: ${WATCHDOG_INTERVAL_SECONDS:-300}
       EVAL_PREDICTOR: ${EVAL_PREDICTOR:-}
+      EVAL_BASELINE_SCORE: ${EVAL_BASELINE_SCORE:-}
     volumes:
       - type: bind
         source: ./knowledge_store/sft_export
