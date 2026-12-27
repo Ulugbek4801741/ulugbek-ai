@@ -2,7 +2,8 @@
 
 const MAX_TEXT_LENGTH = 2500;
 const MAX_PENDING_REQUESTS = 1;
-// Nano is the default on Render Free (512 MiB RAM); set ULUGBEK_TTS_MODEL=edge only on larger instances.\nconst MODEL = process.env.ULUGBEK_TTS_MODEL === "edge" ? "edge" : "nano";
+// Nano is the default on Render Free (512 MiB RAM); set ULUGBEK_TTS_MODEL=edge only on larger instances.
+const MODEL = process.env.ULUGBEK_TTS_MODEL === "edge" ? "edge" : "nano";
 let enginePromise = null;
 let engineReady = false;
 let pendingRequests = 0;
