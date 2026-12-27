@@ -15,7 +15,8 @@ function createAdminAuth(options = {}) {
   const sessionSecret = String(options.sessionSecret ?? process.env.ADMIN_SESSION_SECRET ?? "");
   const storePath = options.storePath ? path.resolve(options.storePath) : null;
   const now = typeof options.now === "function" ? options.now : Date.now;
-  const maxAttempts = Number.isInteger(options.maxAttempts) ? options.maxAttempts : 5;
+  const lockoutDurations = Array.isArray(options.lockoutDurations) ? options.lockoutDurations : [5 * 60 * 1000, 60 * 60 * 1000, 24 * 60 * 60 * 1000];
+  const maxAttempts = Number.isInteger(options.maxAttempts) ? options.maxAttempts : lockoutDurations.length;
   const lockoutMs = Number.isFinite(options.lockoutMs) ? options.lockoutMs : 60 * 60 * 1000;
   const sessionTtlMs = Number.isFinite(options.sessionTtlMs) ? options.sessionTtlMs : 60 * 60 * 1000;
   const attempts = new Map();
@@ -113,13 +114,13 @@ function createAdminAuth(options = {}) {
     const current = attempts.get(key) || { count: 0, lockUntil: 0 };
     if (current.lockUntil > now()) return { ok: false, status: 429, lockedUntil: current.lockUntil, error: "Qurilma 1 soatga bloklangan." };
     if (!verifyCodes(candidates)) {
-      current.count += 1;
-      if (current.count >= maxAttempts) { current.count = maxAttempts; current.lockUntil = now() + lockoutMs; }
+      current.count = Math.min(maxAttempts, current.count + 1);
+      const duration = lockoutDurations[Math.min(current.count - 1, lockoutDurations.length - 1)] || lockoutMs;
+      current.lockUntil = now() + duration;
       attempts.set(key, current); await persist();
-      const locked = current.lockUntil > now();
-      return { ok: false, status: locked ? 429 : 401, remainingAttempts: Math.max(0, maxAttempts-current.count),
-        lockedUntil: locked ? current.lockUntil : null,
-        error: locked ? "5 ta noto‘g‘ri urinishdan keyin qurilma 1 soatga bloklandi." : "Maxfiy kodlardan kamida bittasi noto‘g‘ri." };
+      return { ok: false, status: 429, remainingAttempts: Math.max(0, maxAttempts-current.count),
+        lockedUntil: current.lockUntil,
+        error: current.count === 1 ? "Noto‘g‘ri kod: qurilma 5 daqiqaga bloklandi." : current.count === 2 ? "Takroriy xato: qurilma 1 soatga bloklandi." : "Uchinchi va keyingi xato: qurilma 24 soatga bloklandi." };
     }
     attempts.delete(key); await persist();
     const issuedAt = now();
@@ -144,8 +145,7 @@ function createAdminAuth(options = {}) {
     return changeCodes({ currentCodes:[currentCode], newCodes:[newCode] });
   }
 
-  const pinTtlMs = 10 * 24 * 60 * 60 * 1000;
-  const pinAttempts = new Map();
+  const pinTtlMs = 30 * 24 * 60 * 60 * 1000;
   function verifySignedPayload(token, identifier, role) {
     if (typeof token !== "string") return null;
     const parts = token.split(".");
@@ -198,22 +198,14 @@ function createAdminAuth(options = {}) {
     const payload = verifySignedPayload(rememberToken, identifier, "admin-pin");
     if (!payload || typeof pin !== "string" || !/^\d{4}$/.test(pin) ||
         !/^[a-f0-9]{32}$/.test(payload.salt || "") || !/^[a-f0-9]{128}$/.test(payload.hash || "")) {
-      return { ok: false, status: 401, error: "PIN-kod yoki 10 kunlik eslab qolish muddati yaroqsiz." };
+      return { ok: false, status: 401, error: "PIN-kod yoki 30 kunlik eslab qolish muddati yaroqsiz." };
     }
     const key = keyFor(identifier);
-    const current = pinAttempts.get(key) || { count: 0, lockUntil: 0 };
-    if (current.lockUntil > now()) return { ok: false, status: 429, lockedUntil: current.lockUntil, error: "PIN-kod kiritish 1 soatga bloklangan." };
     const actual = crypto.scryptSync(pin, Buffer.from(payload.salt, "hex"), 64);
     const expected = Buffer.from(payload.hash, "hex");
     if (!crypto.timingSafeEqual(actual, expected)) {
-      current.count += 1;
-      if (current.count >= maxAttempts) { current.count = maxAttempts; current.lockUntil = now() + lockoutMs; }
-      pinAttempts.set(key, current);
-      return { ok: false, status: current.lockUntil > now() ? 429 : 401,
-        remainingAttempts: Math.max(0, maxAttempts - current.count),
-        error: current.lockUntil > now() ? "5 ta xato PIN urinishidan so‘ng 1 soat bloklandi." : "PIN-kod noto‘g‘ri." };
+      return { ok: false, status: 401, error: "PIN-kod noto‘g‘ri. Qayta urinib ko‘ring." };
     }
-    pinAttempts.delete(key);
     const issuedAt = now();
     const adminToken = sign({ role: "admin", jti: crypto.randomUUID(), deviceKey: key,
       iat: issuedAt, exp: issuedAt + sessionTtlMs });
@@ -244,12 +236,12 @@ function createAdminAuth(options = {}) {
     const expected = Buffer.from(item.hash,"hex");
     if (!crypto.timingSafeEqual(actual,expected)) {
       loginProgress.delete(key);
-      current.count += 1;
-      if (current.count >= maxAttempts) { current.count=maxAttempts; current.lockUntil=now()+lockoutMs; }
+      current.count = Math.min(maxAttempts, current.count + 1);
+      const duration = lockoutDurations[Math.min(current.count - 1, lockoutDurations.length - 1)] || lockoutMs;
+      current.lockUntil = now() + duration;
       attempts.set(key,current); await persist();
-      const locked=current.lockUntil>now();
-      return { ok:false,status:locked?429:401,remainingAttempts:Math.max(0,maxAttempts-current.count),
-        error:locked?"5 ta noto‘g‘ri urinishdan keyin qurilma 1 soatga bloklandi.":"Bu bosqichdagi maxfiy kod noto‘g‘ri. 1-bosqichdan qayta boshlang.",reset:true };
+      const message = current.count === 1 ? "Noto‘g‘ri kod: qurilma 5 daqiqaga bloklandi." : current.count === 2 ? "Takroriy xato: qurilma 1 soatga bloklandi." : "Uchinchi va keyingi xato: qurilma 24 soatga bloklandi.";
+      return { ok:false,status:429,remainingAttempts:Math.max(0,maxAttempts-current.count),lockedUntil:current.lockUntil,error:message+" 1-bosqichdan qayta boshlang.",reset:true };
     }
     if (step < 10) {
       loginProgress.set(key,{nextStep:step+1,startedAt:progress.startedAt});

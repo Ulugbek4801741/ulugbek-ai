@@ -8,17 +8,20 @@ const { createAdminAuth } = require("../modules/admin-auth");
 
 const secret = "test-session-secret-that-is-at-least-32-characters";
 
-test("five wrong PIN attempts lock only that device identifier for one hour", async () => {
+test("wrong 10-code attempts escalate lockout per device: 5 minutes, 1 hour, 24 hours", async () => {
   let now = 1_800_000_000_000;
   const auth = createAdminAuth({ accessCode: "test-admin-pin-123", sessionSecret: secret, now: () => now });
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
+  const durations = [5 * 60 * 1000, 60 * 60 * 1000, 24 * 60 * 60 * 1000];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const result = await auth.login({ code: "wrong-pin", identifier: "device-a" });
     assert.equal(result.ok, false);
-    assert.equal(result.remainingAttempts, Math.max(0, 5 - attempt));
+    assert.equal(result.status, 429);
+    assert.equal(result.lockedUntil, now + durations[attempt]);
+    now += durations[attempt] + 1;
   }
   const blocked = await auth.login({ code: "test-admin-pin-123", identifier: "device-a" });
   assert.equal(blocked.status, 429);
-  assert.equal(blocked.lockedUntil, now + 60 * 60 * 1000);
+  assert.equal(blocked.lockedUntil, now + 24 * 60 * 60 * 1000);
   const other = await auth.login({ code: "test-admin-pin-123", identifier: "device-b" });
   assert.equal(other.ok, true);
 });
@@ -35,7 +38,7 @@ test("valid PIN creates a signed one-hour session and logout revokes it", async 
   assert.equal(auth.verifySession(result.token, "device-a"), false);
   const next = await auth.login({ code: "test-admin-pin-123", identifier: "device-a" });
   assert.equal(next.ok, true);
-  now += 60 * 60 * 1000 + 1;
+  now += 24 * 60 * 60 * 1000 + 1;
   assert.equal(auth.verifySession(next.token, "device-a"), false);
 });
 
@@ -45,7 +48,7 @@ test("lockout survives auth-module restart and expires after one hour", async ()
   const storePath = path.join(dir, "lockouts.json");
   try {
     const first = createAdminAuth({ accessCode: "test-admin-pin-123", sessionSecret: secret, storePath, now: () => now });
-    for (let attempt = 0; attempt < 5; attempt += 1) await first.login({ code: "wrong", identifier: "same-device" });
+    for (let attempt = 0; attempt < 3; attempt += 1) { await first.login({ code: "wrong", identifier: "same-device" }); now += [5, 60, 1440][attempt] * 60 * 1000 + 1; }
     const restarted = createAdminAuth({ accessCode: "test-admin-pin-123", sessionSecret: secret, storePath, now: () => now });
     const blocked = await restarted.login({ code: "test-admin-pin-123", identifier: "same-device" });
     assert.equal(blocked.status, 429);
@@ -103,7 +106,7 @@ test("ten passcodes are changed as a complete set and persisted as scrypt hashes
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });
 
-test("four-digit PIN is remembered for ten days and expires after inactivity", async () => {
+test("four-digit PIN is remembered for 30 days and expires after 30 days", async () => {
   let now = 1_800_000_000_000;
   const codes = Array.from({length:10},(_,i)=>"admin-stage-"+(i+1)+"-secret-2026");
   const auth = createAdminAuth({accessCodes:codes,sessionSecret:secret,now:()=>now});
@@ -114,18 +117,18 @@ test("four-digit PIN is remembered for ten days and expires after inactivity", a
   assert.equal(login.ok,true);
   assert.equal(auth.verifySession(login.token,"device-pin"),true);
   assert.equal(auth.pinRemembered(login.rememberToken,"device-pin"),true);
-  now += 10*24*60*60*1000 + 1;
+  now += 30*24*60*60*1000 + 1;
   assert.equal(auth.pinRemembered(login.rememberToken,"device-pin"),false);
   assert.equal((await auth.loginWithPin({pin:"4826",rememberToken:login.rememberToken,identifier:"device-pin"})).ok,false);
 });
-test("PIN must be exactly four digits and five wrong PIN attempts lock the device", async () => {
+test("PIN must be four digits and wrong PIN attempts never lock the device", async () => {
   let now = 1_800_000_000_000;
   const codes = Array.from({length:10},(_,i)=>"admin-stage-"+(i+1)+"-secret-2026");
   const auth = createAdminAuth({accessCodes:codes,sessionSecret:secret,now:()=>now});
   assert.equal(auth.createPinRememberToken({pin:"123",identifier:"pin-device"}).ok,false);
   const remembered=auth.createPinRememberToken({pin:"7391",identifier:"pin-device"});
-  for(let i=0;i<5;i++) await auth.loginWithPin({pin:"0000",rememberToken:remembered.token,identifier:"pin-device"});
-  assert.equal((await auth.loginWithPin({pin:"7391",rememberToken:remembered.token,identifier:"pin-device"})).status,429);
+  for(let i=0;i<20;i++) assert.equal((await auth.loginWithPin({pin:"0000",rememberToken:remembered.token,identifier:"pin-device"})).status,401);
+  assert.equal((await auth.loginWithPin({pin:"7391",rememberToken:remembered.token,identifier:"pin-device"})).ok,true);
 });
 
 test("ten admin codes are verified one screen at a time in strict order", async () => {
@@ -149,5 +152,5 @@ test("a wrong sequential admin code resets progress and counts toward lockout", 
   const wrong=await auth.loginStep({code:"incorrect-stage-two",step:2,identifier:"step-lock"});
   assert.equal(wrong.ok,false);
   assert.equal(wrong.reset,true);
-  assert.equal((await auth.loginStep({code:codes[1],step:2,identifier:"step-lock"})).status,409);
+  assert.equal((await auth.loginStep({code:codes[1],step:2,identifier:"step-lock"})).status,429);
 });

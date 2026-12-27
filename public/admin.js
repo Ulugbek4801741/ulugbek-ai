@@ -330,7 +330,7 @@ function ensurePinLoginForm() {
   pinLoginForm = document.createElement("form");
   pinLoginForm.id = "pin-login-form";
   pinLoginForm.className = "panel";
-  pinLoginForm.innerHTML = '<p class="eyebrow">10 KUNLIK QURILMA RUXSATI</p><h2>PIN-kod bilan kirish</h2><p class="muted">Administrator PIN-kodini kiriting. 10 kun ichida faol kirish bo‘lsa, muddat yangilanadi.</p>';
+  pinLoginForm.innerHTML = '<p class="eyebrow">30 KUNLIK QURILMA RUXSATI</p><h2>PIN-kod bilan kirish</h2><p class="muted">Administrator PIN-kodini kiriting. 30 kun davomida ushbu qurilmada PIN orqali kirish mumkin.</p>';
   const label=document.createElement("label"); label.textContent="4 xonali PIN-kod";
   pinLoginInput=document.createElement("input"); pinLoginInput.type="password"; pinLoginInput.inputMode="numeric";
   pinLoginInput.autocomplete="current-password"; pinLoginInput.maxLength=4; pinLoginInput.pattern="[0-9]{4}";
@@ -351,7 +351,7 @@ function ensurePinLoginForm() {
 function ensurePinSetupPanel() {
   if (pinSetupPanel) return;
   pinSetupPanel=document.createElement("section"); pinSetupPanel.className="panel";
-  pinSetupPanel.innerHTML='<p class="eyebrow">10 KUNLIK XAVFSIZ ESLAB QOLISH</p><h2>4 xonali PIN-kod yarating</h2><p class="muted">Bu qurilmada 10 kun davomida 10 ta maxfiy kodni qayta kiritmasdan PIN orqali kirishingiz mumkin. 10 kun davomida kirmasangiz, PIN eslab qolish ruxsati tugaydi.</p>';
+  pinSetupPanel.innerHTML='<p class="eyebrow">30 KUNLIK XAVFSIZ ESLAB QOLISH</p><h2>4 xonali PIN-kod yarating</h2><p class="muted">Bu qurilmada 30 kun davomida 10 ta maxfiy kodni qayta kiritmasdan PIN orqali kirishingiz mumkin. 30 kun o‘tgach, 10 ta maxfiy kod bilan qayta tasdiqlang.</p>';
   const first=document.createElement("input"); first.type="password"; first.inputMode="numeric"; first.maxLength=4; first.pattern="[0-9]{4}"; first.required=true; first.placeholder="Yangi 4 xonali PIN";
   const confirm=document.createElement("input"); confirm.type="password"; confirm.inputMode="numeric"; confirm.maxLength=4; confirm.pattern="[0-9]{4}"; confirm.required=true; confirm.placeholder="PIN-kodni takrorlang";
   const button=document.createElement("button"); button.type="button"; button.textContent="PIN-kodni saqlash";
@@ -363,7 +363,7 @@ function ensurePinSetupPanel() {
     button.disabled=true; message.textContent="PIN xavfsiz saqlanmoqda…";
     try {
       await request("/api/admin/pin/setup",{method:"POST",body:JSON.stringify({pin:first.value})});
-      first.value="";confirm.value="";message.textContent="PIN saqlandi. Ushbu qurilma 10 kun eslab qolinadi.";pinSetupPanel.hidden=true;
+      first.value="";confirm.value="";message.textContent="PIN saqlandi. Ushbu qurilma 30 kun eslab qolinadi.";pinSetupPanel.hidden=true;
     } catch(error){message.textContent=error.message;}
     finally{button.disabled=false;}
   });

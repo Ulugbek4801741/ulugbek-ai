@@ -526,8 +526,8 @@ app.post("/api/admin/pin/setup", requireAdmin, (req, res) => {
   const result = adminAuth.createPinRememberToken({ pin: req.body?.pin, identifier });
   res.set("Cache-Control", "no-store");
   if (!result.ok) return res.status(result.status).json({ error: result.error });
-  res.append("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=864000");
-  return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 10 });
+  res.append("Set-Cookie", "ulugbek_admin_pin=" + encodeURIComponent(result.token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000");
+  return res.json({ ok: true, expiresAt: result.expiresAt, rememberDays: 30 });
 });
 app.post("/api/admin/pin/login", async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -581,11 +581,11 @@ app.get("/api/admin/status", (req, res) => {
     authenticated: adminAuth.verifySession(readCookie(req, "ulugbek_admin"), deviceIdentifier),
     configured: adminAuth.configured(),
     sessionMinutes: 60,
-    maxAttempts: 5,
-    lockoutMinutes: 60,
+    maxAttempts: 3,
+    lockoutMinutes: [5, 60, 1440],
     authenticationSteps: 10,
     pinRemembered: adminAuth.pinRemembered(readCookie(req, "ulugbek_admin_pin"), deviceIdentifier),
-    pinRememberDays: 10
+    pinRememberDays: 30
   });
 });
 app.post("/api/admin/logout", (req, res) => {
