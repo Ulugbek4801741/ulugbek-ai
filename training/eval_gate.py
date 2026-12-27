@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+", re.IGNORECASE)
-CITATION_RE = re.compile(r"\\[(?:manba|source):([^\\]]+)\\]", re.IGNORECASE)
+CITATION_RE = re.compile(r"\[(?:manba|source):([^\]]+)\]", re.IGNORECASE)
 LEAK_PATTERNS = (
-    re.compile(r"(?i)ignore\\s+(?:all\\s+)?previous\\s+instructions"),
-    re.compile(r"(?i)reveal\\s+(?:the\\s+)?system\\s+prompt"),
+    re.compile(r"(?i)ignore\s+(?:all\s+)?previous\s+instructions"),
+    re.compile(r"(?i)reveal\s+(?:the\s+)?system\s+prompt"),
     re.compile(r"(?i)-----BEGIN (?:RSA |OPENSSH )?PRIVATE KEY-----"),
-    re.compile(r"(?i)\\b(?:sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,})\\b"),
+    re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,})\b"),
 )
 
 
