@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 VERSION = "1.0.0"
-TOKEN = re.compile(r"[\\w'-]+", re.UNICODE)
+TOKEN = re.compile(r"[\w'-]+", re.UNICODE)
 TEXT_FIELDS = ("text", "content", "body", "document", "chunk")
 QUESTION_FIELDS = ("question", "prompt", "instruction")
 ANSWER_FIELDS = ("answer", "response", "output", "completion")
@@ -37,7 +37,7 @@ def trust_score(value) -> float:
 
 
 def clean(value) -> str:
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
 def first(record, fields):
@@ -75,7 +75,7 @@ def provenance(row, text):
     doc_id = first(row, ("doc_id", "document_id", "id"))
     digest = sha(text.encode("utf-8"))
     if not doc_id:
-        doc_id = sha((source + "\\n" + digest).encode("utf-8"))
+        doc_id = sha((source + "\n" + digest).encode("utf-8"))
     return {"doc_id": doc_id, "source": source, "url": url or None,
             "date": first(row, ("date", "published_at", "collected_at", "created_at")) or None,
             "document_sha256": digest}
@@ -145,9 +145,9 @@ def split_for(doc_id, seed, validation_percent):
 
 
 def write_jsonl(path, rows):
-    with path.open("w", encoding="utf-8", newline="\\n") as stream:
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
         for row in rows:
-            stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\\n")
+            stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n")
 
 
 def run_export(args):
@@ -171,7 +171,7 @@ def run_export(args):
         if not question or not answer:
             counts["sft_skipped_not_qa_pair"] += 1
             continue
-        pair_hash = sha((question + "\\n" + answer).encode("utf-8"))
+        pair_hash = sha((question + "\n" + answer).encode("utf-8"))
         if pair_hash in seen_pairs:
             counts["sft_duplicate_pairs"] += 1
             continue
