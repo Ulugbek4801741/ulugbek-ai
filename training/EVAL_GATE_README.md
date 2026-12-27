@@ -26,9 +26,9 @@ Place a generated validation file at knowledge_store/sft_export/val.jsonl before
 
 ## Prediction adapter
 
-Set EVAL_PREDICTOR=your_package.predict:generate only after implementing and testing a real adapter. The function must accept a prompt string and return the model-generated response string. Do not use the reference completion as a prediction.
+Set EVAL_PREDICTOR=your_package.predict:generate only after implementing and testing a real adapter. Mount that adapter into the watchdog image or include it in the image and set PYTHONPATH accordingly. Set EVAL_BASELINE_SCORE to the measured score of the currently approved model on the exact same validation set. The function must accept a prompt string and return the model-generated response string. Do not use the reference completion as a prediction.
 
-Without this adapter the gate deliberately reports prediction_adapter_required_fail_closed; this is not a successful evaluation.
+Without a predictor adapter or baseline score the watchdog deliberately refuses to evaluate and reports a blocked status. The eval gate reports prediction_adapter_required_fail_closed when invoked without a predictor. These are blocked states, not successful evaluations.
 
 ## Rollback boundary
 
