@@ -164,7 +164,18 @@ function createSystemBridge(options = {}) {
       return { ok: false, error: "To‘xtatish uchun admin ruxsati yo‘q." };
     }
     accepting = false;
-    if (!active && queue.length === 0) return { ok: true, status: "stopped" };
+    if (options.discardPending === true && queue.length) {
+      const cancelled = queue.splice(0);
+      for (const task of cancelled) {
+        results.unshift({
+          id: task.id, step: task.step, status: "cancelled",
+          finishedAt: new Date(now()).toISOString()
+        });
+        task.resolve({ ok: false, id: task.id, error: "Vazifa administratorning favqulodda STOP_ALL buyrug‘i bilan bekor qilindi." });
+      }
+      results.splice(100);
+    }
+    if (!active && queue.length === 0) return { ok: true, status: "stopped", ...status() };
     const timeoutMs = Math.max(100, Math.min(30_000, Number(options.timeoutMs) || 5_000));
     let timeout;
     const idle = new Promise(resolve => idleWaiters.push(resolve));
