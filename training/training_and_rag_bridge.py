@@ -109,7 +109,8 @@ def eligible_documents(rows, threshold, counts):
 
 def tfidf_search(query, documents, top_k=5):
     terms = tokenize(query)
-    if not terms or not documents:
+    limit = max(0, int(top_k))
+    if not terms or not documents or limit == 0:
         return []
     tokenized = [tokenize(item["text"]) for item in documents]
     df = Counter()
@@ -134,10 +135,13 @@ def tfidf_search(query, documents, top_k=5):
         norm = math.sqrt(sum(x*x for x in dv.values()))
         if not norm:
             continue
-        score = sum(v * dv.get(k, 0) for k, v in qv.items()) / (qnorm * norm)
+        lexical_score = sum(v * dv.get(k, 0) for k, v in qv.items()) / (qnorm * norm)
+        trust = trust_score(item.get("trust_score", 0.0))
+        score = lexical_score * (0.5 + 0.5 * trust)
         if score > 0:
-            hits.append({"score": round(score, 6), **item})
-    return sorted(hits, key=lambda x: (-x["score"], x["provenance"]["doc_id"]))[:max(1, int(top_k))]
+            hits.append({"score": round(score, 6), "lexical_score": round(lexical_score, 6),
+                         "trust_score": trust, **item})
+    return sorted(hits, key=lambda x: (-x["score"], x["provenance"]["doc_id"]))[:limit]
 
 
 def split_for(doc_id, seed, validation_percent):
@@ -155,8 +159,12 @@ def run_export(args):
     source, out = args.input.resolve(), args.output_dir.resolve()
     if not source.is_file() or source == out or source in out.parents:
         raise ValueError("Input JSONL mavjud bo‘lishi, output esa alohida katalogda bo‘lishi kerak.")
-    if not 0 <= args.min_trust <= 1 or not 0 <= args.validation_percent <= 50:
-        raise ValueError("min-trust 0..1, validation-percent 0..50 bo‘lishi kerak.")
+    if not math.isfinite(args.min_trust) or not 0 <= args.min_trust <= 1:
+        raise ValueError("min-trust 0..1 oralig‘ida chekli son bo‘lishi kerak.")
+    if not 0 <= args.validation_percent <= 50:
+        raise ValueError("validation-percent 0..50 bo‘lishi kerak.")
+    if not isinstance(getattr(args, "top_k", 5), int) or args.top_k < 0:
+        raise ValueError("top-k manfiy bo‘lmagan butun son bo‘lishi kerak.")
     out.mkdir(parents=True, exist_ok=True)
     rows, errors = read_jsonl(source)
     counts = Counter(records_parsed=len(rows), malformed_lines=len(errors))
