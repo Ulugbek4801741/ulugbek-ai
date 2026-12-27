@@ -12,7 +12,11 @@ try{
 const synth=window.speechSynthesis;
 synth.cancel();
 const utterance=new SpeechSynthesisUtterance(source);
-utterance.lang="uz-UZ";utterance.rate=0.95;utterance.pitch=1;
+const voices=synth.getVoices()||[];
+const uzVoice=voices.find(v=>/^uz(-|$)/i.test(v.lang||""));
+const fallbackVoice=uzVoice||voices.find(v=>/^ru(-|$)/i.test(v.lang||""))||voices.find(v=>/^en(-|$)/i.test(v.lang||""))||voices[0];
+if(fallbackVoice){utterance.voice=fallbackVoice;utterance.lang=fallbackVoice.lang||"uz-UZ"}else utterance.lang="uz-UZ";
+utterance.rate=0.95;utterance.pitch=1;utterance.volume=1;
 utterance.onstart=()=>note("Telefon TTS orqali o‘qilmoqda…");
 utterance.onend=()=>{if(!activeAudio)resetSpeechButton();note("Ovozli o‘qish tugadi.")};
 utterance.onerror=(event)=>{if(!activeAudio){resetSpeechButton();note("Telefon TTS xatosi: "+(event.error||"ovoz topilmadi")+". Android TTS tilini tekshiring.")}};

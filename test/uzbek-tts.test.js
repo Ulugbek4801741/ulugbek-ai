@@ -12,7 +12,7 @@ test("Uzbek TTS reports the configured server-side WAV provider and attribution"
   assert.equal(status.format, "audio/wav");
   assert.equal(status.license, "CC-BY-4.0");
   assert.match(status.attribution, /Gapiring by Gapi/);
-  assert.equal(status.maxPending, 1);
+  assert.equal(status.maxPending, 4);
 });
 
 test("Uzbek TTS rejects empty input before loading the model", async () => {
