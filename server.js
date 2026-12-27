@@ -1286,7 +1286,7 @@ app.post("/api/voice/generate", voiceRateLimit, async (req, res) => {
     const audio = await uzbekTts.generate(req.body?.text, { voice: req.body?.voice });
     res.set("Content-Type", "audio/wav");
     res.set("Content-Length", String(audio.length));
-    res.set("X-Voice-Provider", "gapiring-uzbek-edge-v2");
+    res.set("X-Voice-Provider", uzbekTts.status().provider);
     return res.status(200).send(audio);
   } catch (error) {
     console.error("Uzbek TTS generation failed:", error.message);
