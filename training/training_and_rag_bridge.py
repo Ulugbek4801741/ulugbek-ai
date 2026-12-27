@@ -163,7 +163,8 @@ def run_export(args):
         raise ValueError("min-trust 0..1 oralig‘ida chekli son bo‘lishi kerak.")
     if not 0 <= args.validation_percent <= 50:
         raise ValueError("validation-percent 0..50 bo‘lishi kerak.")
-    if not isinstance(getattr(args, "top_k", 5), int) or args.top_k < 0:
+    top_k_value = getattr(args, "top_k", 5)
+    if isinstance(top_k_value, bool) or not isinstance(top_k_value, int) or top_k_value < 0:
         raise ValueError("top-k manfiy bo‘lmagan butun son bo‘lishi kerak.")
     out.mkdir(parents=True, exist_ok=True)
     rows, errors = read_jsonl(source)
