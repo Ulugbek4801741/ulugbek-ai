@@ -67,7 +67,7 @@ function createAutopilotBridgeAdapter(options = {}) {
       } catch (error) {
         stopError = String(error && error.message || "Agentlarni to‘xtatishda xato.").slice(0, 240);
       }
-      const bridgeStop = await bridge.stop({ adminKey: internalAdminKey, timeoutMs: 5_000 });
+      const bridgeStop = await bridge.stop({ adminKey: internalAdminKey, timeoutMs: 5_000, discardPending: true });
       return {
         ok: !stopError && bridgeStop.ok,
         action,
