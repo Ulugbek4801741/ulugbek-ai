@@ -51,7 +51,27 @@ class BridgeTests(unittest.TestCase):
             self.assertFalse(result["model_weights_modified"])
             self.assertTrue((root/"out"/"parse_errors.json").exists())
 
-    def test_non_object_and_pending_are_rejected(self):
+
+    def test_rag_trust_weight_and_top_k(self):
+        docs = [
+            {"text": "Buxoro tarixiy shahar", "trust_score": 0.2,
+             "provenance": {"doc_id": "low", "source": "a"}},
+            {"text": "Buxoro tarixiy shahar", "trust_score": 0.95,
+             "provenance": {"doc_id": "high", "source": "b"}},
+        ]
+        hits = tfidf_search("Buxoro tarixiy", docs, top_k=2)
+        self.assertEqual(hits[0]["provenance"]["doc_id"], "high")
+        self.assertEqual(tfidf_search("Buxoro", docs, top_k=0), [])
+
+    def test_export_rejects_non_finite_min_trust(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "corpus.jsonl"
+            src.write_text('{"doc_id":"x","text":"x","trust_score":1,"status":"approved"}\\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                run_export(Namespace(input=src, output_dir=root/"out", min_trust=float("nan"),
+                                     seed=42, validation_percent=10, top_k=5))
+\n    def test_non_object_and_pending_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)/"corpus.jsonl"
             src.write_text('{"doc_id":"pending","text":"Pending text","trust_score":1,"status":"pending-review"}\n[]\n', encoding="utf-8")
