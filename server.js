@@ -65,6 +65,7 @@ const independentModel = require("./modules/independent-model").createIndependen
 const { createAdminAutopilot } = require("./admin-autopilot");
 const { createAutopilotBridgeAdapter } = require("./modules/autopilot-bridge-adapter");
 const { createSelfRecoveryEngine } = require("./modules/self-recovery-engine");
+const { createAgentOrchestrator } = require("./modules/agent-orchestrator");
 const selfRecovery = createSelfRecoveryEngine({
   probes: [
     {
@@ -154,6 +155,13 @@ if (systemBridgeSecret.length >= 32) {
 } else {
   console.warn("SystemBridge adapter disabled: ULUGBEK_SYSTEM_BRIDGE_SECRET 32+ belgidan iborat qilib sozlanmagan.");
 }
+const agentOrchestrator = createAgentOrchestrator({
+  selfRecovery,
+  developerAgent,
+  adminAutopilot,
+  learningWorker: learningWorkerForAdmin,
+  intervalMs: Number(process.env.AGENT_ORCHESTRATOR_INTERVAL_MS) || 15 * 60 * 1000
+});
 
 const { createFunctionGuardian } = require("./modules/function-guardian");
 const functionGuardian = createFunctionGuardian();
@@ -696,6 +704,20 @@ app.post("/api/admin/autopilot/stop", requireAdmin, async (_req, res) => {
   const status = await adminAutopilot.stop();
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, autopilot: status });
+});
+
+app.get("/api/admin/agent-orchestrator/status", requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, orchestrator: agentOrchestrator.status() });
+});
+app.post("/api/admin/agent-orchestrator/run", requireAdmin, async (_req, res) => {
+  try {
+    const result = await agentOrchestrator.runCycle();
+    res.set("Cache-Control", "no-store");
+    return res.status(result.ok || result.skipped ? 200 : 503).json(result);
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: String(error.message || "Agent zanjiri xatosi").slice(0, 240) });
+  }
 });
 
 app.post("/api/admin/autopilot/command", requireAdmin, async (req, res) => {
@@ -2338,14 +2360,18 @@ app.use((err, _req, res, _next) => {
 // Fon o‘rganish va audit jarayonlari kichik bepul hostingda xotirani tugatmasligi uchun
 // sukut bo‘yicha o‘chiq. Administrator kerak bo‘lsa ENABLE_BACKGROUND_WORKERS=true qiladi.
 const ENABLE_BACKGROUND_WORKERS = process.env.ENABLE_BACKGROUND_WORKERS === "true";
+const ENABLE_AUTOPILOT = ENABLE_BACKGROUND_WORKERS || process.env.ENABLE_AUTOPILOT === "true";
+const ENABLE_DEVELOPER_AGENT = ENABLE_BACKGROUND_WORKERS || process.env.ENABLE_DEVELOPER_AGENT === "true";
+const ENABLE_BACKGROUND_LEARNING = ENABLE_BACKGROUND_WORKERS || process.env.ENABLE_BACKGROUND_LEARNING === "true";
 const ENABLE_PUBLIC_LEARNING_WORKER = process.env.ENABLE_PUBLIC_LEARNING_WORKER === "true";
-if (ENABLE_BACKGROUND_WORKERS) {
+const ENABLE_ANY_BACKGROUND = ENABLE_AUTOPILOT || ENABLE_DEVELOPER_AGENT || ENABLE_BACKGROUND_LEARNING || ENABLE_PUBLIC_LEARNING_WORKER;
+if (ENABLE_BACKGROUND_LEARNING) {
   void publicKnowledgeArchive.cycle().finally(() => {
     publicKnowledgeArchive.start();
     languageLearningWorker.start();
   });
 } else {
-  console.log("Fon o‘rganish/audit jarayonlari o‘chiq (ENABLE_BACKGROUND_WORKERS=true bilan yoqiladi).");
+  console.log("Fon o‘rganish/audit jarayonlari o‘chiq: tegishli ENABLE_* sozlamalari bilan yoqiladi.");
 }
 agentRuntime.startWorker().then(() => {
   const server = app.listen(PORT, "0.0.0.0", () => {
@@ -2356,26 +2382,32 @@ agentRuntime.startWorker().then(() => {
         .then(state => console.log("ULUGBEK knowledge storage:", state.database?.ready ? "Neon PostgreSQL tayyor." : "PostgreSQL holatini tekshiring."))
         .catch(error => console.error("ULUGBEK knowledge database init failed:", error.message));
     }
-    if (!ENABLE_BACKGROUND_WORKERS) {
-      console.log("Yengil hosting rejimi: chat va API xizmatlari faol; admin autopilot va developer agentlar ishga tushirilmadi.");
-      if (ENABLE_PUBLIC_LEARNING_WORKER) {
-        console.log("Faqat ruxsat etilgan ochiq til manbalari va til o‘rganuvchi worker ishga tushmoqda.");
-        languageLearningWorker.start();
-      }
+    if (!ENABLE_ANY_BACKGROUND) {
+      console.log("Yengil hosting rejimi: chat va API xizmatlari faol; fon agentlari o‘chiq.");
       return;
     }
-    adminAutopilot.start()
-      .then(async watchdogStatus => {
-        if (watchdogStatus.quarantined) {
-          console.warn("Agentlar karantinda; administrator tiklashni tasdiqlamaguncha ishga tushirilmaydi.");
-          return;
-        }
+    void (async () => {
+      let quarantined = false;
+      if (ENABLE_AUTOPILOT) {
+        const watchdogStatus = await adminAutopilot.start();
+        quarantined = watchdogStatus.quarantined === true;
+        if (quarantined) console.warn("Agentlar karantinda; administrator tiklashni tasdiqlamaguncha nazorat ostidagi agentlar ishga tushirilmaydi.");
+      }
+      if (!quarantined && ENABLE_DEVELOPER_AGENT) {
         try { await developerAgent.start(); }
         catch (error) { console.error("Developer Agent ishga tushmadi:", error.message); }
-        learningWorker.start();
-        await selfRecovery.start();
-      })
-      .catch(error => console.error("Watchdog yoki Self-Recovery diagnostikasi ishga tushmadi:", error.message));
+      }
+      if (ENABLE_BACKGROUND_LEARNING) learningWorker.start();
+      if (!quarantined && ENABLE_AUTOPILOT) await selfRecovery.start();
+      if (!quarantined && ENABLE_AUTOPILOT && ENABLE_DEVELOPER_AGENT) {
+        const chainStatus = await agentOrchestrator.start();
+        console.log("Agent Orchestrator:", chainStatus.enabled ? "faol" : "o‘chiq", "— diagnostika, repository auditi va watchdog parallel.");
+      }
+      if (ENABLE_PUBLIC_LEARNING_WORKER && !ENABLE_BACKGROUND_LEARNING) {
+        console.log("Faqat ochiq til manbalari workeri ishga tushmoqda.");
+        languageLearningWorker.start();
+      }
+    })().catch(error => console.error("Fon agentlarini ishga tushirish xatosi:", error.message));
   });
   server.on("error", error => console.error("HTTP server xatosi:", error.message));
 }).catch(error => {
