@@ -83,7 +83,8 @@ def provenance(row, text):
 
 def eligible_documents(rows, threshold, counts):
     docs, seen = [], set()
-    counts["eligible_documents"] = 0
+    for key in ("eligible_documents", "not_approved", "below_trust_threshold", "missing_document_text", "duplicate_doc_id"):
+        counts.setdefault(key, 0)
     for row in rows:
         if not is_approved(row):
             counts["not_approved"] += 1
