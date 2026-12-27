@@ -2347,38 +2347,42 @@ if (ENABLE_BACKGROUND_WORKERS) {
 } else {
   console.log("Fon o‘rganish/audit jarayonlari o‘chiq (ENABLE_BACKGROUND_WORKERS=true bilan yoqiladi).");
 }
-agentRuntime.startWorker().then(() => {
-  const server = app.listen(PORT, "0.0.0.0", () => {
-    console.log(`ULUGBEK AI serveri ${PORT}-portda ishga tushdi.`);
-    knowledgeVaultSync.start(learningWorkerForAdmin);
-    if (process.env.ULUGBEK_DATABASE_URL) {
-      void knowledgeStore.status()
-        .then(state => console.log("ULUGBEK knowledge storage:", state.database?.ready ? "Neon PostgreSQL tayyor." : "PostgreSQL holatini tekshiring."))
-        .catch(error => console.error("ULUGBEK knowledge database init failed:", error.message));
+// Bind the public HTTP port before any background worker initialization.
+// On small Render instances worker storage initialization can be slow; it must
+// never prevent the web service from opening its required port.
+const server = app.listen(PORT, "0.0.0.0", () => {
+  console.log(`ULUGBEK AI serveri ${PORT}-portda ishga tushdi.`);
+  knowledgeVaultSync.start(learningWorkerForAdmin);
+  if (process.env.ULUGBEK_DATABASE_URL) {
+    void knowledgeStore.status()
+      .then(state => console.log("ULUGBEK knowledge storage:", state.database?.ready ? "Neon PostgreSQL tayyor." : "PostgreSQL holatini tekshiring."))
+      .catch(error => console.error("ULUGBEK knowledge database init failed:", error.message));
+  }
+  if (!ENABLE_BACKGROUND_WORKERS) {
+    console.log("Yengil hosting rejimi: chat va API xizmatlari faol; admin autopilot va developer agentlar ishga tushirilmadi.");
+    if (ENABLE_PUBLIC_LEARNING_WORKER) {
+      console.log("Faqat ruxsat etilgan ochiq til manbalari va til o‘rganuvchi worker ishga tushmoqda.");
+      languageLearningWorker.start();
     }
-    if (!ENABLE_BACKGROUND_WORKERS) {
-      console.log("Yengil hosting rejimi: chat va API xizmatlari faol; admin autopilot va developer agentlar ishga tushirilmadi.");
-      if (ENABLE_PUBLIC_LEARNING_WORKER) {
-        console.log("Faqat ruxsat etilgan ochiq til manbalari va til o‘rganuvchi worker ishga tushmoqda.");
-        languageLearningWorker.start();
+    return;
+  }
+  adminAutopilot.start()
+    .then(async watchdogStatus => {
+      if (watchdogStatus.quarantined) {
+        console.warn("Agentlar karantinda; administrator tiklashni tasdiqlamaguncha ishga tushirilmaydi.");
+        return;
       }
-      return;
-    }
-    adminAutopilot.start()
-      .then(async watchdogStatus => {
-        if (watchdogStatus.quarantined) {
-          console.warn("Agentlar karantinda; administrator tiklashni tasdiqlamaguncha ishga tushirilmaydi.");
-          return;
-        }
-        try { await developerAgent.start(); }
-        catch (error) { console.error("Developer Agent ishga tushmadi:", error.message); }
-        learningWorker.start();
-        await selfRecovery.start();
-      })
-      .catch(error => console.error("Watchdog yoki Self-Recovery diagnostikasi ishga tushmadi:", error.message));
-  });
-  server.on("error", error => console.error("HTTP server xatosi:", error.message));
-}).catch(error => {
-  console.error("Agent worker ishga tushmadi:", error.message);
-  process.exitCode = 1;
+      try { await developerAgent.start(); }
+      catch (error) { console.error("Developer Agent ishga tushmadi:", error.message); }
+      learningWorker.start();
+      await selfRecovery.start();
+    })
+    .catch(error => console.error("Watchdog yoki Self-Recovery diagnostikasi ishga tushmadi:", error.message));
+});
+server.on("error", error => console.error("HTTP server xatosi:", error.message));
+
+// Agent task storage and recovery are initialized after the HTTP listener is live.
+// Failure of this optional worker is logged but does not take down the web service.
+void agentRuntime.startWorker().catch(error => {
+  console.error("Agent worker ishga tushmadi; HTTP server ishlashda davom etadi:", error.message);
 });
