@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const messages = $("messages"), status = $("status"), orb = $("orb");
 const STORE = "ulugbek_voice_profile_v1", CHAT = "ulugbek_voice_chat_v1";
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognizer = null, lastReply = "", objectUrl = "", audioUrl = "", audioPlayer = null, micStream = null, sending = false;
+let recognizer = null, lastReply = "", objectUrl = "", audioUrl = "", audioPlayer = null, micStream = null, sending = false, voiceReplyEnabled = false;
 const SESSION_KEY = "ulugbek_voice_session_v1";
 function voiceSessionId(){
   try {
@@ -111,7 +111,7 @@ async function speak(text){
     audioPlayer.onended=()=>{orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");};
     audioPlayer.onerror=()=>{orb.classList.remove("speaking");setStatus("WAV audio ijro etilmadi.");};
     try{await audioPlayer.play();}catch(_){messages.lastElementChild?.appendChild(audioPlayer);setStatus("Audio tayyor. Pastdagi ▶ tugmasini bosing.");}
-  }catch(error){orb.classList.remove("speaking");setStatus(error.name==="AbortError"?"Ovoz yaratish 120 soniyada tugamadi. Qayta urinib ko‘ring.":"Server ovoz xatosi: "+(error.message||"audio yaratilmadi"));}
+  }catch(error){orb.classList.remove("speaking");if("speechSynthesis"in window&&typeof SpeechSynthesisUtterance!=="undefined"){try{const utterance=new SpeechSynthesisUtterance(value);utterance.lang=$("lang").value;utterance.rate=0.95;utterance.onstart=()=>setStatus("Telefon ovozida javob o‘qilmoqda…");utterance.onend=()=>setStatus("Ovozli javob tugadi. Keyingi savol uchun mikrofonni bosing.");utterance.onerror=()=>setStatus("Telefon ovozi ishlamadi. TTS sozlamalarini tekshiring.");window.speechSynthesis.cancel();window.speechSynthesis.speak(utterance);setStatus("Server TTS ishlamadi; telefon ovoziga o‘tildi.")}catch(_){setStatus("Ovoz chiqarib bo‘lmadi: "+(error.message||"TTS xatosi"))}}else setStatus("Ovoz xatosi: "+(error.message||"TTS ishlamadi"));}
 }
 async function send(text){
  const clean=String(text||"").trim();
@@ -133,6 +133,7 @@ async function send(text){
   if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("Server javob matnini qaytarmadi.");
   lastReply=data.reply.trim();
   addMessage(lastReply,"assistant");
+  if(voiceReplyEnabled) speak(lastReply);
   setStatus(data.mode==="native-only-error"?"Server AI xatosi":"Server javobi tayyor");
   setStatus("Javob tayyor. Ovoz uchun «Ovozli o‘qish» tugmasini bosing.");
  }catch(error){
@@ -157,6 +158,7 @@ $("image").addEventListener("change",()=>{
 });
 $("listen").addEventListener("click",async()=>{
  unlockSpeech();
+ voiceReplyEnabled=true;
  if(!SpeechRecognition){setStatus("Ovoz tanish bu brauzerda mavjud emas. Matn yozing yoki Chrome’da HTTPS orqali oching.");return;}
  try{await requestMicPermission();}catch(e){setStatus("Mikrofon ruxsati berilmadi. Brauzer sozlamalarini tekshiring.");return;}
  if(recognizer){try{recognizer.stop();}catch(_){}}
