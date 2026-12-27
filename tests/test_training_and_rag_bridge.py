@@ -71,7 +71,8 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_export(Namespace(input=src, output_dir=root/"out", min_trust=float("nan"),
                                      seed=42, validation_percent=10, top_k=5))
-\n    def test_non_object_and_pending_are_rejected(self):
+
+    def test_non_object_and_pending_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)/"corpus.jsonl"
             src.write_text('{"doc_id":"pending","text":"Pending text","trust_score":1,"status":"pending-review"}\n[]\n', encoding="utf-8")
