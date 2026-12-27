@@ -13,6 +13,23 @@ function voiceSessionId(){
   } catch (_) { return "voice-"+Date.now().toString(36)+Math.random().toString(36).slice(2); }
 }
 function setStatus(text){status.textContent=text;}
+function speakOnDevice(text){
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return false;
+ try{
+  const synth=window.speechSynthesis;synth.cancel();synth.resume();
+  const utterance=new SpeechSynthesisUtterance(String(text||"").slice(0,2500));
+  const voices=synth.getVoices()||[];
+  const uzVoice=voices.find(v=>/^uz(-|$)/i.test(v.lang||""));
+  const fallbackVoice=uzVoice||voices.find(v=>/^ru(-|$)/i.test(v.lang||""))||voices.find(v=>/^en(-|$)/i.test(v.lang||""))||voices[0];
+  if(fallbackVoice){utterance.voice=fallbackVoice;utterance.lang=fallbackVoice.lang||"uz-UZ";}
+  else utterance.lang="uz-UZ";
+  utterance.rate=0.95;utterance.pitch=1;utterance.volume=1;
+  utterance.onstart=()=>setStatus(uzVoice?"Telefonning o‘zbekcha ovozi ishlayapti…":"Telefon ovozi ishlayapti (o‘zbekcha ovoz topilmasa, mavjud ovoz ishlatiladi)…");
+  utterance.onend=()=>{if(!audioPlayer)setStatus("Telefon ovozi tugadi.");};
+  utterance.onerror=(event)=>{if(!audioPlayer)setStatus("Telefon TTS xatosi: "+(event.error||"ovoz mavjud emas"));};
+  synth.speak(utterance);return true;
+ }catch(_){return false;}
+}
 function apiUrl(path){
  const base=typeof window.ULUGBEK_API_BASE_URL==="string"?window.ULUGBEK_API_BASE_URL.trim().replace(/\/$/,""):"";
  if(!base)throw new Error("Backend manzili public/config.js faylida sozlanmagan.");
@@ -92,6 +109,8 @@ async function speak(text){
   if(!value){setStatus("O‘qish uchun matn yo‘q.");return;}
   if(audioPlayer){audioPlayer.pause();audioPlayer.removeAttribute("src");audioPlayer.load();audioPlayer=null;}
   if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl="";}
+  // Start device speech synchronously from the tap; Android may block delayed TTS.
+  const deviceStarted=speakOnDevice(value);
   setStatus("ULUGBEK AI serverida o‘zbekcha audio yaratilmoqda…");
   try{
     const controller=new AbortController();
@@ -106,12 +125,13 @@ async function speak(text){
     if(!response.ok){let detail={};try{detail=await response.json();}catch(_){}throw new Error(detail.error||("Ovoz serveri HTTP "+response.status));}
     if(!(response.headers.get("content-type")||"").toLowerCase().includes("audio/wav"))throw new Error("Server haqiqiy WAV audio qaytarmadi.");
     const blob=await response.blob();if(!blob.size)throw new Error("Server bo‘sh audio qaytardi.");
+    if("speechSynthesis" in window)window.speechSynthesis.cancel();
     audioUrl=URL.createObjectURL(blob);audioPlayer=new Audio(audioUrl);audioPlayer.controls=true;
     audioPlayer.onplay=()=>{orb.classList.add("speaking");setStatus("Server yaratgan o‘zbekcha ovoz ijro etilmoqda…");};
     audioPlayer.onended=()=>{orb.classList.remove("speaking");setStatus("Ovozli javob tugadi.");};
     audioPlayer.onerror=()=>{orb.classList.remove("speaking");setStatus("WAV audio ijro etilmadi.");};
     try{await audioPlayer.play();}catch(_){messages.lastElementChild?.appendChild(audioPlayer);setStatus("Audio tayyor. Pastdagi ▶ tugmasini bosing.");}
-  }catch(error){orb.classList.remove("speaking");if("speechSynthesis"in window&&typeof SpeechSynthesisUtterance!=="undefined"){try{const utterance=new SpeechSynthesisUtterance(value);utterance.lang=$("lang").value;utterance.rate=0.95;utterance.onstart=()=>setStatus("Telefon ovozida javob o‘qilmoqda…");utterance.onend=()=>setStatus("Ovozli javob tugadi. Keyingi savol uchun mikrofonni bosing.");utterance.onerror=()=>setStatus("Telefon ovozi ishlamadi. TTS sozlamalarini tekshiring.");window.speechSynthesis.cancel();window.speechSynthesis.speak(utterance);setStatus("Server TTS ishlamadi; telefon ovoziga o‘tildi.")}catch(_){setStatus("Ovoz chiqarib bo‘lmadi: "+(error.message||"TTS xatosi"))}}else setStatus("Ovoz xatosi: "+(error.message||"TTS ishlamadi"));}
+  }catch(error){orb.classList.remove("speaking");if(deviceStarted){setStatus("Server TTS ishlamadi; telefon ovozi orqali o‘qish boshlandi. "+(error.message||""));}else setStatus("Server va telefon ovozi ishga tushmadi: "+(error.message||"TTS xatosi"));}
 }
 async function send(text){
  const clean=String(text||"").trim();
@@ -150,6 +170,7 @@ $("lang").addEventListener("change",saveProfile);
 $("profile-open").addEventListener("click",()=>{$("profile-drawer").hidden=!$("profile-drawer").hidden;});
 $("profile-close").addEventListener("click",()=>$("profile-drawer").hidden=true);
 $("permission").addEventListener("click",async()=>{try{await requestMicPermission();}catch(e){$("permission-status").textContent=e.message||"Mikrofonga ruxsat berilmadi.";setStatus("Mikrofon ruxsati kerak");}});
+$("tts-test").addEventListener("click",()=>{unlockSpeech();const voices=("speechSynthesis"in window)?window.speechSynthesis.getVoices():[];setStatus("Telefon ovozlari: "+voices.length+" ta. Sinov boshlandi.");if(!speakOnDevice("Assalomu alaykum. ULUGBEK AI ovoz sinovi."))setStatus("Brauzerda Speech Synthesis mavjud emas.");});
 $("image").addEventListener("change",()=>{
  const file=$("image").files&&$("image").files[0];if(!file)return;
  if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5*1024*1024){setStatus("PNG, JPG yoki WebP rasm 5 MB gacha bo‘lishi kerak.");$("image").value="";return;}
