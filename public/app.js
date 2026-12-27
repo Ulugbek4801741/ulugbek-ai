@@ -24,7 +24,7 @@ return true;
 async function speak(text,button){
 if(activeSpeechButton===button&&button&&(activeAudio||("speechSynthesis"in window&&(window.speechSynthesis.speaking||window.speechSynthesis.pending)))){stopSpeech();return}
 stopSpeech();
-const source=String(text||"").replace(/\\s+/g," ").trim().slice(0,2500);
+const source=String(text||"").replace(/\s+/g," ").trim().slice(0,2500);
 if(!source){note("O‘qish uchun matn yo‘q.");return}
 activeSpeechButton=button||null;
 if(button){button.textContent="⏳ Ovoz tayyorlanmoqda…";button.setAttribute("aria-pressed","true")}
