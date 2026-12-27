@@ -31,12 +31,12 @@ class BridgeTests(unittest.TestCase):
     def test_malformed_json_does_not_stop_and_article_not_sft(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); src = root / "approved_corpus.jsonl"
-            src.write_text("\\n".join([
+            src.write_text("\n".join([
                 '{"doc_id":"article","text":"Maqola matni RAG uchun foydali.","trust_score":0.9,"status":"approved","url":"https://example.org/a"}',
                 '{bad json',
                 '{"doc_id":"qa","question":"AI nima?","answer":"AI aqlli vazifalarni bajaradi.","trust_score":0.95,"status":"approved","url":"https://example.org/q"}',
                 '{"doc_id":"low","text":"Past ishonchli matn.","trust_score":0.2,"status":"approved"}',
-            ]) + "\\n", encoding="utf-8")
+            ]) + "\n", encoding="utf-8")
             result = run_export(Namespace(input=src, output_dir=root/"out", min_trust=.75, seed=42, validation_percent=10))
             self.assertEqual(result["counts"]["malformed_lines"], 1)
             self.assertEqual(result["counts"]["below_trust_threshold"], 1)
@@ -53,7 +53,7 @@ class BridgeTests(unittest.TestCase):
     def test_non_object_and_pending_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)/"corpus.jsonl"
-            src.write_text('{"doc_id":"pending","text":"Pending text","trust_score":1,"status":"pending-review"}\\n[]\\n', encoding="utf-8")
+            src.write_text('{"doc_id":"pending","text":"Pending text","trust_score":1,"status":"pending-review"}\n[]\n', encoding="utf-8")
             rows, errors = read_jsonl(src)
             counts = {}
             docs = eligible_documents(rows, .75, counts)
