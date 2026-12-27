@@ -105,7 +105,7 @@ function splitSpeech(text,max=180){
   return chunks;
 }
 async function speak(text){
-  const value=String(text||"").replace(/\\s+/g," ").trim().slice(0,2500);
+  const value=String(text||"").replace(/\s+/g," ").trim().slice(0,2500);
   if(!value){setStatus("O‘qish uchun matn yo‘q.");return;}
   if(audioPlayer){audioPlayer.pause();audioPlayer.removeAttribute("src");audioPlayer.load();audioPlayer=null;}
   if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl="";}
