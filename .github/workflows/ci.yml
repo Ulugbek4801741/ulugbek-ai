@@ -43,7 +43,7 @@ jobs:
           python-version: "3.11"
       - name: Check Python model trainer and bridge syntax
         run: |
-          python -m py_compile training/train_tiny_gpt.py training/training_and_rag_bridge.py training/eval_gate.py
+          python -m py_compile training/train_tiny_gpt.py training/training_and_rag_bridge.py training/eval_gate.py training/eval_watchdog.py
           python -m unittest discover -s tests -p 'test_training_and_rag_bridge.py' -v\n          python -m unittest discover -s tests -p 'test_eval_gate.py' -v
       - name: Check critical JavaScript syntax
         run: |
