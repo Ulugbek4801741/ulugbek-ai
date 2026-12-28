@@ -1,6 +1,6 @@
 const express = require("express");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const { mountMcpBridge, createMcpAccessToken, isValidMcpBearerToken } = require("./modules/mcp-bridge");
 const path = require("node:path");
 const crypto = require("node:crypto");
