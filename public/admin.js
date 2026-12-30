@@ -278,9 +278,10 @@ async function saveAgentPermissions() {
 }
 
 async function loadDeveloperAgent() {
-  const [statusData, proposalData] = await Promise.all([
+  const [statusData, proposalData, codingData] = await Promise.all([
     request("/api/admin/developer-agent/status"),
-    request("/api/admin/developer-agent/proposals")
+    request("/api/admin/developer-agent/proposals"),
+    request("/api/admin/developer-agent/coding-status")
   ]);
   const agent = statusData.agent || {};
   $("developer-status").replaceChildren(
@@ -288,7 +289,10 @@ async function loadDeveloperAgent() {
     metric("Tekshiruvlar", agent.cycles ?? 0),
     metric("Tekshirilgan fayllar", agent.scannedFiles ?? 0),
     metric("Admin ko‘rigidagi takliflar", agent.pendingApprovals ?? 0),
-    metric("Keyingi tekshiruv", agent.nextRunAt ? new Date(agent.nextRunAt).toLocaleString() : "—")
+    metric("Keyingi tekshiruv", agent.nextRunAt ? new Date(agent.nextRunAt).toLocaleString() : "—"),
+    metric("Kod yozish modeli", codingData.codingAgent?.model?.configured ? "Ulangan" : "Ulanmagan"),
+    metric("GitHub token", codingData.codingAgent?.workspace?.tokenConfigured ? "Serverda sozlangan" : "Sozlanmagan"),
+    metric("Ishchi tarmoq", codingData.codingAgent?.workspace?.workBranch || "—")
   );
   const list = $("developer-proposals");
   list.replaceChildren();
@@ -550,6 +554,25 @@ $("task-form").addEventListener("submit", async (event) => {
     await Promise.all([loadTasks(), loadOverview()]);
   } catch (error) { $("task-message").textContent = error.message; }
   finally { button.disabled = false; }
+});
+$("developer-code-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("developer-code-submit");
+  const prompt = $("developer-code-prompt").value.trim();
+  if (!prompt) return;
+  button.disabled = true;
+  $("developer-code-message").textContent = "Agent repozitoriyni o‘qib, kod tayyorlamoqda…";
+  $("developer-code-result").textContent = "Jarayon boshlandi.";
+  try {
+    const result = await request("/api/admin/developer-agent/code", { method: "POST", body: JSON.stringify({ prompt }) });
+    $("developer-code-message").textContent = result.summary || "Kod ishchi tarmoqqa yozildi.";
+    $("developer-code-result").textContent = JSON.stringify(result, null, 2);
+    $("developer-code-prompt").value = "";
+    await loadDeveloperAgent();
+  } catch (error) {
+    $("developer-code-message").textContent = error.message;
+    $("developer-code-result").textContent = "Topshiriq qayta yuborish uchun saqlandi: matnni yuqorida qoldiring va kerakli ruxsat/ulanishni tekshiring.";
+  } finally { button.disabled = false; }
 });
 $("developer-run").addEventListener("click", async () => {
   const button = $("developer-run"); button.disabled = true; $("developer-message").textContent = "Agent tekshiruvni bajaryapti…";
