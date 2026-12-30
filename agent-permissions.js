@@ -11,11 +11,11 @@ const DEFINITIONS = Object.freeze({
   internet_research: { label: "Ochiq internet manbalarini izlash", default: true },
   knowledge_save: { label: "Tekshirilgan bilimlarni xotiraga saqlash", default: false },
   code_proposals: { label: "Kod o‘zgarishi uchun taklif tayyorlash", default: true },
-  file_create: { label: "GitHub ishchi tarmog‘ida yangi fayl yaratish", default: false },
-  file_update: { label: "GitHub ishchi tarmog‘ida fayl tahrirlash", default: false },
+  file_create: { label: "GitHub ishchi tarmog‘ida yangi fayl yaratish", default: true },
+  file_update: { label: "GitHub ishchi tarmog‘ida fayl tahrirlash", default: true },
   file_delete: { label: "GitHub ishchi tarmog‘ida fayl o‘chirish", default: false },
-  branch_write: { label: "Alohida ishchi tarmoqqa commit yozish", default: false },
-  pull_request_create: { label: "Tayyor o‘zgarishlardan Pull Request ochish", default: false },
+  branch_write: { label: "Alohida ishchi tarmoqqa commit yozish (main himoyalangan)", default: true },
+  pull_request_create: { label: "Tayyor o‘zgarishlardan Pull Request ochish", default: true },
   automated_tests: { label: "Xavfsiz, cheklangan avtomatik testlar", default: false }
 });
 const LOCKED = Object.freeze({
