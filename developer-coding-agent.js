@@ -39,6 +39,57 @@ function selectContextFiles(files, prompt) {
   return ranked.slice(0, MAX_CONTEXT_FILES).map(item => item.file);
 }
 
+const PERMISSIVE_LICENSES = new Set(["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"]);
+
+async function searchPermissiveExamples(prompt, env = process.env, fetchImpl = globalThis.fetch) {
+  const token = String(env.GITHUB_TOKEN || env.GH_TOKEN || "").trim();
+  if (!token || typeof fetchImpl !== "function") return [];
+  const terms = String(prompt).toLowerCase().replace(/[^a-z0-9_ -]/g, " ").split(/\\s+/).filter(word => word.length >= 3).slice(0, 4);
+  if (!terms.length) return [];
+  const headers = {
+    "Accept": "application/vnd.github+json",
+    "Authorization": "Bearer " + token,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "ULUGBEK-AI-Open-Source-Research/1.0"
+  };
+  const query = encodeURIComponent(terms.join(" ") + " in:file license:MIT");
+  const response = await fetchImpl("https://api.github.com/search/code?q=" + query + "&per_page=5", {
+    headers, signal: AbortSignal.timeout(12000), redirect: "error"
+  });
+  if (!response.ok) return [];
+  const search = await response.json();
+  const results = [];
+  for (const item of (search.items || []).slice(0, 3)) {
+    const fullName = item.repository?.full_name;
+    const path = item.path;
+    if (!fullName || !path || path.length > 240 || /(^|\\/)\\.env|secret|credential|private|key\\./i.test(path)) continue;
+    try {
+      const licenseResponse = await fetchImpl("https://api.github.com/repos/" + fullName + "/license", {
+        headers, signal: AbortSignal.timeout(8000), redirect: "error"
+      });
+      if (!licenseResponse.ok) continue;
+      const licenseData = await licenseResponse.json();
+      const spdx = licenseData.license?.spdx_id;
+      if (!PERMISSIVE_LICENSES.has(spdx)) continue;
+      const fileResponse = await fetchImpl("https://api.github.com/repos/" + fullName + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {
+        headers, signal: AbortSignal.timeout(8000), redirect: "error"
+      });
+      if (!fileResponse.ok) continue;
+      const fileData = await fileResponse.json();
+      if (fileData.encoding !== "base64" || typeof fileData.content !== "string") continue;
+      const content = Buffer.from(fileData.content.replace(/\\n/g, ""), "base64").toString("utf8");
+      if (!content || content.length > 12000) continue;
+      results.push({
+        title: fullName + "/" + path,
+        source: item.html_url || ("https://github.com/" + fullName + "/blob/HEAD/" + path),
+        status: "open-source-example-license-" + spdx,
+        content: content.slice(0, 2200)
+      });
+    } catch (_) { /* An unavailable reference must not block the user's task. */ }
+  }
+  return results;
+}
+
 function createDeveloperCodingAgent({ model, workspace, permissions }) {
   if (!model || typeof model.answer !== "function") throw new TypeError("Model adapter kerak.");
   if (!workspace || typeof workspace.listFiles !== "function" || typeof workspace.readFile !== "function" || typeof workspace.writeFile !== "function") {
@@ -65,7 +116,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       context.push({ title: file.path, source: "GitHub repository working context", status: "untrusted-project-source", content: file.content });
       total += file.content.length;
     }
-    if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);
+    if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);\n    const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);\n    for (const example of openSourceExamples) {\n      if (total + example.content.length > MAX_CONTEXT_CHARS) break;\n      context.push(example);\n      total += example.content.length;\n    }
 
     const instruction = [
       "Siz ULUGBEK AI uchun katta tajribali dasturiy ta’minot muhandisisiz.",
@@ -118,4 +169,4 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
   return { run };
 }
 
-module.exports = { createDeveloperCodingAgent, extractJson, selectContextFiles };
+module.exports = { createDeveloperCodingAgent, extractJson, selectContextFiles, searchPermissiveExamples, PERMISSIVE_LICENSES };
