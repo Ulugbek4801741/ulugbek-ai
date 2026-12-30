@@ -45,7 +45,14 @@ async function load() {
     const saved = JSON.parse(await fs.readFile(STORE, "utf8"));
     if (saved && typeof saved === "object") {
       state.capabilities = { ...state.capabilities, ...(saved.capabilities || {}) };
-      for (const key of Object.keys(DEFINITIONS)) state.capabilities[key] = saved.capabilities?.[key] === true;
+      for (const key of Object.keys(DEFINITIONS)) {
+        const savedValue = saved.capabilities?.[key];
+        // Preserve administrator-customized policies. Old untouched default stores
+        // are migrated to the current safe work-branch defaults.
+        state.capabilities[key] = saved.updatedAt && typeof savedValue === "boolean"
+          ? savedValue
+          : DEFINITIONS[key].default;
+      }
       state.updatedAt = saved.updatedAt || null;
       state.updatedBy = saved.updatedBy || null;
       state.audit = Array.isArray(saved.audit) ? saved.audit.slice(0, 100) : [];
