@@ -90,7 +90,7 @@
 <div class="notice">
   <strong>Avtonom dasturchi chat</strong>
   <p>Topshiriqni o‘zbekcha yozing. Agent repozitoriyni o‘qiydi, kod yaratadi va faqat alohida GitHub ishchi tarmog‘iga yozadi. Main tarmog‘iga bevosita yozmaydi; kod GitHub Actions CI tekshiruvidan o‘tishi kerak.</p>
-  <p class="muted">Ishlashi uchun Render Environment’da repozitoriyga cheklangan huquqli <code>GITHUB_TOKEN</code> hamda AI provayder kalitidan biri (<code>GEMINI_API_KEY</code>, <code>OPENAI_API_KEY</code> yoki mos mahalliy model) kerak. Kalitlarni chatga yubormang.</p>
+  <p class="muted">Ishlashi uchun Render Environment’da repozitoriyga cheklangan huquqli <code>GITHUB_TOKEN</code> hamda AI provayder kalitidan biri (<code>GEMINI_API_KEY</code> + <code>GEMINI_MODEL</code>, <code>OPENAI_API_KEY</code> yoki mos mahalliy model) kerak. Kalitlarni chatga yubormang.</p>
   <form id="developer-code-form" style="max-width:none">
     <label for="developer-code-prompt">Nima yaratish yoki tuzatish kerak?</label>
     <textarea id="developer-code-prompt" rows="5" maxlength="2500" required placeholder="Masalan: Admin chatga ovozli xabar yuborish va javobni ovoz chiqarib o‘qish funksiyasini qo‘sh."></textarea>
