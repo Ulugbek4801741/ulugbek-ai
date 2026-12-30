@@ -44,7 +44,7 @@ const PERMISSIVE_LICENSES = new Set(["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3
 async function searchPermissiveExamples(prompt, env = process.env, fetchImpl = globalThis.fetch) {
   const token = String(env.GITHUB_TOKEN || env.GH_TOKEN || "").trim();
   if (!token || typeof fetchImpl !== "function") return [];
-  const terms = String(prompt).toLowerCase().replace(/[^a-z0-9_ -]/g, " ").split(/\\s+/).filter(word => word.length >= 3).slice(0, 4);
+  const terms = String(prompt).toLowerCase().replace(/[^a-z0-9_ -]/g, " ").split(/\s+/).filter(word => word.length >= 3).slice(0, 4);
   if (!terms.length) return [];
   const headers = {
     "Accept": "application/vnd.github+json",
@@ -62,7 +62,7 @@ async function searchPermissiveExamples(prompt, env = process.env, fetchImpl = g
   for (const item of (search.items || []).slice(0, 3)) {
     const fullName = item.repository?.full_name;
     const path = item.path;
-    if (!fullName || !path || path.length > 240 || /(^|\\/)\\.env|secret|credential|private|key\\./i.test(path)) continue;
+    if (!fullName || !path || path.length > 240 || /(^|\/)\.env|secret|credential|private|key\./i.test(path)) continue;
     try {
       const licenseResponse = await fetchImpl("https://api.github.com/repos/" + fullName + "/license", {
         headers, signal: AbortSignal.timeout(8000), redirect: "error"
@@ -77,7 +77,7 @@ async function searchPermissiveExamples(prompt, env = process.env, fetchImpl = g
       if (!fileResponse.ok) continue;
       const fileData = await fileResponse.json();
       if (fileData.encoding !== "base64" || typeof fileData.content !== "string") continue;
-      const content = Buffer.from(fileData.content.replace(/\\n/g, ""), "base64").toString("utf8");
+      const content = Buffer.from(fileData.content.replace(/\n/g, ""), "base64").toString("utf8");
       if (!content || content.length > 12000) continue;
       results.push({
         title: fullName + "/" + path,
