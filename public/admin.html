@@ -91,6 +91,18 @@
 <h3>Tekshiruv takliflari</h3><div id="developer-proposals" class="task-list">Takliflar yuklanmoqda…</div>
 <p id="developer-message" class="error" aria-live="polite"></p>
 </section>
+<section class="panel" id="developer-chat-panel">
+<div class="panel-heading"><div><p class="eyebrow">AVTONOM DASTURCHI</p><h2>Developer Agent bilan chat</h2></div></div>
+<p class="muted">Dasturiy vazifani oddiy tilda yozing. Agent mavjud ULUGBEK AI vazifalar navbatidan foydalanib tahlil va kod taklifini tayyorlaydi. Ushbu bosqichda u fayllarni avtomatik o‘zgartirmaydi, test buyruqlarini serverda bajarmaydi va production’ga deploy qilmaydi.</p>
+<form id="developer-chat-form" style="max-width:none">
+<label for="developer-chat-input">Buyruq yoki yangi funksiya tavsifi</label>
+<textarea id="developer-chat-input" rows="4" maxlength="4000" required placeholder="Masalan: ULUGBEK AI chatiga ovozli suhbat qo‘shish uchun arxitektura, kerakli fayllar, kod va test rejasini tayyorla."></textarea>
+<button id="developer-chat-send" type="submit">Agentga yuborish</button>
+<p id="developer-chat-status" class="error" aria-live="polite">Ulanish tayyorlanmoqda…</p>
+</form>
+<h3>Chat tarixi va agent natijalari</h3>
+<div id="developer-chat-log" class="task-list" aria-live="polite"></div>
+</section>
 <section class="panel" id="admin-autopilot">
 <div class="panel-heading"><div><p class="eyebrow">AVTOMATIK BOSHQARUV</p><h2>Autonomous Admin Watchdog</h2></div><button id="autopilot-check" class="secondary" type="button">Hozir tekshirish</button></div>
 <p class="muted">Siz yo‘qligingizda mavjud agentlar holatini kuzatadi. Takroriy xatoda agentlarni karantinga oladi. Hozirgi versiya faqat read-only workerlarni boshqaradi; kod yozish yoki serverga joylash funksiyasi yo‘q.</p>
@@ -144,5 +156,5 @@
 <div class="notice"><b>Xavfsizlik eslatmasi</b><p>AI kaliti hech qachon bu sahifada ko‘rsatilmaydi. Hosting, to‘lovlar, foydalanuvchi ma’lumotlari va deploy amallari alohida ruxsat hamda sinovlarni talab qiladi.</p></div>
 </section>
 <footer>ULUGBEK AI · Admin panel MVP · HTTPS talab qilinadi</footer>
-</main><script src="admin.js" defer></script><script src="admin-business.js" defer></script><script src="media-library-admin.js" defer></script><script src="knowledge-archive-admin.js" defer></script>
+</main><script src="admin.js" defer></script><script src="admin-developer-chat.js" defer></script><script src="admin-business.js" defer></script><script src="media-library-admin.js" defer></script><script src="knowledge-archive-admin.js" defer></script>
 </body></html>
