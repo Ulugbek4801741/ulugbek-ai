@@ -59,6 +59,8 @@ const voiceLanguageLearning = require("./modules/voice-language-learning");
 const multiSourceResearch = require("./modules/multi-source-research");
 const developerAgent = require("./developer-agent");
 const agentPermissions = require("./agent-permissions");
+const githubWorkspace = require("./github-workspace");
+const developerCodingAgent = require("./developer-coding-agent").createDeveloperCodingAgent({ model: singleAgent, workspace: githubWorkspace, permissions: agentPermissions });
 const learningWorkerForAdmin = require("./lab-learning-worker");
 const publicKnowledgeArchive = require("./modules/public-knowledge-archive");
 const independentModel = require("./modules/independent-model").createIndependentModel({ knowledge: learningWorkerForAdmin });
@@ -758,6 +760,19 @@ app.put("/api/admin/agent-permissions", requireAdmin, async (req, res) => {
   }
 });
 
+app.get("/api/admin/developer-agent/coding-status", requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, codingAgent: { mode: "branch-only-code-writer", model: singleAgent.status(), workspace: githubWorkspace.status(), execution: "github-actions-ci-only" } });
+});
+app.post("/api/admin/developer-agent/code", requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const result = await developerCodingAgent.run({ prompt: req.body?.prompt });
+    return res.status(201).json(result);
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, error: String(error.message || "Kod topshirig‘i bajarilmadi.").slice(0, 500) });
+  }
+});
 app.get("/api/admin/developer-agent/status", requireAdmin, (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, agent: developerAgent.status() });
