@@ -31,7 +31,8 @@ const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, 
 const universalChatOrchestrator = require("./modules/universal-chat-orchestrator").createUniversalChatOrchestrator({
   fleet: agentFleet,
   isModelConfigured: () => MODEL_ALLOWED && singleAgent.status().configured,
-  enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false"
+  enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false",
+  maxSpecialistsPerTask: process.env.ULUGBEK_MAX_SPECIALISTS_PER_TASK
 });
 agentRuntime.configureSpecialistFleet(agentFleet);
 const answerSelection = require("./modules/answer-selection");
@@ -1970,7 +1971,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     : taskRouting.roles;
   // A configured model is shared by the selected specialist, coordinator synthesis,
   // and independent critic. Keep the specialist count bounded in hosted-model mode.
-  const effectiveTaskRoles = taskRoles.slice(0, 2);
+  const effectiveTaskRoles = taskRoles.slice(0, universalChatOrchestrator.status().maxSpecialistsPerTask);
   if (shouldResearch) {
     if (legalAssessment.isLegalQuestion) {
       const webSearch = require("./modules/chat-web-research");
