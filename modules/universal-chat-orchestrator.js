@@ -1,12 +1,20 @@
 "use strict";
 
-const MAX_SPECIALISTS_PER_TASK = 2;
+const DEFAULT_MAX_SPECIALISTS_PER_TASK = 3;
+const MIN_SPECIALISTS_PER_TASK = 2;
+const MAX_SPECIALISTS_PER_TASK = 4;
 
-function uniqueRoles(roles) {
+function normalizeSpecialistLimit(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_MAX_SPECIALISTS_PER_TASK;
+  return Math.max(MIN_SPECIALISTS_PER_TASK, Math.min(MAX_SPECIALISTS_PER_TASK, Math.floor(parsed)));
+}
+
+function uniqueRoles(roles, limit = DEFAULT_MAX_SPECIALISTS_PER_TASK) {
   return [...new Set((Array.isArray(roles) ? roles : [])
     .filter(role => typeof role === "string")
     .map(role => role.trim())
-    .filter(Boolean))].slice(0, MAX_SPECIALISTS_PER_TASK);
+    .filter(Boolean))].slice(0, limit);
 }
 
 function createUniversalChatOrchestrator(options = {}) {
@@ -15,6 +23,7 @@ function createUniversalChatOrchestrator(options = {}) {
     ? options.isModelConfigured
     : () => false;
   const enabled = options.enabled !== false;
+  const maxSpecialistsPerTask = normalizeSpecialistLimit(options.maxSpecialistsPerTask);
 
   async function run(input = {}) {
     const task = typeof input.task === "string" ? input.task.trim() : "";
@@ -23,7 +32,7 @@ function createUniversalChatOrchestrator(options = {}) {
     if (!fleet || typeof fleet.runTask !== "function") return { used: false, reason: "specialist-fleet-unavailable" };
     if (!isModelConfigured()) return { used: false, reason: "model-not-configured" };
 
-    const roles = uniqueRoles(input.roles);
+    const roles = uniqueRoles(input.roles, maxSpecialistsPerTask);
     if (roles.length < 2) return { used: false, reason: "multiple-specialists-not-required", roles };
 
     try {
@@ -54,7 +63,7 @@ function createUniversalChatOrchestrator(options = {}) {
       enabled: enabled && Boolean(fleet),
       ready: enabled && Boolean(fleet) && configured,
       mode: "bounded-parallel-specialists",
-      maxSpecialistsPerTask: MAX_SPECIALISTS_PER_TASK,
+      maxSpecialistsPerTask,
       maxConcurrentSpecialistCalls: 2,
       requiresConfiguredModel: true,
       modelConfigured: configured,
@@ -66,4 +75,4 @@ function createUniversalChatOrchestrator(options = {}) {
   return { run, status };
 }
 
-module.exports = { createUniversalChatOrchestrator, MAX_SPECIALISTS_PER_TASK };
+module.exports = { createUniversalChatOrchestrator, MAX_SPECIALISTS_PER_TASK, DEFAULT_MAX_SPECIALISTS_PER_TASK, MIN_SPECIALISTS_PER_TASK, normalizeSpecialistLimit };
