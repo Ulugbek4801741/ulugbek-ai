@@ -31,7 +31,8 @@ const agentFleet = createAgentFleet({ answer: chatAgentAnswer, maxAgents: 1000, 
 const universalChatOrchestrator = require("./modules/universal-chat-orchestrator").createUniversalChatOrchestrator({
   fleet: agentFleet,
   isModelConfigured: () => MODEL_ALLOWED && singleAgent.status().configured,
-  enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false"
+  enabled: process.env.ULUGBEK_PARALLEL_CHAT_ENABLED !== "false",
+  maxSpecialistsPerTask: process.env.ULUGBEK_MAX_SPECIALISTS_PER_TASK
 });
 agentRuntime.configureSpecialistFleet(agentFleet);
 const answerSelection = require("./modules/answer-selection");
@@ -59,6 +60,8 @@ const voiceLanguageLearning = require("./modules/voice-language-learning");
 const multiSourceResearch = require("./modules/multi-source-research");
 const developerAgent = require("./developer-agent");
 const agentPermissions = require("./agent-permissions");
+const githubWorkspace = require("./github-workspace");
+const developerCodingAgent = require("./developer-coding-agent").createDeveloperCodingAgent({ model: singleAgent, workspace: githubWorkspace, permissions: agentPermissions });
 const learningWorkerForAdmin = require("./lab-learning-worker");
 const publicKnowledgeArchive = require("./modules/public-knowledge-archive");
 const independentModel = require("./modules/independent-model").createIndependentModel({ knowledge: learningWorkerForAdmin });
@@ -758,6 +761,21 @@ app.put("/api/admin/agent-permissions", requireAdmin, async (req, res) => {
   }
 });
 
+app.get("/api/admin/developer-agent/coding-status", requireAdmin, async (_req, res) => {
+  await agentPermissions.load();
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, codingAgent: { mode: "branch-only-code-writer", model: singleAgent.status(), workspace: githubWorkspace.status(), execution: "github-actions-ci-only", permissions: agentPermissions.snapshot().capabilities } });
+});
+app.post("/api/admin/developer-agent/code", requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    await agentPermissions.load();
+    const result = await developerCodingAgent.run({ prompt: req.body?.prompt });
+    return res.status(201).json(result);
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, error: String(error.message || "Kod topshirig‘i bajarilmadi.").slice(0, 500) });
+  }
+});
 app.get("/api/admin/developer-agent/status", requireAdmin, (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, agent: developerAgent.status() });
@@ -1953,7 +1971,7 @@ app.post("/api/chat", chatRateLimit, memoryGuard.middleware(), async (req, res) 
     : taskRouting.roles;
   // A configured model is shared by the selected specialist, coordinator synthesis,
   // and independent critic. Keep the specialist count bounded in hosted-model mode.
-  const effectiveTaskRoles = taskRoles.slice(0, 2);
+  const effectiveTaskRoles = taskRoles.slice(0, universalChatOrchestrator.status().maxSpecialistsPerTask);
   if (shouldResearch) {
     if (legalAssessment.isLegalQuestion) {
       const webSearch = require("./modules/chat-web-research");

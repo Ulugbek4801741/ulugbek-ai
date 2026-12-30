@@ -56,6 +56,7 @@ jobs:
           node --check modules/public-web-reader.js
           node --check agent-runtime.js
           node --check developer-agent.js
+          node --check developer-coding-agent.js
           node --check public/compat.js
           node --check public/account-gate.js
           node --check modules/vizor-learning.js

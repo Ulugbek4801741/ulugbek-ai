@@ -11,11 +11,11 @@ const DEFINITIONS = Object.freeze({
   internet_research: { label: "Ochiq internet manbalarini izlash", default: true },
   knowledge_save: { label: "Tekshirilgan bilimlarni xotiraga saqlash", default: false },
   code_proposals: { label: "Kod o‘zgarishi uchun taklif tayyorlash", default: true },
-  file_create: { label: "GitHub ishchi tarmog‘ida yangi fayl yaratish", default: false },
-  file_update: { label: "GitHub ishchi tarmog‘ida fayl tahrirlash", default: false },
+  file_create: { label: "GitHub ishchi tarmog‘ida yangi fayl yaratish", default: true },
+  file_update: { label: "GitHub ishchi tarmog‘ida fayl tahrirlash", default: true },
   file_delete: { label: "GitHub ishchi tarmog‘ida fayl o‘chirish", default: false },
-  branch_write: { label: "Alohida ishchi tarmoqqa commit yozish", default: false },
-  pull_request_create: { label: "Tayyor o‘zgarishlardan Pull Request ochish", default: false },
+  branch_write: { label: "Alohida ishchi tarmoqqa commit yozish (main himoyalangan)", default: true },
+  pull_request_create: { label: "Tayyor o‘zgarishlardan Pull Request ochish", default: true },
   automated_tests: { label: "Xavfsiz, cheklangan avtomatik testlar", default: false }
 });
 const LOCKED = Object.freeze({
@@ -45,7 +45,7 @@ async function load() {
     const saved = JSON.parse(await fs.readFile(STORE, "utf8"));
     if (saved && typeof saved === "object") {
       state.capabilities = { ...state.capabilities, ...(saved.capabilities || {}) };
-      for (const key of Object.keys(DEFINITIONS)) state.capabilities[key] = saved.capabilities?.[key] === true;
+      for (const key of Object.keys(DEFINITIONS)) state.capabilities[key] = typeof saved.capabilities?.[key] === "boolean" ? saved.capabilities[key] : DEFINITIONS[key].default;
       state.updatedAt = saved.updatedAt || null;
       state.updatedBy = saved.updatedBy || null;
       state.audit = Array.isArray(saved.audit) ? saved.audit.slice(0, 100) : [];

@@ -77,7 +77,7 @@ function configuration(env = process.env) {
       tokenConfigured: Boolean(token), localEndpoint
     };
   }
-  if (provider === "gemini") return { configured: Boolean(token), provider, model, apiKeyRequired: true, tokenConfigured: Boolean(token) };
+  if (provider === "gemini") return { configured: Boolean(token && model), provider, model, apiKeyRequired: true, tokenConfigured: Boolean(token), reason: !model ? "model-name-missing" : null };
   if (provider === "anthropic") return { configured: Boolean(token), provider, model, apiKeyRequired: true, tokenConfigured: Boolean(token) };
   return { configured: false, provider, reason: "provider-unsupported", apiKeyRequired: true };
 }
