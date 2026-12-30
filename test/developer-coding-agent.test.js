@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createDeveloperCodingAgent, extractJson, selectContextFiles } = require("../developer-coding-agent");
+const { createDeveloperCodingAgent, extractJson, selectContextFiles, searchPermissiveExamples } = require("../developer-coding-agent");
 
 test("extractJson accepts plain and fenced JSON", () => {
   assert.deepEqual(extractJson('{"summary":"ok","files":[]}'), { summary: "ok", files: [] });
@@ -70,4 +70,23 @@ test("coding agent refuses writes when work-branch permissions are disabled", as
     permissions: { snapshot: () => ({ capabilities: { repository_read: { enabled: true }, branch_write: { enabled: false } } }) }
   });
   await assert.rejects(agent.run({ prompt: "kod yoz" }), /branch_write/);
+});
+
+test("open-source research accepts only explicitly permissive repository licenses", async () => {
+  const calls = [];
+  const fakeFetch = async (url) => {
+    calls.push(url);
+    if (url.includes("/search/code?")) return { ok: true, json: async () => ({ items: [
+      { repository: { full_name: "sample/mit" }, path: "src/example.js", html_url: "https://github.com/sample/mit/blob/main/src/example.js" },
+      { repository: { full_name: "sample/copyleft" }, path: "src/example.js", html_url: "https://github.com/sample/copyleft/blob/main/src/example.js" }
+    ] }) };
+    if (url.includes("/repos/sample/mit/license")) return { ok: true, json: async () => ({ license: { spdx_id: "MIT" } }) };
+    if (url.includes("/repos/sample/copyleft/license")) return { ok: true, json: async () => ({ license: { spdx_id: "GPL-3.0" } }) };
+    if (url.includes("/repos/sample/mit/contents/")) return { ok: true, json: async () => ({ encoding: "base64", content: Buffer.from("module.exports = 1;").toString("base64") }) };
+    throw new Error("Unexpected URL");
+  };
+  const results = await searchPermissiveExamples("build a JavaScript module", { GITHUB_TOKEN: "test-token" }, fakeFetch);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].status, "open-source-example-license-MIT");
+  assert.ok(calls.some(url => url.includes("/repos/sample/copyleft/license")));
 });
