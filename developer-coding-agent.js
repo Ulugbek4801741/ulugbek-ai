@@ -118,7 +118,12 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       total += file.content.length;
     }
     if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);
-    const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);\n    for (const example of openSourceExamples) {\n      if (total + example.content.length > MAX_CONTEXT_CHARS) break;\n      context.push(example);\n      total += example.content.length;\n    }
+    const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);
+    for (const example of openSourceExamples) {
+      if (total + example.content.length > MAX_CONTEXT_CHARS) break;
+      context.push(example);
+      total += example.content.length;
+    }
 
     const instruction = [
       "Siz ULUGBEK AI uchun katta tajribali dasturiy ta’minot muhandisisiz.",
