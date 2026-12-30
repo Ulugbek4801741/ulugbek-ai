@@ -7,7 +7,7 @@ const codingEngine = require("./modules/coding-language-engine");
 const MAX_CONTEXT_FILES = 8;
 const MAX_CONTEXT_CHARS = 42000;
 const MAX_PATCH_FILES = 4;
-const MAX_PROMPT = 4000;
+const MAX_PROMPT = 2500;
 
 function fail(message, status = 400) {
   const error = new Error(message);
@@ -98,12 +98,20 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       const result = await workspace.writeFile(patch.path, patch.content, "ULUGBEK AI: " + (existing ? "update " : "create ") + patch.path);
       changed.push({ path: result.path, operation: result.operation, commit: result.commit, url: result.url, language: patch.language, reason: patch.reason });
     }
+    let pullRequest = null;
+    if (typeof workspace.createPullRequest === "function" && policy.pull_request_create?.enabled) {
+      pullRequest = await workspace.createPullRequest(
+        "ULUGBEK AI: " + String(parsed.summary || "avtonom dasturchi o‘zgarishlari").slice(0, 150),
+        "Avtonom Developer Agent yaratgan kod patchlari.\n\nO‘zgargan fayllar:\n" + changed.map(item => "- " + item.path + " (" + item.operation + ")").join("\n") + "\n\nGitHub Actions CI natijasini tekshiring. Main tarmog‘iga avtomatik merge qilinmaydi."
+      );
+    }
     return {
       ok: true,
       summary: String(parsed.summary || "Kod patchlari ishchi tarmoqqa yozildi.").slice(0, 1200),
       branch: changed[0]?.branch || workspace.status?.().workBranch || null,
       changedFiles: changed,
-      tests: { status: "pending_ci", note: "Kod Render serverida bajarilmadi. O‘zgarishlar alohida GitHub CI muhitida tekshirilishi kerak." }
+      pullRequest,
+      tests: { status: pullRequest ? "ci_queued" : "pending_ci", note: "Kod Render serverida bajarilmadi. GitHub Actions CI PR orqali alohida muhitda ishlaydi; main tarmog‘iga avtomatik merge qilinmaydi." }
     };
   }
 
