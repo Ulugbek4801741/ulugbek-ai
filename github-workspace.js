@@ -122,6 +122,22 @@ async function deleteFile(filePath, message) {
   });
   return { path: file, branch: WORK_BRANCH, commit: result.commit?.sha || null, operation: "deleted" };
 }
+async function createPullRequest(title, body) {
+  const policy = require("./agent-permissions").snapshot().capabilities;
+  if (!policy.pull_request_create?.enabled) fail("Admin pull_request_create ruxsatini yoqmagan.", 403);
+  const existing = await api(base() + "/pulls?state=open&head=" + encodeURIComponent(OWNER + ":" + WORK_BRANCH) + "&base=" + encodeURIComponent(BASE_BRANCH));
+  if (Array.isArray(existing) && existing.length) {
+    return { number: existing[0].number, url: existing[0].html_url, state: existing[0].state, existing: true };
+  }
+  const result = await api(base() + "/pulls", { method: "POST", body: {
+    title: String(title || "ULUGBEK AI: avtonom dasturchi o‘zgarishlari").slice(0, 200),
+    body: String(body || "ULUGBEK AI Developer Agent tomonidan ishchi tarmoqqa yozilgan o‘zgarishlar. CI natijasi tekshirilishi kerak.").slice(0, 5000),
+    head: WORK_BRANCH,
+    base: BASE_BRANCH,
+    draft: false
+  }});
+  return { number: result.number, url: result.html_url, state: result.state, existing: false };
+}
 function status() {
   return {
     repository: OWNER + "/" + REPO, baseBranch: BASE_BRANCH, workBranch: WORK_BRANCH,
@@ -129,4 +145,4 @@ function status() {
     mode: "branch-only", mainBranchWrite: false, maxFileBytes: MAX_BYTES
   };
 }
-module.exports = { listFiles, readFile, writeFile, deleteFile, status, safePath };
+module.exports = { listFiles, readFile, writeFile, deleteFile, createPullRequest, status, safePath };
