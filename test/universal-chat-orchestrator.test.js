@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createUniversalChatOrchestrator, MAX_SPECIALISTS_PER_TASK } = require("../modules/universal-chat-orchestrator");
+const { createUniversalChatOrchestrator, DEFAULT_MAX_SPECIALISTS_PER_TASK } = require("../modules/universal-chat-orchestrator");
 
 test("parallel chat fans out to a bounded set of specialists when a model is configured", async () => {
   let calls = 0;
@@ -27,7 +27,7 @@ test("parallel chat fans out to a bounded set of specialists when a model is con
   assert.equal(calls, 1);
   assert.equal(result.used, true);
   assert.equal(received.task, "Murakkab dastur muammosini tahlil qil");
-  assert.equal(received.options.roles.length, MAX_SPECIALISTS_PER_TASK);
+  assert.equal(received.options.roles.length, DEFAULT_MAX_SPECIALISTS_PER_TASK);
   assert.equal(received.options.evidence.length, 8);
   assert.deepEqual(received.options.roles, ["software-builder-agent", "qa-agent", "security-agent"]);
 });
@@ -84,4 +84,22 @@ test("specialist count can be configured but remains safely bounded", async () =
   assert.equal(orchestrator.status().maxSpecialistsPerTask, 4);
   assert.equal(result.used, true);
   assert.deepEqual(calls[0], ["researcher", "analyst", "qa-agent", "security-agent"]);
+});
+
+test("parallel chat rejects specialist output when independent quality gate fails", async () => {
+  const orchestrator = createUniversalChatOrchestrator({
+    isModelConfigured: () => true,
+    fleet: {
+      runTask: async () => ({
+        ok: true,
+        reply: "Tekshirilmagan javob.",
+        completedAgents: 2,
+        requestedAgents: 2,
+        qualityGate: { publishable: false, reviewPassed: false }
+      })
+    }
+  });
+  const result = await orchestrator.run({ task: "Murakkab tahlil", roles: ["researcher", "verifier"] });
+  assert.equal(result.used, false);
+  assert.equal(result.reason, "quality-gate-not-passed");
 });
