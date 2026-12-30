@@ -7,7 +7,7 @@ const codingEngine = require("./modules/coding-language-engine");
 const MAX_CONTEXT_FILES = 8;
 const MAX_CONTEXT_CHARS = 42000;
 const MAX_PATCH_FILES = 4;
-const MAX_PROMPT = 2500;
+const MAX_PROMPT = 2500;\nconst BLOCKED_AGENT_PATHS = new Set(["scripts/autonomous-maintenance.js"]);
 
 function fail(message, status = 400) {
   const error = new Error(message);
@@ -96,10 +96,10 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     throw new TypeError("GitHub workspace adapter kerak.");
   }
 
-  async function run(input = {}) {
+  async function execute(input = {}) {
     const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
     if (!prompt) fail("Dasturlash topshirig‘i bo‘sh.");
-    if (prompt.length > MAX_PROMPT) fail("Topshiriq 4000 belgidan oshmasligi kerak.", 413);
+    if (prompt.length > MAX_PROMPT) fail("Topshiriq 2500 belgidan oshmasligi kerak.", 413);
 
     const policy = permissions.snapshot().capabilities;
     for (const capability of ["repository_read", "branch_write", "file_create", "file_update"]) {
@@ -138,7 +138,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     if (!generated?.reply) fail("Kod yaratish uchun serverda ishlaydigan AI modeli sozlanmagan.", 503);
     const parsed = extractJson(generated.reply);
     if (!Array.isArray(parsed.files) || parsed.files.length < 1) fail("Model loyiha uchun yaroqli kod patchi tayyorlamadi.", 422);
-    const patches = codingEngine.normalizeGeneratedFiles(parsed.files, { maxFiles: MAX_PATCH_FILES, maxFileChars: 100000 });
+    const patches = codingEngine.normalizeGeneratedFiles(parsed.files, { maxFiles: MAX_PATCH_FILES, maxFileChars: 100000 });\n    for (const patch of patches) {\n      if (BLOCKED_AGENT_PATHS.has(patch.path.toLowerCase())) fail("Bu fayl maxsus xavfsizlik himoyasi bilan bloklangan: " + patch.path, 403);\n    }
 
     const changed = [];
     for (const patch of patches) {
@@ -168,7 +168,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     };
   }
 
-  return { run };
+  let queue = Promise.resolve();\n  function run(input = {}) {\n    const current = queue.then(() => execute(input));\n    queue = current.catch(() => {});\n    return current;\n  }\n\n  return { run };
 }
 
 module.exports = { createDeveloperCodingAgent, extractJson, selectContextFiles, searchPermissiveExamples, PERMISSIVE_LICENSES };
