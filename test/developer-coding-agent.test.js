@@ -28,8 +28,11 @@ test("selectContextFiles prioritizes core project files and bounds context", () 
 
 test("coding agent writes validated patches to work branch and opens a PR", async () => {
   const writes = [];
+  let modelCalls = 0;
   const model = {
     async answer(prompt, entries) {
+      modelCalls++;
+      if (modelCalls === 1) return { reply: "temporary malformed model output" };
       assert.ok(prompt.length < 4000);
       assert.ok(entries.some(entry => entry.title === "server.js"));
       return { reply: JSON.stringify({ summary: "Yangi modul", files: [
@@ -57,6 +60,7 @@ test("coding agent writes validated patches to work branch and opens a PR", asyn
   } }) };
   const agent = createDeveloperCodingAgent({ model, workspace, permissions });
   const result = await agent.run({ prompt: "Yangi modul yarat" });
+  assert.equal(modelCalls, 2);
   assert.equal(writes.length, 1);
   assert.equal(result.changedFiles[0].path, "modules/example.js");
   assert.equal(result.pullRequest.number, 17);
