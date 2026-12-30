@@ -47,6 +47,9 @@ function createUniversalChatOrchestrator(options = {}) {
       if (Number(result.completedAgents) < 2) {
         return { used: false, reason: "parallel-quorum-not-reached", result };
       }
+      if (!result.qualityGate || result.qualityGate.publishable !== true) {
+        return { used: false, reason: "quality-gate-not-passed", result };
+      }
       return { used: true, reason: null, result };
     } catch (error) {
       return {
@@ -66,6 +69,7 @@ function createUniversalChatOrchestrator(options = {}) {
       maxSpecialistsPerTask,
       maxConcurrentSpecialistCalls: 2,
       requiresConfiguredModel: true,
+      requiresPublishableQualityGate: true,
       modelConfigured: configured,
       fallback: "single-universal-agent",
       externalActions: "disabled-unless-scoped-adapter-and-human-approval"
