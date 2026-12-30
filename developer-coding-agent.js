@@ -7,7 +7,8 @@ const codingEngine = require("./modules/coding-language-engine");
 const MAX_CONTEXT_FILES = 8;
 const MAX_CONTEXT_CHARS = 42000;
 const MAX_PATCH_FILES = 4;
-const MAX_PROMPT = 2500;\nconst BLOCKED_AGENT_PATHS = new Set(["scripts/autonomous-maintenance.js"]);
+const MAX_PROMPT = 2500;
+const BLOCKED_AGENT_PATHS = new Set(["scripts/autonomous-maintenance.js"]);
 
 function fail(message, status = 400) {
   const error = new Error(message);
@@ -138,7 +139,10 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     if (!generated?.reply) fail("Kod yaratish uchun serverda ishlaydigan AI modeli sozlanmagan.", 503);
     const parsed = extractJson(generated.reply);
     if (!Array.isArray(parsed.files) || parsed.files.length < 1) fail("Model loyiha uchun yaroqli kod patchi tayyorlamadi.", 422);
-    const patches = codingEngine.normalizeGeneratedFiles(parsed.files, { maxFiles: MAX_PATCH_FILES, maxFileChars: 100000 });\n    for (const patch of patches) {\n      if (BLOCKED_AGENT_PATHS.has(patch.path.toLowerCase())) fail("Bu fayl maxsus xavfsizlik himoyasi bilan bloklangan: " + patch.path, 403);\n    }
+    const patches = codingEngine.normalizeGeneratedFiles(parsed.files, { maxFiles: MAX_PATCH_FILES, maxFileChars: 100000 });
+    for (const patch of patches) {
+      if (BLOCKED_AGENT_PATHS.has(patch.path.toLowerCase())) fail("Bu fayl maxsus xavfsizlik himoyasi bilan bloklangan: " + patch.path, 403);
+    }
 
     const changed = [];
     for (const patch of patches) {
@@ -168,7 +172,14 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     };
   }
 
-  let queue = Promise.resolve();\n  function run(input = {}) {\n    const current = queue.then(() => execute(input));\n    queue = current.catch(() => {});\n    return current;\n  }\n\n  return { run };
+  let queue = Promise.resolve();
+  function run(input = {}) {
+    const current = queue.then(() => execute(input));
+    queue = current.catch(() => {});
+    return current;
+  }
+
+  return { run };
 }
 
 module.exports = { createDeveloperCodingAgent, extractJson, selectContextFiles, searchPermissiveExamples, PERMISSIVE_LICENSES };
