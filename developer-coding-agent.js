@@ -116,7 +116,8 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       context.push({ title: file.path, source: "GitHub repository working context", status: "untrusted-project-source", content: file.content });
       total += file.content.length;
     }
-    if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);\n    const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);\n    for (const example of openSourceExamples) {\n      if (total + example.content.length > MAX_CONTEXT_CHARS) break;\n      context.push(example);\n      total += example.content.length;\n    }
+    if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);
+    const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);\n    for (const example of openSourceExamples) {\n      if (total + example.content.length > MAX_CONTEXT_CHARS) break;\n      context.push(example);\n      total += example.content.length;\n    }
 
     const instruction = [
       "Siz ULUGBEK AI uchun katta tajribali dasturiy ta’minot muhandisisiz.",
