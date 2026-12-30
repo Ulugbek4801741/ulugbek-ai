@@ -111,7 +111,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     const selected = selectContextFiles(inventory, prompt);
     const context = [];
     let total = 0;
-    for (const item of selected) {
+    for (const item of selected.slice(0, 6)) {
       const file = await workspace.readFile(item.path);
       if (total + file.content.length > MAX_CONTEXT_CHARS) continue;
       context.push({ title: file.path, source: "GitHub repository working context", status: "untrusted-project-source", content: file.content });
@@ -120,9 +120,16 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);
     const openSourceExamples = await searchPermissiveExamples(prompt).catch(() => []);
     for (const example of openSourceExamples) {
-      if (total + example.content.length > MAX_CONTEXT_CHARS) break;
+      if (context.length >= 8 || total + example.content.length > MAX_CONTEXT_CHARS) break;
       context.push(example);
       total += example.content.length;
+    }
+    for (const item of selected.slice(6)) {
+      if (context.length >= 8) break;
+      const file = await workspace.readFile(item.path);
+      if (total + file.content.length > MAX_CONTEXT_CHARS) continue;
+      context.push({ title: file.path, source: "GitHub repository working context", status: "untrusted-project-source", content: file.content });
+      total += file.content.length;
     }
 
     const instruction = [
