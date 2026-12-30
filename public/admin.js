@@ -283,6 +283,17 @@ async function loadDeveloperAgent() {
     request("/api/admin/developer-agent/proposals"),
     request("/api/admin/developer-agent/coding-status")
   ]);
+  const codingReady = codingData.codingAgent?.model?.configured === true && codingData.codingAgent?.workspace?.tokenConfigured === true;
+  const codeButton = $("developer-code-submit");
+  if (codeButton) codeButton.disabled = !codingReady;
+  if (!codingReady && $("developer-code-message")) {
+    const missing = [];
+    if (codingData.codingAgent?.model?.configured !== true) missing.push("AI provayder kaliti/modeli");
+    if (codingData.codingAgent?.workspace?.tokenConfigured !== true) missing.push("GITHUB_TOKEN");
+    $("developer-code-message").textContent = "Ishga tushirish uchun Render Environment’da quyidagilarni sozlang: " + missing.join(", ") + ".";
+  } else if ($("developer-code-message")) {
+    $("developer-code-message").textContent = "Agent tayyor: topshiriqni yuborishingiz mumkin.";
+  }
   const agent = statusData.agent || {};
   $("developer-status").replaceChildren(
     metric("Holat", agent.running ? "Tekshiryapti" : (agent.enabled ? "Faol" : "To‘xtagan")),
