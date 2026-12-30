@@ -65,7 +65,8 @@ test("parallel chat can be disabled without calling the fleet", async () => {
   const result = await orchestrator.run({ task: "Tahlil", roles: ["researcher", "verifier"] });
   assert.equal(result.reason, "parallel-chat-disabled");
   assert.equal(calls, 0);
-});\n
+});
+
 test("specialist count can be configured but remains safely bounded", async () => {
   const calls = [];
   const orchestrator = createUniversalChatOrchestrator({
