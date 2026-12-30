@@ -762,7 +762,7 @@ app.put("/api/admin/agent-permissions", requireAdmin, async (req, res) => {
 
 app.get("/api/admin/developer-agent/coding-status", requireAdmin, (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ ok: true, codingAgent: { mode: "branch-only-code-writer", model: singleAgent.status(), workspace: githubWorkspace.status(), execution: "github-actions-ci-only" } });
+  res.json({ ok: true, codingAgent: { mode: "branch-only-code-writer", model: singleAgent.status(), workspace: githubWorkspace.status(), execution: "github-actions-ci-only", permissions: agentPermissions.snapshot().capabilities } });
 });
 app.post("/api/admin/developer-agent/code", requireAdmin, async (req, res) => {
   res.set("Cache-Control", "no-store");
