@@ -14,7 +14,7 @@ test("parallel chat fans out to a bounded set of specialists when a model is con
       runTask: async (task, options) => {
         calls += 1;
         received = { task, options };
-        return { ok: true, reply: "Tekshirilgan umumiy javob.", completedAgents: 2, requestedAgents: 2, roles: options.roles };
+        return { ok: true, reply: "Tekshirilgan umumiy javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles };
       }
     }
   });
@@ -29,7 +29,7 @@ test("parallel chat fans out to a bounded set of specialists when a model is con
   assert.equal(received.task, "Murakkab dastur muammosini tahlil qil");
   assert.equal(received.options.roles.length, MAX_SPECIALISTS_PER_TASK);
   assert.equal(received.options.evidence.length, 8);
-  assert.deepEqual(received.options.roles, ["software-builder-agent", "qa-agent"]);
+  assert.deepEqual(received.options.roles, ["software-builder-agent", "qa-agent", "security-agent"]);
 });
 
 test("parallel chat does not pretend to run specialists when no model is configured", async () => {
@@ -65,4 +65,22 @@ test("parallel chat can be disabled without calling the fleet", async () => {
   const result = await orchestrator.run({ task: "Tahlil", roles: ["researcher", "verifier"] });
   assert.equal(result.reason, "parallel-chat-disabled");
   assert.equal(calls, 0);
+});\n
+test("specialist count can be configured but remains safely bounded", async () => {
+  const calls = [];
+  const orchestrator = createUniversalChatOrchestrator({
+    enabled: true,
+    maxSpecialistsPerTask: 4,
+    isModelConfigured: () => true,
+    fleet: {
+      runTask: async (task, options) => {
+        calls.push(options.roles);
+        return { ok: true, reply: "Tekshirilgan javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles };
+      }
+    }
+  });
+  const result = await orchestrator.run({ task: "Murakkab vazifa", roles: ["researcher", "analyst", "qa-agent", "security-agent", "legal-agent"] });
+  assert.equal(orchestrator.status().maxSpecialistsPerTask, 4);
+  assert.equal(result.used, true);
+  assert.deepEqual(calls[0], ["researcher", "analyst", "qa-agent", "security-agent"]);
 });
