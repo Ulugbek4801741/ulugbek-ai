@@ -14,7 +14,7 @@ test("parallel chat fans out to a bounded set of specialists when a model is con
       runTask: async (task, options) => {
         calls += 1;
         received = { task, options };
-        return { ok: true, reply: "Tekshirilgan umumiy javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles };
+        return { ok: true, reply: "Tekshirilgan umumiy javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles, qualityGate: { publishable: true, reviewPassed: true } };
       }
     }
   });
@@ -48,7 +48,7 @@ test("parallel chat does not pretend to run specialists when no model is configu
 test("parallel chat falls back unless at least two specialists complete", async () => {
   const orchestrator = createUniversalChatOrchestrator({
     isModelConfigured: () => true,
-    fleet: { runTask: async () => ({ ok: true, reply: "Bitta javob", completedAgents: 1, requestedAgents: 2 }) }
+    fleet: { runTask: async () => ({ ok: true, reply: "Bitta javob", completedAgents: 1, requestedAgents: 2, qualityGate: { publishable: true } }) }
   });
   const result = await orchestrator.run({ task: "Tahlil", roles: ["researcher", "verifier"] });
   assert.equal(result.used, false);
@@ -76,7 +76,7 @@ test("specialist count can be configured but remains safely bounded", async () =
     fleet: {
       runTask: async (task, options) => {
         calls.push(options.roles);
-        return { ok: true, reply: "Tekshirilgan javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles };
+        return { ok: true, reply: "Tekshirilgan javob.", completedAgents: options.roles.length, requestedAgents: options.roles.length, roles: options.roles, qualityGate: { publishable: true, reviewPassed: true } };
       }
     }
   });
