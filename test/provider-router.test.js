@@ -96,3 +96,9 @@ test("uses GPT-6.2 Astra Responses API and hosted web search when only the OpenA
   assert.equal(request.options.headers.Authorization, "Bearer test-openai-secret");
   assert.equal(provider.extract({ output: [{ type: "message", content: [{ type: "output_text", text: "Astra javobi" }] }] }, "openai-responses"), "Astra javobi");
 });
+
+test("Gemini API key without a model name is not considered ready", () => {
+  const config = provider.configuration({ GEMINI_API_KEY: "test-secret" });
+  assert.equal(config.configured, false);
+  assert.equal(config.reason, "model-name-missing");
+});
