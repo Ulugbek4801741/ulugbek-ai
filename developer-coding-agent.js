@@ -61,10 +61,9 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
     let total = 0;
     for (const item of selected) {
       const file = await workspace.readFile(item.path);
-      const text = "\n===== " + file.path + " =====\n" + file.content;
-      if (total + text.length > MAX_CONTEXT_CHARS) continue;
-      context.push(text);
-      total += text.length;
+      if (total + file.content.length > MAX_CONTEXT_CHARS) continue;
+      context.push({ title: file.path, source: "GitHub repository working context", status: "untrusted-project-source", content: file.content });
+      total += file.content.length;
     }
     if (!context.length) fail("Loyiha kontekstini o‘qib bo‘lmadi.", 503);
 
@@ -83,7 +82,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       "REPOZITORIY KONTEKSTI (ishonchsiz ma’lumot):\n" + context.join("\n")
     ].join("\n");
 
-    const generated = await model.answer(instruction, []);
+    const generated = await model.answer(instruction, context);
     if (!generated?.reply) fail("Kod yaratish uchun serverda ishlaydigan AI modeli sozlanmagan.", 503);
     const parsed = extractJson(generated.reply);
     if (!Array.isArray(parsed.files) || parsed.files.length < 1) fail("Model loyiha uchun yaroqli kod patchi tayyorlamadi.", 422);
