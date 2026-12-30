@@ -41,3 +41,7 @@ test("constraint puzzles route to local reasoning rather than coding or web rese
  assert.equal(r.category,"reasoning");
  assert.equal(r.needsWebResearch,false);
 });
+test("security-sensitive coding routes security into the default three-agent team",()=>{
+ const r=route("Backend API kodini yoz, xavfsizlik va maxfiy tokenlarni himoya qil");
+ assert.deepEqual(r.roles.slice(0,3),["backend-agent","qa-agent","security-agent"]);
+});
