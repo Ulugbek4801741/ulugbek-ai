@@ -16,7 +16,7 @@ const ROLE_MAP = Object.freeze({
  marketplace:["product-growth-agent","backend-agent","qa-agent","security-agent"],
  legal:["legal-agent","research-agent","security-agent","qa-agent"],
  research:["research-agent","verifier","analyst","qa-agent"],
- coding:["software-builder-agent","qa-agent","backend-agent","security-agent"],
+ coding:["software-builder-agent","qa-agent","security-agent","backend-agent"],
  translation:["translator-agent","qa-agent"],
  document:["document-agent","qa-agent"],
  business:["product-growth-agent","research-agent","analyst","data-analyst-agent"],
@@ -40,9 +40,9 @@ function route(value){
   (category==="business"&&/(?:bozor|raqobatchi|narx|trend|mijozlar|market|competitor)/iu.test(text))||
   (category==="general"&&/[?？]/u.test(text)));
  let roles=[...(ROLE_MAP[category]||ROLE_MAP.general)];
- if(category==="coding" && /(?:frontend|interfeys|dizayn|css|html)/iu.test(text)) roles=["frontend-agent","qa-agent","software-builder-agent","security-agent"];
- if(category==="coding" && /(?:backend|api|server|database|ma.lumotlar bazasi)/iu.test(text)) roles=["backend-agent","qa-agent","software-builder-agent","security-agent"];
- if(category==="coding" && /(?:deploy|render|hosting|serverga joyla)/iu.test(text)) roles=["devops-agent","qa-agent","backend-agent","software-builder-agent"];
+ if(category==="coding" && /(?:frontend|interfeys|dizayn|css|html)/iu.test(text)) roles=["frontend-agent","qa-agent","security-agent","software-builder-agent"];
+ if(category==="coding" && /(?:backend|api|server|database|ma.lumotlar bazasi)/iu.test(text)) roles=["backend-agent","qa-agent","security-agent","software-builder-agent"];
+ if(category==="coding" && /(?:deploy|render|hosting|serverga joyla)/iu.test(text)) roles=["devops-agent","qa-agent","security-agent","backend-agent"];
  if(/(?:xavfsiz|himoya|parol|maxfiy|security|hujum|ruxsat)/iu.test(text) && !roles.includes("security-agent")) roles.splice(Math.max(0,roles.length-1),0,"security-agent");
  if(needsWebResearch&&!roles.includes("research-agent"))roles.unshift("research-agent");
  if(needsWebResearch&&!roles.includes("verifier"))roles.push("verifier");
