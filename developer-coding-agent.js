@@ -163,6 +163,7 @@ function createDeveloperCodingAgent({ model, workspace, permissions }) {
       branch: changed[0]?.branch || workspace.status?.().workBranch || null,
       changedFiles: changed,
       pullRequest,
+      openSourceReferences: openSourceExamples.map(item => ({ title: item.title, source: item.source, license: item.status.replace("open-source-example-license-", "") })),
       tests: { status: pullRequest ? "ci_queued" : "pending_ci", note: "Kod Render serverida bajarilmadi. GitHub Actions CI PR orqali alohida muhitda ishlaydi; main tarmog‘iga avtomatik merge qilinmaydi." }
     };
   }
