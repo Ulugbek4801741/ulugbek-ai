@@ -16,13 +16,13 @@ const STAGE_DEFINITIONS = Object.freeze([
 ]);
 
 function cleanPrompt(value) {
-  return String(value || "").replace(/[\\u0000-\\u001f]/g, " ").trim().slice(0, 2500);
+  return String(value || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 2500);
 }
 
 function buildPlan(prompt) {
   const task = cleanPrompt(prompt);
   if (!task) throw new TypeError("Vazifa matni bo‘sh.");
-  const researchRequired = /\\b(internet|izla|qidir|manba|hujjat|api|kutubxona|library|docs)\\b/i.test(task);
+  const researchRequired = /\b(internet|izla|qidir|manba|hujjat|api|kutubxona|library|docs)\b/i.test(task);
   const selected = STAGE_DEFINITIONS.filter(stage =>
     stage.id !== "research" || researchRequired
   ).slice(0, MAX_STAGES);
